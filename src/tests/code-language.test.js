@@ -1,5 +1,6 @@
 // The whole path with the real Lexical nodes: seed HTML, then read the output.
 import { render, waitFor } from '@testing-library/react';
+import Prism from 'prismjs';
 import { I18nextProvider } from 'react-i18next';
 
 import Editor from '../components/Editor';
@@ -55,6 +56,8 @@ describe("a code block's language", () => {
     const dom = await roundTrip(`<pre data-highlight-language="${attribute}">x</pre>`);
     expect(languageIn(dom)).toBeNull();
     expect(dom.querySelector('img')).toBeNull();
+    // Nothing was written to, or re-parented, Prism's shared map.
+    expect(Object.getPrototypeOf(Prism.languages)).toBe(Object.prototype);
     // A later editor on the same page still works.
     const next = await roundTrip('<pre data-highlight-language="javascript">y</pre>');
     expect(languageIn(next)).toBe('javascript');
