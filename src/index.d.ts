@@ -65,6 +65,8 @@ export interface EditorProps {
    * draft or a pre-filled template). Images, tables, and code blocks are
    * preserved. Later changes to this prop are ignored so user edits are never
    * clobbered.
+   * A code block's language (`data-highlight-language` on `<pre>`, or a
+   * `language-*` class on its `<code>`) is kept in the HTML output.
    */
   initialValue?: string;
 

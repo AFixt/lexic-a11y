@@ -2,6 +2,8 @@
 // Convert an HTML string into Lexical nodes for a given editor.
 import { $generateNodesFromDOM } from '@lexical/html';
 
+import { keepCodeLanguages } from './code-language';
+
 /**
  * Parse an HTML string and convert it to Lexical nodes for the given editor.
  *
@@ -17,5 +19,6 @@ import { $generateNodesFromDOM } from '@lexical/html';
  */
 export function htmlToNodes(editor, html) {
   const dom = new DOMParser().parseFromString(html, 'text/html');
+  keepCodeLanguages(dom);
   return $generateNodesFromDOM(editor, dom);
 }

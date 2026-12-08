@@ -117,7 +117,12 @@ function serializeContent(editor, format) {
       .replace(/class="[^"]*"/g, '') // Remove all class attributes
       // List longer tags before their prefixes (pre before p) so the
       // alternation doesn't rewrite <pre> as <p>.
-      .replace(/<(h[1-6]|pre|p|ul|ol|li|code|hr)([^>]*)>/g, '<$1>') // Clean heading, paragraph, list, code, and hr tags
+      // Clean heading, paragraph, list, code, and hr tags. A code block keeps
+      // its language, which is content rather than styling.
+      .replace(/<(h[1-6]|pre|p|ul|ol|li|code|hr)([^>]*)>/g, (match, tag, attributes) => {
+        const language = tag === 'pre' && attributes.match(/ data-highlight-language="[^"<>]*"/);
+        return language ? `<${tag}${language[0]}>` : `<${tag}>`;
+      })
       .replace(/<a([^>]*)(class="[^"]*")([^>]*)>/g, '<a$1$3>') // Clean link tags
       .replace(/<colgroup[^>]*>[\s\S]*?<\/colgroup>/g, '') // Drop Lexical's <colgroup>/<col> sizing markup
       .replace(/<(table|thead|tbody|tr)([^>]*)>/g, '<$1>') // Clean table structure tags
