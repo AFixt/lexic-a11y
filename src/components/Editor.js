@@ -95,6 +95,19 @@ const editorConfig = {
 };
 
 /**
+ * Drop every class attribute. Done on parsed elements, never by pattern over
+ * the string: `class="..."` in the text is the author's content.
+ *
+ * @param {string} html serialized content
+ * @returns {string}
+ */
+function withoutClasses(html) {
+  const { body } = new DOMParser().parseFromString(html, 'text/html');
+  for (const element of body.querySelectorAll('[class]')) element.removeAttribute('class');
+  return body.innerHTML;
+}
+
+/**
  * Serialize the current editor state to the requested format. Must be called
  * inside an editorState.read()/editor.read() so the Lexical $ helpers have an
  * active state.
@@ -113,8 +126,7 @@ function serializeContent(editor, format) {
   // Generate HTML with default export (no custom transformer), then strip the
   // theme's utility classes and Lexical's table sizing markup.
   return (
-    $generateHtmlFromNodes(editor)
-      .replace(/class="[^"]*"/g, '') // Remove all class attributes
+    withoutClasses($generateHtmlFromNodes(editor))
       // List longer tags before their prefixes (pre before p) so the
       // alternation doesn't rewrite <pre> as <p>.
       // Clean heading, paragraph, list, code, and hr tags. A code block keeps
