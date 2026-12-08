@@ -39,13 +39,24 @@ describe("a code block's language", () => {
     expect(dom.querySelector('pre').attributes).toHaveLength(0);
   });
 
-  it.each(['__proto__', 'a b', 'x"><img src=y', 'a'.repeat(41)])(
-    'is dropped when it is not a language name: %s',
-    async (name) => {
-      const attribute = name.replaceAll('&', '&amp;').replaceAll('"', '&quot;');
-      const dom = await roundTrip(`<pre data-highlight-language="${attribute}">x</pre>`);
-      expect(languageIn(dom)).toBeNull();
-      expect(dom.querySelector('img')).toBeNull();
-    },
-  );
+  it.each([
+    '__proto__',
+    'hasOwnProperty',
+    'constructor',
+    'toString',
+    'extend',
+    'insertBefore',
+    'DFS',
+    'a b',
+    'x"><img src=y',
+    'a'.repeat(41),
+  ])('is dropped when it is not a language name: %s', async (name) => {
+    const attribute = name.replaceAll('&', '&amp;').replaceAll('"', '&quot;');
+    const dom = await roundTrip(`<pre data-highlight-language="${attribute}">x</pre>`);
+    expect(languageIn(dom)).toBeNull();
+    expect(dom.querySelector('img')).toBeNull();
+    // A later editor on the same page still works.
+    const next = await roundTrip('<pre data-highlight-language="javascript">y</pre>');
+    expect(languageIn(next)).toBe('javascript');
+  });
 });

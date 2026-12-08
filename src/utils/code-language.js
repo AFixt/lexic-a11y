@@ -7,6 +7,16 @@ const ATTRIBUTE = 'data-highlight-language';
 // and asp.net. Nothing that could end an attribute value or a tag.
 const LANGUAGE = /^[\w#+.-]{1,40}$/;
 
+// `Prism.languages` is a plain object that also carries helper functions. A
+// name that is one of those, or an Object method, would be read or written as
+// something other than a grammar: `hasOwnProperty` would break Lexical's own
+// lookup for every editor on the page.
+const isLanguageName = (name) =>
+  Boolean(name) &&
+  LANGUAGE.test(name) &&
+  !(name in Object.prototype) &&
+  typeof Prism.languages[name] !== 'function';
+
 /**
  * The language a `<pre>` names: its own attribute, else a `language-*` class on
  * its `<code>` child.
@@ -19,7 +29,7 @@ function languageOf(pre) {
   return [
     pre.getAttribute(ATTRIBUTE),
     ...[...classes].filter((n) => n.startsWith('language-')).map((n) => n.slice(9)),
-  ].find((name) => name && name !== '__proto__' && LANGUAGE.test(name));
+  ].find(isLanguageName);
 }
 
 /**
@@ -33,7 +43,10 @@ function languageOf(pre) {
 export function keepCodeLanguages(dom) {
   for (const pre of dom.querySelectorAll('pre')) {
     const language = languageOf(pre);
-    if (!language) continue;
+    if (!language) {
+      pre.removeAttribute(ATTRIBUTE);
+      continue;
+    }
     if (!Object.hasOwn(Prism.languages, language)) Prism.languages[language] = {};
     pre.setAttribute(ATTRIBUTE, language);
   }
