@@ -16,18 +16,18 @@ const shouldVisualize = process.env.ANALYZE === 'true';
 // `src/index.d.ts` is hand-maintained; copy it to the path `package.json`
 // advertises as `types` so TypeScript consumers resolve real types instead of
 // silently falling back to `any`.
-function copyTypeDeclarations() {
+function copyTypeDeclarations(source, destination) {
   return {
     name: 'copy-type-declarations',
     // `writeBundle` runs after the bundle is on disk, so the output directory
     // already exists — no mkdir needed.
     writeBundle() {
-      fs.copyFileSync(path.resolve('src/index.d.ts'), path.resolve(packageJson.types));
+      fs.copyFileSync(path.resolve(source), path.resolve(destination));
     },
   };
 }
 
-export default {
+const editorBundle = {
   // Side-effect-free library entry. `src/index.js` is the Vite demo bootstrap
   // (it renders into `#root`) and must NOT be the published entry, or importing
   // the package would try to mount the demo app in the host page.
@@ -46,6 +46,26 @@ export default {
       format: 'esm',
       sourcemap: true,
       exports: 'named',
+      // `src/lib.js` imports `./styles/Editor.css`, but the postcss plugin
+      // below extracts it to `dist/styles.css` and drops the import, so the
+      // published JS carried no styles and nothing loaded them. Consumers got
+      // unstyled markup — `.editor-toolbar` fell back to `display: block`, so
+      // every toolbar group stacked on its own line, and `.editor-content-area`
+      // lost its border and min-height, so the editing box disappeared. The
+      // README listed the import as a setup step, which made this a silent
+      // footgun rather than an error anyone could see (meetabl MTBL-202).
+      //
+      // Re-stating the import here puts it back in the artifact a bundler
+      // actually reads, so Vite/webpack pull `dist/styles.css` in on their own.
+      // It is a banner, not a source import, because it must appear in this
+      // output only: the CJS bundle is what Node loads, and `require()` of a
+      // .css file throws there. CJS consumers keep importing the stylesheet
+      // themselves, as the README says.
+      //
+      // Emitting the file rather than inlining the CSS keeps this working
+      // under a `style-src` CSP with no 'unsafe-inline', and keeps
+      // `dist/styles.css` on disk for anyone already importing that path.
+      banner: "import './styles.css';",
     },
   ],
   plugins: [
@@ -72,7 +92,7 @@ export default {
       minimize: true,
     }),
     terser(),
-    copyTypeDeclarations(),
+    copyTypeDeclarations('src/index.d.ts', packageJson.types),
     shouldVisualize &&
       visualizer({
         filename: 'reports/bundle-stats.html',
@@ -83,3 +103,18 @@ export default {
   ].filter(Boolean),
   external: Object.keys(packageJson.peerDependencies || {}),
 };
+
+// The server-side @afixt/afixt-engine adapter (issue #155), a separate entry so
+// Node hosts can load it without the editor, React or Lexical. It imports
+// nothing — the host passes its own engine in — so there is nothing to
+// resolve, transpile for browsers, or mark external.
+const afixtEngineAdapter = {
+  input: 'src/afixt-engine.js',
+  output: [
+    { file: 'dist/afixt-engine.js', format: 'cjs', sourcemap: true, exports: 'named' },
+    { file: 'dist/afixt-engine.esm.js', format: 'esm', sourcemap: true },
+  ],
+  plugins: [copyTypeDeclarations('src/afixt-engine.d.ts', 'dist/afixt-engine.d.ts')],
+};
+
+export default [editorBundle, afixtEngineAdapter];

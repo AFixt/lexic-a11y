@@ -1,10 +1,11 @@
 {
   "name": "@afixt/lexic-a11y",
-  "version": "2.3.3",
-  "description": "A fully featured, accessible, and internationalized rich text editor built with React and Lexical",
+  "version": "2.4.0",
+  "description": "An accessible, internationalized rich text editor for React, built on Lexical",
   "main": "dist/index.js",
   "module": "dist/index.esm.js",
   "types": "dist/index.d.ts",
+  "style": "dist/styles.css",
   "files": [
     "dist",
     "README.md",
@@ -27,7 +28,8 @@
     "lint:css:fix": "stylelint 'src/**/*.css' --fix",
     "lint:md": "markdownlint-cli2 '**/*.md' '#node_modules' '#dist' '#build' '#coverage'",
     "lint:md:fix": "markdownlint-cli2 --fix '**/*.md' '#node_modules' '#dist' '#build' '#coverage'",
-    "types:check": "tsc --noEmit --strict --skipLibCheck --moduleResolution bundler --module esnext --target es2020 --jsx react-jsx src/index.d.ts",
+    "lint:workflows": "bash scripts/lint-workflows.sh",
+    "types:check": "tsc --noEmit --strict --skipLibCheck --moduleResolution bundler --module esnext --target es2020 --jsx react-jsx src/index.d.ts src/afixt-engine.d.ts",
     "knip": "knip",
     "dupes": "jscpd . --config .jscpd.json",
     "dupes:ci": "jscpd . --config .jscpd.json --threshold 5",
@@ -38,15 +40,16 @@
     "security:audit": "npm audit --production --audit-level=high",
     "security:osv": "osv-scanner --lockfile=package-lock.json",
     "security:semgrep": "semgrep --config=p/javascript --config=p/react --config=p/owasp-top-ten --error --metrics=off",
-    "security:secrets": "trufflehog git file://. --only-verified --fail",
+    "security:secrets": "sh scripts/scan-secrets.sh",
     "security:banned-deps": "node scripts/check-banned-deps.mjs",
     "validate:usecases": "node scripts/validate-usecases.mjs",
     "security:action-pins": "node scripts/check-action-pins.mjs",
     "security": "npm-run-all -p security:audit security:osv security:semgrep security:secrets security:banned-deps",
     "license:check": "license-checker-rseidelsohn --production --onlyAllow 'MIT;ISC;Apache-2.0;BSD-2-Clause;BSD-3-Clause;0BSD;CC0-1.0;Unlicense;Python-2.0;WTFPL;BlueOak-1.0.0' --excludePrivatePackages --summary",
     "license:report": "license-checker-rseidelsohn --production --csv --out reports/licenses.csv",
-    "check": "npm-run-all -p lint lint:css lint:md format:check types:check knip",
-    "check:all": "npm-run-all -s check test build test:dist dupes size license:check security:audit security:semgrep security:secrets security:banned-deps",
+    "check:no-axe": "node scripts/check-no-axe.mjs",
+    "check": "npm-run-all -p check:no-axe lint lint:css lint:md format:check types:check knip",
+    "check:all": "npm-run-all -s check lint:workflows test build test:dist dupes size license:check security:audit security:semgrep security:secrets security:banned-deps",
     "ci": "npm run check:all",
     "prepare": "husky",
     "prepublishOnly": "npm run build",
@@ -80,12 +83,32 @@
     "node": "^22.22.2 || ^24.15.0 || >=26.0.0",
     "npm": ">=10.0.0"
   },
+  "allowScripts": {
+    "puppeteer@24.43.1 || 25.5.0": true,
+    "esbuild": false,
+    "fsevents": false,
+    "tesseract.js": false,
+    "unrs-resolver": false
+  },
   "peerDependencies": {
     "react": "^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0",
     "react-dom": "^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0"
   },
   "overrides": {
-    "axe-core": "npm:empty-npm-package@1.0.0"
+    "axe-core": "npm:empty-npm-package@1.0.0",
+    "@afixt/a11y-assert": {
+      "@afixt/afixt-tests": "1.28.4"
+    },
+    "markdownlint-cli2": {
+      "js-yaml": "4.3.2",
+      "markdown-it": "14.3.2"
+    },
+    "rollup-plugin-terser": {
+      "serialize-javascript": "7.1.2"
+    },
+    "minimatch@10.1.2": "10.2.6",
+    "basic-ftp": "6.2.1",
+    "zod": "4.6.7"
   },
   "dependencies": {
     "@lexical/code": "0.12.6",
@@ -99,11 +122,12 @@
     "@lexical/table": "^0.12.0",
     "i18next": "^23.0.0",
     "lexical": "^0.12.0",
+    "prismjs": "^1.27.0",
     "react-i18next": "^13.0.0"
   },
   "devDependencies": {
     "@afixt/a11y-assert": "^2.1.3",
-    "@afixt/usecase-runner": "^2.0.1",
+    "@afixt/usecase-runner": "1.0.1",
     "@babel/core": "^7.29.0",
     "@babel/preset-env": "^7.29.2",
     "@babel/preset-react": "^7.22.0",
@@ -121,6 +145,7 @@
     "@testing-library/user-event": "^14.0.0",
     "@types/react": "19.2.17",
     "@vitejs/plugin-react": "^5.2.0",
+    "afixt-engine-v6": "npm:@afixt/afixt-engine@^6.1.1",
     "babel-jest": "^29.0.0",
     "eslint": "9.39.4",
     "eslint-config-prettier": "9.1.2",
@@ -163,12 +188,12 @@
   },
   "size-limit": [
     {
-      "name": "ESM bundle",
+      "name": "ESM bundle (imports dist/styles.css, so this includes it)",
       "path": "dist/index.esm.js",
-      "limit": "105 KB"
+      "limit": "108 KB"
     },
     {
-      "name": "CJS bundle",
+      "name": "CJS bundle (no stylesheet; Node cannot require CSS)",
       "path": "dist/index.js",
       "limit": "105 KB"
     }

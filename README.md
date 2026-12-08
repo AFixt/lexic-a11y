@@ -3,15 +3,15 @@
 An accessible and internationalized rich text editor built with React and
 Lexical. This package provides a modular editor focused on accessibility that
 supports core formatting options. It is designed to be easily integrated into
-any React application and to serve as a reusable component for projects
-requiring high accessibility (WCAG compliant) text editing capabilities.
+any React application and to serve as a reusable component for projects that
+need keyboard-accessible text editing with ARIA roles and semantic output.
 
 ## Overview
 
 lexic-a11y is a self-contained, React-based editor that emphasizes
 accessibility, extensibility, and internationalization. It leverages the modern
 Lexical framework by Meta to provide a headless editing experience that can be
-easily extended and customized. Designed with WCAG-compliant practices in mind,
+easily extended and customized. Designed with the WCAG success criteria in mind,
 it provides keyboard shortcuts and accessibility features that make rich text
 editing more accessible to all users.
 
@@ -45,8 +45,9 @@ editing more accessible to all users.
   localization of toolbar labels and prompts, making it adaptable for
   multi-language projects.
 - Accessibility: Designed with accessibility in mind, including ARIA roles,
-  keyboard navigability, and semantic output to ensure compliance with WCAG
-  standards.
+  keyboard navigability, and semantic output, to support WCAG conformance in the
+  pages that use it. Conformance is a property of the whole page, not of a
+  component on its own, and this package makes no conformance claim.
 
 ## Features
 
@@ -69,9 +70,11 @@ editing more accessible to all users.
 - Internationalization (i18n):
   - Built-in support using react-i18next.
   - Easy to add new languages and localize toolbar and prompt texts.
-- Accessibility (WCAG Compliant):
+- Accessibility:
   - ARIA roles and labels throughout the UI.
   - Fully keyboard accessible, including a roving-tabindex toolbar.
+  - Optional in-context accessibility checking with @afixt/afixt-engine (see the
+    `accessibilityChecker` prop).
   - Semantic HTML output for screen readers and other assistive technologies.
 
 ### Keyboard shortcuts
@@ -118,8 +121,9 @@ jump to the first and last control.
   (#109).
 - npm v10+ (enforced via `engine-strict=true` in `.npmrc`)
 - React (v16.8+, v17.0.0+, or v18.0.0+ for Hooks support)
-- Homebrew (macOS/Linux) — used by the bootstrap script to install security
-  binaries (`trufflehog`, `osv-scanner`, `semgrep`, `lychee`)
+- Homebrew (macOS/Linux) — used by the bootstrap script to install security and
+  lint binaries (`trufflehog`, `osv-scanner`, `semgrep`, `lychee`, `actionlint`,
+  `shellcheck`)
 
 ### Steps
 
@@ -162,10 +166,22 @@ your projects.
 
 In your React application, import the main Editor component:
 
+The stylesheet comes with it. The ESM bundle imports `dist/styles.css` itself,
+so Vite, webpack, Rollup, Parcel and anything else that reads the `module` entry
+load it for you. There is no second import to remember — and forgetting one is
+no longer a way to end up with an editor whose toolbar groups stack vertically
+and whose editing box has no border.
+
+Import the stylesheet yourself only when loading the CommonJS build
+(`require('@afixt/lexic-a11y')`), since Node cannot `require()` a stylesheet.
+Both bundles expect a bundler either way: they import `react` and the Lexical
+packages by bare specifier, which a browser cannot resolve on its own.
+
 ```javascript
 import React, { useState } from 'react';
 import Editor from '@afixt/lexic-a11y';
-import '@afixt/lexic-a11y/dist/styles.css'; // Import the styles
+// CommonJS or no bundler? Add:
+// import '@afixt/lexic-a11y/dist/styles.css';
 
 // Resolve an uploaded File to a hosted URL (POST to your backend in a real app).
 async function uploadImage(file) {
@@ -195,13 +211,143 @@ export default function App() {
 
 #### Editor props
 
-| Prop              | Type                              | Default  | Description                                                                                                                                                                                                             |
-| ----------------- | --------------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `onContentChange` | `(content: string) => void`       | —        | Called on every edit with the serialized content, in the format chosen by `outputFormat`.                                                                                                                               |
-| `outputFormat`    | `'html' \| 'markdown'`            | `'html'` | Format passed to `onContentChange`: cleaned HTML or Markdown. Nodes without a Markdown form (tables, images, horizontal rules) are omitted from Markdown output.                                                        |
-| `onImageUpload`   | `(file: File) => Promise<string>` | —        | Optional. When provided, the Insert Image dialog gains a drag-and-drop zone and file picker; the handler receives the chosen `File` and must resolve to the URL to embed.                                               |
-| `initialValue`    | `string`                          | —        | Optional trusted HTML used to seed the editor once, on mount (e.g. a saved draft or template). Images, tables, and code blocks are preserved. Later changes to this prop are ignored so user edits are never clobbered. |
-| `showOutline`     | `boolean`                         | `false`  | Whether to render the Document Outline panel below the editing surface. Off by default, which suits short-form embedded fields (a reply box, a ticket description). Pass `true` for long-form authoring.                |
+| Prop                   | Type                                                           | Default  | Description                                                                                                                                                                                                             |
+| ---------------------- | -------------------------------------------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `onContentChange`      | `(content: string) => void`                                    | —        | Called on every edit with the serialized content, in the format chosen by `outputFormat`.                                                                                                                               |
+| `outputFormat`         | `'html' \| 'markdown'`                                         | `'html'` | Format passed to `onContentChange`: cleaned HTML or Markdown. Nodes without a Markdown form (tables, images, horizontal rules) are omitted from Markdown output.                                                        |
+| `onImageUpload`        | `(file: File) => Promise<string>`                              | —        | Optional. When provided, the Insert Image dialog gains a drag-and-drop zone and file picker; the handler receives the chosen `File` and must resolve to the URL to embed.                                               |
+| `initialValue`         | `string`                                                       | —        | Optional trusted HTML used to seed the editor once, on mount (e.g. a saved draft or template). Images, tables, and code blocks are preserved. Later changes to this prop are ignored so user edits are never clobbered. |
+| `showOutline`          | `boolean`                                                      | `false`  | Whether to render the Document Outline panel below the editing surface. Off by default, which suits short-form embedded fields (a reply box, a ticket description). Pass `true` for long-form authoring.                |
+| `accessibilityChecker` | `(request: { html: string }) => Promise<AccessibilityIssue[]>` | —        | Optional. Adds an Accessibility check panel that sends the content to this function and shows the issues in context. See [Accessibility checking](#accessibility-checking-with-afixt-engine).                           |
+| `allowedFormats`       | `EditorFormat[]`                                               | all      | Optional. Limits the toolbar, keyboard shortcuts and Markdown shortcuts to these formats. Omit it for every format. See [Limiting the formatting](#limiting-the-formatting).                                            |
+
+#### Limiting the formatting
+
+By default the toolbar offers every format. A short-form field often should not:
+a description that is stored as plain paragraphs has no use for images, tables
+or headings. Pass `allowedFormats` to offer only some:
+
+```jsx
+<Editor
+  onContentChange={setContent}
+  allowedFormats={[
+    'bold',
+    'italic',
+    'underline',
+    'strikethrough',
+    'bulletList',
+    'numberedList',
+    'link',
+  ]}
+/>
+```
+
+The names are `bold`, `italic`, `underline`, `strikethrough`, `code` (inline
+code), `codeBlock`, `h1` to `h6`, `blockquote`, `link`, `image`, `table`,
+`bulletList`, `numberedList` and `horizontalRule`. Unknown names are ignored.
+
+- **The toolbar** renders only the allowed controls. Undo, redo, clear
+  formatting and help are not formats and always render. The toolbar keeps a
+  single tab stop, and the arrow keys, Home and End move across the remaining
+  controls.
+- **Keyboard shortcuts** for a disallowed format do nothing, including
+  <kbd>Ctrl</kbd>+<kbd>B</kbd>/<kbd>I</kbd>/<kbd>U</kbd>, and the editor leaves
+  the key event to the browser.
+- **Markdown auto-formatting** is limited the same way: with headings
+  disallowed, typing `#` and a space stays plain text. Allowing only some levels
+  (say `['h2', 'h3']`) limits both the heading buttons and the `#` shortcuts to
+  those levels.
+- **The shortcut help** lists only what is allowed.
+
+`allowedFormats` limits what an author can apply, not what the document can
+hold. Pasted content and `initialValue` are not filtered, so sanitize the output
+wherever the restriction matters.
+
+#### Accessibility checking with afixt-engine
+
+Pass `accessibilityChecker` and an **Accessibility check** panel appears below
+the editing surface. The author presses **Check accessibility**. The panel then:
+
+- announces the result in a polite status message;
+- lists each issue with its severity, WCAG criteria, the reason it failed, and
+  how to fix it;
+- outlines the affected content in place.
+
+Each issue has a **Show in content** button that moves the caret onto the
+affected content and scrolls it into view, so keyboard and screen-reader users
+land on it directly. Any edit clears the outlines and marks the results out of
+date, so a stale result is never shown as current.
+
+The checker receives the content as a complete HTML document and resolves to an
+array of issues, each with a `title` and an `xpath` or `selector` into that
+document (see `AccessibilityIssue` in `dist/index.d.ts`). Issues found on the
+wrapper the editor adds around the content (`<html>`, `<head>`, `<body>`,
+`<main>`) are not shown.
+
+`@afixt/afixt-engine` runs a headless browser, so it runs on your server, not in
+the page. The package ships an adapter for it at
+`@afixt/lexic-a11y/dist/afixt-engine.js` (ESM: `dist/afixt-engine.esm.js`). The
+adapter doesn't import the engine. You create the engine, own it, and pass it
+in:
+
+```js
+// server.js
+const { AccessibilityEngine } = require('@afixt/afixt-engine');
+const {
+  createAfixtEngineChecker,
+} = require('@afixt/lexic-a11y/dist/afixt-engine.js');
+
+const engine = new AccessibilityEngine();
+const check = createAfixtEngineChecker(engine); // engine default: WCAG 2.2 AA
+// Or every rule, including best practices such as heading order:
+// createAfixtEngineChecker(engine, { standards: '*' });
+
+app.post(
+  '/api/a11y-check',
+  express.json({ limit: '1mb' }),
+  async (req, res) => {
+    res.json(await check({ html: req.body.html }));
+  },
+);
+process.on('SIGTERM', () => engine.close());
+```
+
+```jsx
+// In the page
+const checkAccessibility = async (request) => {
+  const response = await fetch('/api/a11y-check', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(request),
+  });
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  return response.json();
+};
+
+<Editor
+  onContentChange={setContent}
+  accessibilityChecker={checkAccessibility}
+/>;
+```
+
+Treat the endpoint like any other that renders submitted HTML in a browser on
+your server:
+
+- put it behind your authentication;
+- cap the request size;
+- run the engine where the pages it renders can't reach internal services. An
+  `<img src>` in the content is fetched from the server.
+
+Automated checks don't find every problem, and the panel says so when it finds
+nothing. The check covers the content's structure and semantics as the editor
+renders them. It doesn't cover the styling your page adds when it publishes the
+content.
+
+`npm start` runs the demo with a development-only endpoint (in `vite.config.js`)
+that runs the engine installed as a dev dependency, so you can try the whole
+flow locally. The demo turns on every rule (`standards: '*'`) so there is
+something to see: the editor already prevents some common failures an author
+could type, such as an image without alt text.
 
 #### Upgrading
 
@@ -264,6 +410,33 @@ root.render(
 
 The CSS is included when you import the styles as shown above. This provides
 styling for the toolbar and editor components.
+
+#### 4. Light and dark themes
+
+The stylesheet ships a light and a dark colour set. By default the editor
+follows the operating system: the dark set applies under
+`prefers-color-scheme: dark`. To pin one regardless of the OS, set `data-theme`
+on any ancestor of the editor — usually `<html>`:
+
+```html
+<html data-theme="dark">
+  <!-- always dark -->
+</html>
+<html data-theme="light">
+  <!-- always light, even on a dark OS -->
+</html>
+```
+
+Every colour is a CSS custom property (`--background`, `--text-color`,
+`--primary-color`, `--surface`, `--control-border`, …) defined at the top of
+`src/styles/Editor.css`, so a host can also restyle either theme by redefining
+them. Both shipped sets meet the WCAG 2.2 contrast thresholds in the idle,
+hover, pressed and focus toolbar states, the dialogs and the word count — SC
+1.4.3 text contrast (4.5:1, or 3:1 for large-scale text), and SC 1.4.11 at least
+3:1 for icons, focus rings and state-carrying borders — which
+`e2e/theme-contrast.spec.js` measures in a real browser. Disabled controls are
+exempt from both criteria; their icons and text are still checked to stay
+legible. If you redefine the variables, re-check those pairings for your values.
 
 ### Customizing the Editor
 
@@ -396,8 +569,10 @@ We welcome contributions from the community! If you'd like to contribute:
 
 - **Fork & branch:** Branch off `develop` (`feature/<issue>-<slug>`).
 - **Before pushing:** Run `npm run check:all` — this runs lint, tests, build,
-  duplication check, bundle size, license compliance, `npm audit`, and
-  trufflehog.
+  duplication check, bundle size, license compliance, `npm audit`, and the
+  secret scan. The secret scan (`npm run security:secrets`) reads the **staged**
+  blobs, so outside the pre-commit hook it usually reports "nothing staged"; the
+  CI `Secret Scan` job covers committed history.
 - **Dead code:** `npm run knip` reports unused files, exports, and dependencies,
   and runs as part of `npm run check` and the `Lint & Format` CI job. Its report
   is at zero, so any finding is something this change introduced. Fix it rather
@@ -430,8 +605,9 @@ We welcome contributions from the community! If you'd like to contribute:
 | `npm run dupes`                | Run jscpd duplication check                         |
 | `npm run knip`                 | Find unused files, exports, and dependencies        |
 | `npm run size`                 | Enforce `size-limit` budgets                        |
+| `npm run lint:workflows`       | Lint workflows (actionlint, else YAML parse)        |
 | `npm run links`                | Check markdown links with `lychee`                  |
-| `npm run security`             | Run npm audit + OSV + Semgrep + trufflehog          |
+| `npm run security`             | Run npm audit + OSV + Semgrep + staged secret scan  |
 | `npm run license:check`        | Verify production dependency licenses               |
 | `npm run security:banned-deps` | Fail if a banned package resolves                   |
 | `npm run check`                | Lint + stylelint + markdown + format + types + knip |

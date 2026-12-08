@@ -12,7 +12,8 @@ code in this repository.
 ## Commands
 
 - Install: `npm install` (run `bash scripts/bootstrap.sh` first on a fresh clone
-  — it installs trufflehog/osv-scanner/semgrep/lychee via Homebrew).
+  — it installs trufflehog/osv-scanner/semgrep/lychee/actionlint/shellcheck via
+  Homebrew).
 - Start dev server: `npm start`
 - Build package: `npm run build`
 - Analyze bundle: `npm run build:analyze` (writes `reports/bundle-stats.html`)
@@ -22,10 +23,13 @@ code in this repository.
   — it mounts the real `dist/` ESM and CJS artifacts in jsdom, which the source
   suite cannot do)
 - Lint code: `npm run lint` (JS), `npm run lint:css`, `npm run lint:md`
+- Lint workflows: `npm run lint:workflows` (`scripts/lint-workflows.sh`:
+  actionlint, or a YAML-parse fallback without it). `pr-check.yml` calls the
+  same script, so the check runs locally before a push.
 - Format: `npm run format`
 - Check bundle size: `npm run size`
-- Full local gate: `npm run check:all` (runs check + test + build + dupes +
-  size + license + audit + secrets)
+- Full local gate: `npm run check:all` (runs check + workflow lint + test +
+  build + dupes + size + license + audit + secrets)
 
 ## Tooling
 
@@ -45,8 +49,8 @@ code in this repository.
 - Stylelint a11y rules are set to `severity: warning` for the same reason as
   ESLint.
 - Husky hooks: `pre-commit` (lint-staged + trufflehog), `commit-msg`
-  (commitlint), `pre-push` (`npm run check`), `post-merge` (audit on lockfile
-  change).
+  (commitlint), `pre-push` (`npm run check`, plus `npm run lint:workflows` when
+  actionlint is installed), `post-merge` (audit on lockfile change).
 
 ## Git Workflow
 
@@ -105,6 +109,20 @@ The ban is enforced, not just documented:
   `Banned Dependencies` CI job) fails and names the dependency chain that
   requested it — the override alone would only produce a confusing runtime
   breakage in whichever tool wanted axe-core.
+- `npm run check:no-axe` (`scripts/check-no-axe.mjs`, #158; part of
+  `npm run check`, so of the pre-push hook, and a step in CI's lint job) reads
+  `package-lock.json` and `package.json` only — no network, no `node_modules`.
+  It fails if any `axe-core` or `@axe-core/*` lockfile entry (matched by install
+  path, by real name under an npm alias, or by tarball) is anything other than
+  the `empty-npm-package` alias — a registry tarball, git or `file:` source, a
+  bundled copy, or an entry with no `resolved` all fail (dropping the override
+  produces the first) — or if `package.json` declares `axe-core`, `@axe-core/*`,
+  `jest-axe`, `@types/jest-axe`, `vitest-axe`, `cypress-axe`, `axe-playwright`
+  or `axe-puppeteer` in any dependency field, under its own name or as an `npm:`
+  alias. It exits 2, never 0, when it cannot read either file or the lockfile
+  has no `packages` map. An `axe-core` entry aliased to `empty-npm-package` is
+  the override working and passes; it still means something requests axe-core,
+  and `npm ls axe-core` shows what.
 
 To ban another package, add it to `BANNED` in `scripts/check-banned-deps.mjs`
 and add a matching `overrides` entry.
