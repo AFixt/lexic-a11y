@@ -16,9 +16,10 @@ import { htmlToNodes } from '../utils/html-to-nodes';
  *
  * @param {object} props
  * @param {string} [props.html] initial HTML content; falsy values are a no-op
+ * @param {boolean} [props.keepFormatting] keep colour, alignment, indent and list start
  * @returns {null}
  */
-export function InitialContentPlugin({ html }) {
+export function InitialContentPlugin({ html, keepFormatting }) {
   const [editor] = useLexicalComposerContext();
   const seededRef = useRef(false);
 
@@ -32,7 +33,7 @@ export function InitialContentPlugin({ html }) {
       const root = $getRoot();
       // Replace the default empty paragraph, then insert the parsed nodes at a
       // root selection so inline/text nodes are wrapped into blocks correctly.
-      const nodes = htmlToNodes(editor, html);
+      const nodes = htmlToNodes(editor, html, keepFormatting);
       root.clear();
       root.select();
       const selection = $getSelection();
@@ -42,7 +43,7 @@ export function InitialContentPlugin({ html }) {
         root.append(...nodes);
       }
     });
-  }, [editor, html]);
+  }, [editor, html, keepFormatting]);
 
   return null;
 }

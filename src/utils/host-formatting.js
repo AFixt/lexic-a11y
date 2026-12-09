@@ -1,0 +1,91 @@
+// host-formatting.js
+// `keepFormatting`: formatting a host's content arrives with that the editor
+// has no control for. It is kept through editing, not offered. Applies to
+// `initialValue` only; pasted content is still sanitized.
+import { $isTextNode, DecoratorNode, TextNode } from 'lexical';
+
+import { hostStyles } from './mark-host-styles';
+
+/**
+ * Convert a marked span as Lexical would (bold, italic, sub and superscript
+ * come from its style), then add the host's colour. Lexical runs one conversion
+ * per element, so claiming the span means doing its default one too.
+ */
+function withColour(element, style) {
+  const base = TextNode.importDOM().span(element).conversion(element);
+  return {
+    node: null,
+    forChild: (child, parent) => {
+      const node = base.forChild(child, parent);
+      // The inner span's declarations come last, so they win.
+      if ($isTextNode(node)) node.setStyle(`${style}${node.getStyle()}`);
+      return node;
+    },
+  };
+}
+
+/**
+ * Registered only for its HTML import: Lexical reads no colour from a span.
+ * It claims marked spans alone, so other content converts as before. It is
+ * never created.
+ */
+export class HostStyleImport extends DecoratorNode {
+  static getType() {
+    return 'host-style-import';
+  }
+
+  static clone(node) {
+    return new HostStyleImport(node.__key);
+  }
+
+  static importJSON() {
+    return new HostStyleImport();
+  }
+
+  static importDOM() {
+    return {
+      span: (element) => {
+        const style = hostStyles.get(element);
+        return style ? { priority: 1, conversion: () => withColour(element, style) } : null;
+      },
+    };
+  }
+
+  exportJSON() {
+    return { type: 'host-style-import', version: 1 };
+  }
+
+  createDOM() {
+    return document.createElement('span');
+  }
+
+  updateDOM() {
+    return false;
+  }
+
+  decorate() {
+    return null;
+  }
+}
+
+// What each element may keep in the output.
+const BLOCK_STYLES = ['text-align', 'text-indent'];
+
+/**
+ * The attributes a cleaned block tag keeps: its alignment and indent, and an
+ * ordered list's first number.
+ *
+ * @param {string} tag lower-case element name
+ * @param {string} attributes the tag's serialized attributes
+ * @returns {string} what to write after the tag name
+ */
+export function keptAttributes(tag, attributes) {
+  if (tag === 'ol') return attributes.match(/ start="\d+"/)?.[0] ?? '';
+  if (!/^(p|h[1-6])$/.test(tag)) return '';
+  const style = attributes.match(/ style="([^"<>]*)"/)?.[1] ?? '';
+  const kept = style
+    .split(';')
+    .map((declaration) => declaration.trim())
+    .filter((declaration) => BLOCK_STYLES.includes(declaration.split(':')[0]));
+  return kept.length > 0 ? ` style="${kept.join('; ')};"` : '';
+}

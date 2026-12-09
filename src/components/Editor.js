@@ -27,6 +27,7 @@ import {
   markdownShortcutTransformers,
   useAllowedFormats,
 } from '../utils/allowed-formats';
+import { HostStyleImport, keptAttributes } from '../utils/host-formatting';
 import { EDITOR_TRANSFORMERS } from '../utils/markdown-transformers';
 import { isSafeUrl } from '../utils/sanitize-url';
 
@@ -91,6 +92,7 @@ const editorConfig = {
     TableNode,
     TableRowNode,
     TableCellNode,
+    HostStyleImport,
   ],
 };
 
@@ -116,7 +118,7 @@ function withoutClasses(html) {
  * @param {'html' | 'markdown'} format
  * @returns {string}
  */
-function serializeContent(editor, format) {
+function serializeContent(editor, format, keepFormatting) {
   if (format === 'markdown') {
     // Curated transformer set; nodes without a Markdown form (tables, images,
     // horizontal rules) are omitted.
@@ -133,7 +135,8 @@ function serializeContent(editor, format) {
       // its language, which is content rather than styling.
       .replace(/<(h[1-6]|pre|p|ul|ol|li|code|hr)([^>]*)>/g, (match, tag, attributes) => {
         const language = tag === 'pre' && attributes.match(/ data-highlight-language="[^"<>]*"/);
-        return language ? `<${tag}${language[0]}>` : `<${tag}>`;
+        if (language) return `<${tag}${language[0]}>`;
+        return keepFormatting ? `<${tag}${keptAttributes(tag, attributes)}>` : `<${tag}>`;
       })
       .replace(/<a([^>]*)(class="[^"]*")([^>]*)>/g, '<a$1$3>') // Clean link tags
       .replace(/<colgroup[^>]*>[\s\S]*?<\/colgroup>/g, '') // Drop Lexical's <colgroup>/<col> sizing markup
@@ -150,7 +153,7 @@ function serializeContent(editor, format) {
  * Re-serialize and emit the current content when the output format changes, so
  * consumers see the new format immediately instead of only after the next edit.
  */
-function OutputFormatSync({ outputFormat, onContentChange }) {
+function OutputFormatSync({ outputFormat, keepFormatting, onContentChange }) {
   const [editor] = useLexicalComposerContext();
   const isInitialRun = useRef(true);
   useEffect(() => {
@@ -161,9 +164,9 @@ function OutputFormatSync({ outputFormat, onContentChange }) {
       return;
     }
     editor.getEditorState().read(() => {
-      onContentChange(serializeContent(editor, outputFormat));
+      onContentChange(serializeContent(editor, outputFormat, keepFormatting));
     });
-  }, [editor, outputFormat, onContentChange]);
+  }, [editor, outputFormat, keepFormatting, onContentChange]);
   return null;
 }
 
@@ -208,6 +211,10 @@ function hintSeparator(index, count) {
  *   Markdown shortcuts work. Omit it for every format. Undo, redo, clear
  *   formatting and help are always available. Content arriving through paste or
  *   `initialValue` is not filtered.
+ * @param {boolean} [props.keepFormatting] Keep formatting that `initialValue`
+ *   arrives with and the editor has no control for: text and background colour,
+ *   paragraph and heading alignment, paragraph indent, and an ordered list's
+ *   first number. HTML output only. Defaults to `false`.
  */
 export default function Editor({
   onContentChange,
@@ -217,6 +224,7 @@ export default function Editor({
   showOutline = false,
   accessibilityChecker,
   allowedFormats,
+  keepFormatting = false,
 }) {
   const { t } = useTranslation();
   const [showDocs, setShowDocs] = useState(false);
@@ -324,17 +332,23 @@ export default function Editor({
           <MarkdownShortcutPlugin transformers={shortcutTransformers} />
           <PastePlugin />
           <TablePlugin />
-          {initialValue ? <InitialContentPlugin html={initialValue} /> : null}
+          {initialValue ? (
+            <InitialContentPlugin html={initialValue} keepFormatting={keepFormatting} />
+          ) : null}
           <OnChangePlugin
             onChange={(editorState, editor) => {
               editorState.read(() => {
-                const serialized = serializeContent(editor, outputFormat);
+                const serialized = serializeContent(editor, outputFormat, keepFormatting);
                 setHtmlOutput(serialized);
                 onContentChange(serialized);
               });
             }}
           />
-          <OutputFormatSync outputFormat={outputFormat} onContentChange={onContentChange} />
+          <OutputFormatSync
+            outputFormat={outputFormat}
+            keepFormatting={keepFormatting}
+            onContentChange={onContentChange}
+          />
         </div>
         {accessibilityChecker ? <AccessibilityCheckPlugin checker={accessibilityChecker} /> : null}
         {showOutline ? <HeadingOutlinePlugin /> : null}
