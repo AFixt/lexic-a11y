@@ -33,6 +33,20 @@ export function languageOf(pre) {
 }
 
 /**
+ * Make a language name one Lexical's `CodeNode` keeps. It discards any name
+ * Prism has no grammar for, so an unknown one is registered with an empty
+ * grammar (its text stays plain).
+ *
+ * @param {string | undefined} name
+ * @returns {string | undefined} the name, or undefined if it is not a language name
+ */
+export function registerCodeLanguage(name) {
+  if (!isLanguageName(name)) return undefined;
+  if (!Object.hasOwn(Prism.languages, name)) Prism.languages[name] = {};
+  return name;
+}
+
+/**
  * Unwrap each `<code>` directly inside a `<pre>`. Lexical makes a multi-line
  * `<code>` a code block of its own, so left in place it nests the block inside
  * itself. Its language is read before this runs.
@@ -62,7 +76,6 @@ export function keepCodeLanguages(dom) {
       pre.removeAttribute(ATTRIBUTE);
       continue;
     }
-    if (!Object.hasOwn(Prism.languages, language)) Prism.languages[language] = {};
-    pre.setAttribute(ATTRIBUTE, language);
+    pre.setAttribute(ATTRIBUTE, registerCodeLanguage(language));
   }
 }
