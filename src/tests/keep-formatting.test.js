@@ -3,6 +3,7 @@ import { render, waitFor } from '@testing-library/react';
 import { I18nextProvider } from 'react-i18next';
 
 import Editor from '../components/Editor';
+import { keptAttributes } from '../utils/host-formatting';
 import i18n from '../utils/i18n';
 
 async function output(initialValue, props = { keepFormatting: true }) {
@@ -70,6 +71,34 @@ describe('keepFormatting', () => {
       { keepFormatting: keep },
     );
     expect(body.innerHTML).not.toMatch(/fixed|url\(/);
+  });
+
+  it.each([
+    'font-weight: 700',
+    'font-style: italic',
+    'vertical-align: super',
+    'vertical-align: sub',
+    'text-decoration: underline',
+    'text-decoration: line-through',
+  ])('keeps %s on a coloured span', async (declaration) => {
+    const html = `<p><span style="color: #ff5630; ${declaration}">x</span> END</p>`;
+    const tags = (body) => [...body.querySelectorAll('p *:not(span)')].map((el) => el.tagName);
+    const without = tags(await output(html, {}));
+    const body = await output(html);
+    expect(without.length).toBeGreaterThan(0);
+    expect(tags(body)).toEqual(without);
+    expect(body.innerHTML).toMatch(/color:/);
+  });
+
+  it('keeps only the colour of a background shorthand', async () => {
+    const body = await output('<p><span style="background: url(x) #fedec8">x</span> END</p>');
+    expect(body.innerHTML).toMatch(/background-color:/);
+    expect(body.innerHTML).not.toMatch(/url\(/);
+  });
+
+  it('keeps no other block style', () => {
+    const attributes = ' dir="ltr" style="position: fixed; text-align: center; color: red;"';
+    expect(keptAttributes('p', attributes)).toBe(' style="text-align: center;"');
   });
 
   it('changes nothing when it is off', async () => {

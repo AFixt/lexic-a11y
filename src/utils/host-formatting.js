@@ -2,16 +2,25 @@
 // `keepFormatting`: formatting a host's content arrives with that the editor
 // has no control for. It is kept through editing, not offered. Applies to
 // `initialValue` only; pasted content is still sanitized.
-import { $isTextNode, DecoratorNode } from 'lexical';
+import { $isTextNode, DecoratorNode, TextNode } from 'lexical';
 
 import { hostStyles } from './mark-host-styles';
 
-/** Add the host's style to each text node made from a marked span. */
-function applyStyle(style) {
-  return (child) => {
-    // The inner span's declarations come last, so they win.
-    if ($isTextNode(child)) child.setStyle(`${style}${child.getStyle()}`);
-    return child;
+/**
+ * Convert a marked span as Lexical would (bold, italic, sub and superscript
+ * come from its style), then add the host's colour. Lexical runs one conversion
+ * per element, so claiming the span means doing its default one too.
+ */
+function withColour(element, style) {
+  const base = TextNode.importDOM().span(element).conversion(element);
+  return {
+    node: null,
+    forChild: (child, parent) => {
+      const node = base.forChild(child, parent);
+      // The inner span's declarations come last, so they win.
+      if ($isTextNode(node)) node.setStyle(`${style}${node.getStyle()}`);
+      return node;
+    },
   };
 }
 
@@ -37,9 +46,7 @@ export class HostStyleImport extends DecoratorNode {
     return {
       span: (element) => {
         const style = hostStyles.get(element);
-        return style
-          ? { priority: 1, conversion: () => ({ node: null, forChild: applyStyle(style) }) }
-          : null;
+        return style ? { priority: 1, conversion: () => withColour(element, style) } : null;
       },
     };
   }
