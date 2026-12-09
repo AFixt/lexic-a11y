@@ -40,7 +40,13 @@ describe('keepFormatting', () => {
   it.each([
     ['a centred paragraph', '<p style="text-align: center">END</p>', 'p', /text-align: center/],
     ['an end-aligned heading', '<h2 style="text-align: end">END</h2>', 'h2', /text-align: end/],
-    ['an indented paragraph', '<p style="text-indent: 40px">END</p>', 'p', /text-indent: 40px/],
+    [
+      'an indented paragraph',
+      '<p style="text-indent: 40px">END</p>',
+      'p',
+      /padding-inline-start: 80px/,
+    ],
+    ['its own indent', '<p style="padding-inline-start: 80px">END</p>', 'p', /inline-start: 80px/],
   ])('keeps %s', async (_what, html, selector, expected) => {
     const body = await output(html);
     expect(style(body.querySelector(selector))).toMatch(expected);

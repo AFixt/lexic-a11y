@@ -72,6 +72,15 @@ export class HostStyleImport extends DecoratorNode {
 const BLOCK_STYLES = ['text-align', 'text-indent'];
 
 /**
+ * Lexical exports an indent level as 20px of text-indent, which moves the first
+ * line alone. Write what the editor shows: the whole block, 40px a level.
+ */
+function asShown(declaration) {
+  const indent = declaration.match(/^text-indent:\s*(\d+)px$/)?.[1];
+  return indent ? `padding-inline-start: ${Number(indent) * 2}px` : declaration;
+}
+
+/**
  * The attributes a cleaned block tag keeps: its alignment and indent, and an
  * ordered list's first number.
  *
@@ -86,6 +95,7 @@ export function keptAttributes(tag, attributes) {
   const kept = style
     .split(';')
     .map((declaration) => declaration.trim())
-    .filter((declaration) => BLOCK_STYLES.includes(declaration.split(':')[0]));
+    .filter((declaration) => BLOCK_STYLES.includes(declaration.split(':')[0]))
+    .map(asShown);
   return kept.length > 0 ? ` style="${kept.join('; ')};"` : '';
 }

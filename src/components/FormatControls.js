@@ -1,0 +1,203 @@
+// FormatControls.js
+// The opt-in controls: text colour, highlight, alignment and indent. Native
+// form controls in their own labelled group, outside the toolbar, so that their
+// arrow keys stay theirs. Indent is not bound to Tab, which leaves the editor.
+import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
+import { $isHeadingNode } from '@lexical/rich-text';
+import { $getSelectionStyleValueForProperty, $patchStyleText } from '@lexical/selection';
+import { $getSelection, $isElementNode, $isParagraphNode, $isRangeSelection } from 'lexical';
+import { useEffect, useId, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+
+import { contrastRatio, HIGHLIGHT_COLOURS, TEXT_COLOURS, toHex } from '../utils/colours';
+
+const MAX_INDENT = 6;
+const ALIGNMENTS = ['', 'center', 'end'];
+const NOTHING = { color: '', background: '', align: '', indent: 0, canIndent: false, key: null };
+
+/** The paragraphs and headings the selection touches. */
+function $selectedBlocks(selection) {
+  const blocks = new Set();
+  for (const node of selection.getNodes()) {
+    let block = node;
+    while (block && !($isElementNode(block) && !block.isInline())) block = block.getParent();
+    if (block && ($isParagraphNode(block) || $isHeadingNode(block))) blocks.add(block);
+  }
+  return [...blocks];
+}
+
+/** What the controls show for the current selection. */
+function $readSelection() {
+  const selection = $getSelection();
+  if (!$isRangeSelection(selection)) return null;
+  const [block] = $selectedBlocks(selection);
+  return {
+    color: $getSelectionStyleValueForProperty(selection, 'color', ''),
+    background: $getSelectionStyleValueForProperty(selection, 'background-color', ''),
+    // 'start' is what the first choice means.
+    align: (block?.getFormatType() ?? '').replace(/^start$/, ''),
+    canIndent: Boolean(block && $isParagraphNode(block)),
+    indent: block?.getIndent() ?? 0,
+    key: block?.getKey() ?? null,
+  };
+}
+
+/** The hint names only the controls on offer. */
+function hintKey(can) {
+  if (!can('indent')) return 'alignBlocksOnly';
+  return can('align') ? 'blocksOnly' : 'indentBlocksOnly';
+}
+
+function ColourSelect({ label, value, colours, onChange }) {
+  const { t } = useTranslation();
+  const hex = value ? toHex(value) : '';
+  const isCustom = hex !== '' && !colours.some(([, colour]) => colour === hex);
+  return (
+    <label className="format-control">
+      <span>{label}</span>
+      <select value={hex} onChange={(event) => onChange(event.target, event.target.value || null)}>
+        <option value="">{t('colourDefault')}</option>
+        {colours.map(([name, colour]) => (
+          <option key={name} value={colour}>
+            {t(`colour_${name}`)}
+          </option>
+        ))}
+        {isCustom ? <option value={hex}>{t('colourCustom', { value: hex })}</option> : null}
+      </select>
+    </label>
+  );
+}
+
+/**
+ * @param {object} props
+ * @param {(format: string) => boolean} props.can whether a format is allowed
+ * @returns {JSX.Element}
+ */
+export function FormatControls({ can }) {
+  const [editor] = useLexicalComposerContext();
+  const { t } = useTranslation();
+  const [state, setState] = useState(NOTHING);
+  const [announced, setAnnounced] = useState(null);
+  const hintId = useId();
+
+  useEffect(
+    () =>
+      editor.registerUpdateListener(({ editorState }) => {
+        const next = editorState.read($readSelection);
+        // Focus on a control can clear the selection; keep showing the last one.
+        if (next) setState(next);
+      }),
+    [editor],
+  );
+
+  // Lexical moves focus into the editor when it applies a change. Give it back
+  // to the control, so keyboard users stay where they were.
+  const change = (control, apply) => {
+    editor.update(
+      () => {
+        const selection = $getSelection();
+        if ($isRangeSelection(selection)) apply(selection);
+      },
+      { onUpdate: () => control.focus() },
+    );
+  };
+
+  const paint = (property) => (control, value) =>
+    change(control, (selection) => $patchStyleText(selection, { [property]: value }));
+
+  const alignTo = (control, value) =>
+    change(control, (selection) => {
+      for (const block of $selectedBlocks(selection)) block.setFormat(value);
+    });
+
+  const indentBy = (control, step) =>
+    change(control, (selection) => {
+      // Lexical carries a heading's indent neither in nor out of HTML.
+      const blocks = $selectedBlocks(selection).filter($isParagraphNode);
+      for (const block of blocks) {
+        // A seeded indent can fall between levels; step from the nearest one.
+        const level = Math.round(block.getIndent()) + step;
+        block.setIndent(Math.min(MAX_INDENT, Math.max(0, level)));
+      }
+      const [first] = blocks;
+      if (first) setAnnounced({ key: first.getKey(), level: first.getIndent() });
+    });
+
+  const isBlock = state.key !== null;
+  // Said once, for the block it was about.
+  const announcement =
+    announced?.key === state.key ? t('indentLevel', { level: announced.level }) : '';
+
+  const ratio =
+    state.color || state.background ? contrastRatio(state.color, state.background) : null;
+
+  return (
+    <div className="format-controls" role="group" aria-label={t('formatControls')}>
+      {can('textColor') ? (
+        <ColourSelect
+          label={t('textColour')}
+          value={state.color}
+          colours={TEXT_COLOURS}
+          onChange={paint('color')}
+        />
+      ) : null}
+      {can('highlightColor') ? (
+        <ColourSelect
+          label={t('highlightColour')}
+          value={state.background}
+          colours={HIGHLIGHT_COLOURS}
+          onChange={paint('background-color')}
+        />
+      ) : null}
+      {can('align') ? (
+        <label className="format-control">
+          <span>{t('alignment')}</span>
+          <select
+            value={state.align}
+            aria-disabled={!isBlock}
+            aria-describedby={isBlock ? undefined : hintId}
+            onChange={(event) => alignTo(event.target, event.target.value)}
+          >
+            <option value="">{t('alignStart')}</option>
+            <option value="center">{t('alignCenter')}</option>
+            <option value="end">{t('alignEnd')}</option>
+            {ALIGNMENTS.includes(state.align) ? null : (
+              <option value={state.align}>{t('alignCustom', { value: state.align })}</option>
+            )}
+          </select>
+        </label>
+      ) : null}
+      {can('indent') ? (
+        <>
+          <button
+            type="button"
+            aria-disabled={!state.canIndent || state.indent >= MAX_INDENT}
+            aria-describedby={state.canIndent ? undefined : hintId}
+            onClick={(event) => indentBy(event.currentTarget, 1)}
+          >
+            {t('indentMore')}
+          </button>
+          <button
+            type="button"
+            aria-disabled={!state.canIndent || state.indent === 0}
+            aria-describedby={state.canIndent ? undefined : hintId}
+            onClick={(event) => indentBy(event.currentTarget, -1)}
+          >
+            {t('indentLess')}
+          </button>
+        </>
+      ) : null}
+      {(can('indent') ? state.canIndent : isBlock || !can('align')) ? null : (
+        <span id={hintId} className="format-status">
+          {t(hintKey(can))}
+        </span>
+      )}
+      <span role="status" className="format-status">
+        {announcement}
+      </span>
+      <span role="status" className="format-status">
+        {ratio !== null && ratio < 4.5 ? t('lowContrast', { ratio: ratio.toFixed(1) }) : ''}
+      </span>
+    </div>
+  );
+}
