@@ -5,6 +5,7 @@ import { I18nextProvider } from 'react-i18next';
 import Editor from '../components/Editor';
 import { keptAttributes } from '../utils/host-formatting';
 import i18n from '../utils/i18n';
+import { keptCellStyle } from '../utils/mark-host-styles';
 
 async function output(initialValue, props = { keepFormatting: true }) {
   const onContentChange = jest.fn();
@@ -126,9 +127,31 @@ describe('keepFormatting', () => {
       expect(body.querySelector('td').hasAttribute('style')).toBe(false);
     });
 
-    it.each(['url(x)', 'red', 'var(--x)', 'rgba(0, 0, 0, 0)'])('refuses %s', async (value) => {
-      const body = await output(table(`<td style="background-color: ${value}"><p>x</p></td>`));
-      expect(body.querySelector('td').hasAttribute('style')).toBe(false);
+    // The editor's own list refuses these, called directly because jsdom drops
+    // some of them before the serializer sees them.
+    it.each(['url(x)', 'red', 'var(--x)', 'rgba(0, 0, 0, 0)', '#00000000', 'rgb(1, 2, 3) url(x)'])(
+      'keptCellStyle refuses %s',
+      (value) => {
+        expect(keptCellStyle('td', `background-color: ${value}`)).toBe('');
+        expect(keptCellStyle('th', `background-color: ${value}`)).toBe('');
+      },
+    );
+
+    it('keptCellStyle keeps a plain colour and nothing else', () => {
+      expect(keptCellStyle('td', 'width: 9px; background-color: #ffebe6; border: 1px')).toBe(
+        ' style="background-color: #ffebe6;"',
+      );
+    });
+
+    it('the header default applies to th only, not td', () => {
+      expect(keptCellStyle('th', 'background-color: rgb(242, 243, 245)')).toBe('');
+      expect(keptCellStyle('th', 'background-color: #F2F3F5')).toBe('');
+      expect(keptCellStyle('td', 'background-color: rgb(242, 243, 245)')).toBe(
+        ' style="background-color: rgb(242, 243, 245);"',
+      );
+      expect(keptCellStyle('td', 'background-color: #f2f3f5')).toBe(
+        ' style="background-color: #f2f3f5;"',
+      );
     });
 
     it('keeps no cell style when it is off', async () => {

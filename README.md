@@ -266,6 +266,10 @@ Four more formats appear only when `allowedFormats` names them: `textColor`,
 Naming any of them implies `keepFormatting`. A message warns when the selected
 colours fall below 4.5 to 1.
 
+Colour must never be the only way a cell, or any text, carries meaning (WCAG
+1.4.1). `keepFormatting` keeps a cell's colour; it does not check contrast or
+what the colour is for, so the content has to say it in words too.
+
 `allowedFormats` limits what an author can apply, not what the document can
 hold. Pasted content and `initialValue` are not filtered, so sanitize the output
 wherever the restriction matters.
