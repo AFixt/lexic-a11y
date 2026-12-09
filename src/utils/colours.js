@@ -25,32 +25,38 @@ export const HIGHLIGHT_COLOURS = [
 
 /**
  * @param {string} value `#rgb`, `#rrggbb` or `rgb()`/`rgba()`
- * @returns {number[] | null} red, green and blue, or null if unreadable
+ * @returns {number[] | null} red, green, blue and opacity, or null if unreadable
  */
 function channels(value) {
   if (value.startsWith('#')) {
     const hex = value.slice(1);
     const long = hex.length < 6 ? [...hex].map((digit) => digit + digit).join('') : hex;
-    const found = [0, 2, 4].map((at) => Number.parseInt(long.slice(at, at + 2), 16));
-    return found.some(Number.isNaN) ? null : found;
+    const [r, g, b, a = 255] = (long.match(/../g) ?? []).map((pair) => Number.parseInt(pair, 16));
+    return [r, g, b].some((part) => !Number.isFinite(part)) ? null : [r, g, b, a / 255];
   }
   if (!value.startsWith('rgb')) return null;
-  const found = value
+  const [r, g, b, a = 1] = value
     .slice(value.indexOf('(') + 1)
     .split(',')
-    .slice(0, 3)
     .map((part) => Number.parseFloat(part));
-  return found.length === 3 && !found.some(Number.isNaN) ? found : null;
+  return [r, g, b].some((part) => !Number.isFinite(part)) ? null : [r, g, b, a];
+}
+
+/** A colour as it looks over an opaque one. */
+function over([r, g, b, a], under) {
+  return [r, g, b].map((part, at) => part * a + under[at] * (1 - a));
 }
 
 /**
  * @param {string} value a colour as the editor stores it
- * @returns {string} lower-case `#rrggbb`, or the value when unreadable
+ * @returns {string} lower-case `#rrggbb`, or the value when unreadable or
+ *   partly transparent
  */
 export function toHex(value) {
   const found = channels(value);
-  if (!found) return value;
-  return `#${found.map((part) => Math.round(part).toString(16).padStart(2, '0')).join('')}`;
+  if (!found || found[3] < 1) return value;
+  const pairs = found.slice(0, 3).map((part) => Math.round(part).toString(16).padStart(2, '0'));
+  return `#${pairs.join('')}`;
 }
 
 function luminance(rgb) {
@@ -73,6 +79,7 @@ export function contrastRatio(text, background) {
   const front = channels(text || '#000000');
   const back = channels(background || '#ffffff');
   if (!front || !back) return null;
-  const [light, dark] = [luminance(front), luminance(back)].sort((a, b) => b - a);
+  const page = over(back, [255, 255, 255]);
+  const [light, dark] = [luminance(over(front, page)), luminance(page)].sort((a, b) => b - a);
   return (light + 0.05) / (dark + 0.05);
 }

@@ -30,11 +30,24 @@ function colours(element) {
 }
 
 /**
+ * The editor's own output writes indent as 40px of padding per level; Lexical
+ * reads it as 20px of text-indent per level.
+ */
+function restoreIndent(dom) {
+  for (const block of dom.querySelectorAll('p[style], h1, h2, h3, h4, h5, h6')) {
+    const style = block.getAttribute('style') ?? '';
+    const padding = style.match(/(?:^|;)\s*padding-inline-start:\s*(\d+)px/)?.[1];
+    if (padding) block.style.textIndent = `${Number(padding) / 2}px`;
+  }
+}
+
+/**
  * Record the coloured spans of the seed so that `HostStyleImport` claims them.
  *
  * @param {Document} dom parsed content
  */
 export function markHostStyles(dom) {
+  restoreIndent(dom);
   for (const span of dom.querySelectorAll('span[style]')) {
     const style = colours(span);
     if (style) hostStyles.set(span, style);

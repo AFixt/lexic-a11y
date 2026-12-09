@@ -261,7 +261,8 @@ code), `codeBlock`, `h1` to `h6`, `blockquote`, `link`, `image`, `table`,
 - **The shortcut help** lists only what is allowed.
 
 Four more formats appear only when `allowedFormats` names them: `textColor`,
-`highlightColor`, `align` (start, center, end) and `indent` (buttons, not Tab).
+`highlightColor`, `align` (start, center, end; paragraphs and headings) and
+`indent` (paragraphs; buttons, not Tab; output as `padding-inline-start`).
 Naming any of them implies `keepFormatting`. A message warns when the selected
 colours fall below 4.5 to 1.
 

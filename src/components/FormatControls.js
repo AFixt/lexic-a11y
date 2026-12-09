@@ -5,21 +5,15 @@
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import { $isHeadingNode } from '@lexical/rich-text';
 import { $getSelectionStyleValueForProperty, $patchStyleText } from '@lexical/selection';
-import {
-  $getSelection,
-  $isElementNode,
-  $isParagraphNode,
-  $isRangeSelection,
-  FORMAT_ELEMENT_COMMAND,
-} from 'lexical';
-import { useEffect, useState } from 'react';
+import { $getSelection, $isElementNode, $isParagraphNode, $isRangeSelection } from 'lexical';
+import { useEffect, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { contrastRatio, HIGHLIGHT_COLOURS, TEXT_COLOURS, toHex } from '../utils/colours';
 
 const MAX_INDENT = 6;
 const ALIGNMENTS = ['', 'center', 'end'];
-const NOTHING = { color: '', background: '', align: '', indent: 0, isBlock: false };
+const NOTHING = { color: '', background: '', align: '', indent: 0, canIndent: false, key: null };
 
 /** The paragraphs and headings the selection touches. */
 function $selectedBlocks(selection) {
@@ -41,8 +35,9 @@ function $readSelection() {
     color: $getSelectionStyleValueForProperty(selection, 'color', ''),
     background: $getSelectionStyleValueForProperty(selection, 'background-color', ''),
     align: block?.getFormatType() ?? '',
+    canIndent: Boolean(block && $isParagraphNode(block)),
     indent: block?.getIndent() ?? 0,
-    isBlock: Boolean(block),
+    key: block?.getKey() ?? null,
   };
 }
 
@@ -53,7 +48,7 @@ function ColourSelect({ label, value, colours, onChange }) {
   return (
     <label className="format-control">
       <span>{label}</span>
-      <select value={hex} onChange={(event) => onChange(event.target.value || null)}>
+      <select value={hex} onChange={(event) => onChange(event.target, event.target.value || null)}>
         <option value="">{t('colourDefault')}</option>
         {colours.map(([name, colour]) => (
           <option key={name} value={colour}>
@@ -75,7 +70,8 @@ export function FormatControls({ can }) {
   const [editor] = useLexicalComposerContext();
   const { t } = useTranslation();
   const [state, setState] = useState(NOTHING);
-  const [announcement, setAnnouncement] = useState('');
+  const [announced, setAnnounced] = useState(null);
+  const hintId = useId();
 
   useEffect(
     () =>
@@ -87,26 +83,41 @@ export function FormatControls({ can }) {
     [editor],
   );
 
-  const paint = (property) => (value) => {
-    editor.update(() => {
-      const selection = $getSelection();
-      if ($isRangeSelection(selection)) $patchStyleText(selection, { [property]: value });
-    });
+  // Lexical moves focus into the editor when it applies a change. Give it back
+  // to the control, so keyboard users stay where they were.
+  const change = (control, apply) => {
+    editor.update(
+      () => {
+        const selection = $getSelection();
+        if ($isRangeSelection(selection)) apply(selection);
+      },
+      { onUpdate: () => control.focus() },
+    );
   };
 
-  const indentBy = (step) => {
-    editor.update(() => {
-      const selection = $getSelection();
-      if (!$isRangeSelection(selection)) return;
-      let level = null;
-      for (const block of $selectedBlocks(selection)) {
-        const next = Math.min(MAX_INDENT, Math.max(0, block.getIndent() + step));
-        block.setIndent(next);
-        level ??= next;
-      }
-      if (level !== null) setAnnouncement(t('indentLevel', { level }));
+  const paint = (property) => (control, value) =>
+    change(control, (selection) => $patchStyleText(selection, { [property]: value }));
+
+  const alignTo = (control, value) =>
+    change(control, (selection) => {
+      for (const block of $selectedBlocks(selection)) block.setFormat(value);
     });
-  };
+
+  const indentBy = (control, step) =>
+    change(control, (selection) => {
+      // Lexical carries a heading's indent neither in nor out of HTML.
+      const blocks = $selectedBlocks(selection).filter($isParagraphNode);
+      for (const block of blocks) {
+        block.setIndent(Math.min(MAX_INDENT, Math.max(0, block.getIndent() + step)));
+      }
+      const [first] = blocks;
+      if (first) setAnnounced({ key: first.getKey(), level: first.getIndent() });
+    });
+
+  const isBlock = state.key !== null;
+  // Said once, for the block it was about.
+  const announcement =
+    announced?.key === state.key ? t('indentLevel', { level: announced.level }) : '';
 
   const ratio =
     state.color || state.background ? contrastRatio(state.color, state.background) : null;
@@ -133,13 +144,17 @@ export function FormatControls({ can }) {
         <label className="format-control">
           <span>{t('alignment')}</span>
           <select
-            value={ALIGNMENTS.includes(state.align) ? state.align : ''}
-            disabled={!state.isBlock}
-            onChange={(event) => editor.dispatchCommand(FORMAT_ELEMENT_COMMAND, event.target.value)}
+            value={state.align}
+            aria-disabled={!isBlock}
+            aria-describedby={isBlock ? undefined : hintId}
+            onChange={(event) => alignTo(event.target, event.target.value)}
           >
             <option value="">{t('alignStart')}</option>
             <option value="center">{t('alignCenter')}</option>
             <option value="end">{t('alignEnd')}</option>
+            {ALIGNMENTS.includes(state.align) ? null : (
+              <option value={state.align}>{t('colourCustom', { value: state.align })}</option>
+            )}
           </select>
         </label>
       ) : null}
@@ -147,20 +162,27 @@ export function FormatControls({ can }) {
         <>
           <button
             type="button"
-            aria-disabled={!state.isBlock || state.indent >= MAX_INDENT}
-            onClick={() => indentBy(1)}
+            aria-disabled={!state.canIndent || state.indent >= MAX_INDENT}
+            aria-describedby={state.canIndent ? undefined : hintId}
+            onClick={(event) => indentBy(event.currentTarget, 1)}
           >
             {t('indentMore')}
           </button>
           <button
             type="button"
-            aria-disabled={!state.isBlock || state.indent === 0}
-            onClick={() => indentBy(-1)}
+            aria-disabled={!state.canIndent || state.indent === 0}
+            aria-describedby={state.canIndent ? undefined : hintId}
+            onClick={(event) => indentBy(event.currentTarget, -1)}
           >
             {t('indentLess')}
           </button>
         </>
       ) : null}
+      {state.canIndent || !(can('align') || can('indent')) ? null : (
+        <span id={hintId} className="format-status">
+          {t('blocksOnly')}
+        </span>
+      )}
       <span role="status" className="format-status">
         {announcement}
       </span>

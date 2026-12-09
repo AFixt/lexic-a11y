@@ -37,6 +37,7 @@ i18n.use(initReactI18next).init({
         indentMore: 'Increase indent',
         indentLess: 'Decrease indent',
         indentLevel: 'Indent level {{level}}',
+        blocksOnly: 'Alignment applies to paragraphs and headings, indent to paragraphs.',
         lowContrast: 'Low contrast: {{ratio}} to 1. Text needs 4.5 to 1.',
         heading1: 'H1',
         heading2: 'H2',

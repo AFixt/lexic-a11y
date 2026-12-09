@@ -61,6 +61,8 @@
   --tooltip-bg: #1f2933;
   --tooltip-text: #fff;
   --transition: all 0.2s ease-in-out;
+  --host-ink: #000;
+  --host-paper: #fff;
   --box-shadow: 0 2px 5px rgb(0 0 0 / 8%);
 }
 
@@ -1165,4 +1167,24 @@ kbd {
 
 .format-controls button[aria-disabled='true'] {
   opacity: 60%;
+}
+
+/* A host's colours are made for a light page. In a dark editor, give coloured
+   text a light ground and highlighted text dark ink; inline styles still win. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .editor-input span[style*='background-color'] {
+    color: var(--host-ink);
+  }
+
+  :root:not([data-theme='light']) .editor-input span:is([style^='color'], [style*='; color']) {
+    background-color: var(--host-paper);
+  }
+}
+
+[data-theme='dark'] .editor-input span[style*='background-color'] {
+  color: var(--host-ink);
+}
+
+[data-theme='dark'] .editor-input span:is([style^='color'], [style*='; color']) {
+  background-color: var(--host-paper);
 }

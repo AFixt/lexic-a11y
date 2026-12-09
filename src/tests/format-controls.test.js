@@ -55,9 +55,30 @@ describe('format controls', () => {
     const output = await mount({ allowedFormats: ALL });
     for (let i = 0; i < 8; i += 1) await press('Increase indent');
     expect(screen.getByText('Indent level 6')).toHaveAttribute('role', 'status');
-    expect(output()).toContain('text-indent: 120px');
+    expect(output()).toContain('padding-inline-start: 240px');
     await press('Decrease indent');
     expect(screen.getByText('Indent level 5')).toBeInTheDocument();
+  });
+
+  it('aligns paragraphs only, leaving a quote in the selection alone', async () => {
+    const output = await mount({ allowedFormats: ALL }, '<p>word</p><blockquote>q</blockquote>');
+    const editor = screen.getByRole('textbox').__lexicalEditor;
+    await act(async () => editor.update(() => $getRoot().select()));
+    await act(async () =>
+      editor.update(() => {
+        const root = $getRoot();
+        const selection = root.getFirstDescendant().select(0, 0);
+        selection.focus.set(root.getLastDescendant().getKey(), 1, 'text');
+      }),
+    );
+    await choose('Alignment', 'end');
+    expect(output()).toMatch(/<p style="text-align: end;">/);
+    expect(output()).not.toMatch(/<blockquote[^>]*style/);
+  });
+
+  it('counts opacity in the contrast', () => {
+    expect(contrastRatio('rgba(0, 0, 0, 0.1)', '')).toBeLessThan(1.5);
+    expect(toHex('rgba(0, 0, 0, 0.5)')).toBe('rgba(0, 0, 0, 0.5)');
   });
 
   it('leaves Tab alone', async () => {
