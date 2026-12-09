@@ -1139,3 +1139,30 @@ kbd {
     transition: none;
   }
 }
+
+.format-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 5px;
+  color: var(--text-color, inherit);
+  background-color: var(--surface);
+  border: 1px solid var(--border-color);
+  color-scheme: var(--editor-color-scheme);
+}
+
+.format-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.format-controls select,
+.format-controls button {
+  min-height: 24px;
+}
+
+.format-controls button[aria-disabled='true'] {
+  opacity: 60%;
+}

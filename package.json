@@ -190,12 +190,12 @@
     {
       "name": "ESM bundle (imports dist/styles.css, so this includes it)",
       "path": "dist/index.esm.js",
-      "limit": "108 KB"
+      "limit": "110 KB"
     },
     {
       "name": "CJS bundle (no stylesheet; Node cannot require CSS)",
       "path": "dist/index.js",
-      "limit": "105 KB"
+      "limit": "107 KB"
     }
   ],
   "browserslist": {

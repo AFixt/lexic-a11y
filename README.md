@@ -260,6 +260,11 @@ code), `codeBlock`, `h1` to `h6`, `blockquote`, `link`, `image`, `table`,
   those levels.
 - **The shortcut help** lists only what is allowed.
 
+Four more formats appear only when `allowedFormats` names them: `textColor`,
+`highlightColor`, `align` (start, center, end) and `indent` (buttons, not Tab).
+Naming any of them implies `keepFormatting`. A message warns when the selected
+colours fall below 4.5 to 1.
+
 `allowedFormats` limits what an author can apply, not what the document can
 hold. Pasted content and `initialValue` are not filtered, so sanitize the output
 wherever the restriction matters.

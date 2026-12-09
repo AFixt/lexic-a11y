@@ -42,6 +42,10 @@ export const EDITOR_FORMATS = [
   'horizontalRule',
 ];
 
+// Offered only when `allowedFormats` names them, so that omitting the prop
+// shows what it always has.
+export const OPT_IN_FORMATS = ['textColor', 'highlightColor', 'align', 'indent'];
+
 export const HEADING_FORMATS = ['h1', 'h2', 'h3', 'h4', 'h5', 'h6'];
 
 // Inline formats Lexical applies through FORMAT_TEXT_COMMAND, keyed by the
@@ -61,7 +65,8 @@ export function resolveAllowedFormats(allowedFormats) {
   if (!Array.isArray(allowedFormats)) {
     return new Set(EDITOR_FORMATS);
   }
-  return new Set(allowedFormats.filter((format) => EDITOR_FORMATS.includes(format)));
+  const known = [...EDITOR_FORMATS, ...OPT_IN_FORMATS];
+  return new Set(allowedFormats.filter((format) => known.includes(format)));
 }
 
 /**

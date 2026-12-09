@@ -24,6 +24,7 @@ import { useTranslation } from 'react-i18next';
 
 import {
   HEADING_FORMATS,
+  OPT_IN_FORMATS,
   markdownShortcutTransformers,
   useAllowedFormats,
 } from '../utils/allowed-formats';
@@ -32,6 +33,7 @@ import { EDITOR_TRANSFORMERS } from '../utils/markdown-transformers';
 import { isSafeUrl } from '../utils/sanitize-url';
 
 import { AccessibilityCheckPlugin } from './AccessibilityCheckPlugin';
+import { FormatControls } from './FormatControls';
 import { HeadingOutlinePlugin } from './HeadingOutlinePlugin';
 import { ImageNode } from './ImageNode';
 import { InitialContentPlugin } from './InitialContentPlugin';
@@ -231,6 +233,9 @@ export default function Editor({
   const [, setHtmlOutput] = useState('');
   const allowed = useAllowedFormats(allowedFormats);
   const can = (format) => allowed.has(format);
+  const hasFormatControls = OPT_IN_FORMATS.some(can);
+  // A control's work must reach the output, so offering one keeps formatting.
+  const keeps = keepFormatting || hasFormatControls;
   const shortcutTransformers = useMemo(() => markdownShortcutTransformers(allowed), [allowed]);
   const headingLevels = HEADING_FORMATS.filter(can).map((format) => format.slice(1));
   // Markdown auto-formatting hints for the help overlay, in sentence order
@@ -315,6 +320,7 @@ export default function Editor({
         onImageUpload={onImageUpload}
         allowedFormats={allowedFormats}
       />
+      {hasFormatControls ? <FormatControls can={can} /> : null}
 
       <div className="editor-container">
         <div className="editor-content-area">
@@ -333,12 +339,12 @@ export default function Editor({
           <PastePlugin />
           <TablePlugin />
           {initialValue ? (
-            <InitialContentPlugin html={initialValue} keepFormatting={keepFormatting} />
+            <InitialContentPlugin html={initialValue} keepFormatting={keeps} />
           ) : null}
           <OnChangePlugin
             onChange={(editorState, editor) => {
               editorState.read(() => {
-                const serialized = serializeContent(editor, outputFormat, keepFormatting);
+                const serialized = serializeContent(editor, outputFormat, keeps);
                 setHtmlOutput(serialized);
                 onContentChange(serialized);
               });
@@ -346,7 +352,7 @@ export default function Editor({
           />
           <OutputFormatSync
             outputFormat={outputFormat}
-            keepFormatting={keepFormatting}
+            keepFormatting={keeps}
             onContentChange={onContentChange}
           />
         </div>

@@ -35,7 +35,12 @@ export type EditorFormat =
   | 'table'
   | 'bulletList'
   | 'numberedList'
-  | 'horizontalRule';
+  | 'horizontalRule'
+  // Offered only when named; using any of them implies `keepFormatting`.
+  | 'textColor'
+  | 'highlightColor'
+  | 'align'
+  | 'indent';
 
 export interface EditorProps {
   /**
