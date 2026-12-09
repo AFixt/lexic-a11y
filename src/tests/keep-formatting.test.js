@@ -107,6 +107,36 @@ describe('keepFormatting', () => {
     expect(keptAttributes('p', attributes)).toBe(' style="text-align: center;"');
   });
 
+  describe('cell colour', () => {
+    const table = (cells) => `<table><tbody><tr>${cells}</tr></tbody></table><p>END</p>`;
+
+    it.each([
+      ['a data cell', '<td style="background-color: #ffebe6"><p>x</p></td>', 'td'],
+      ['a header cell', '<th style="background-color: #fedec8"><p>x</p></th>', 'th'],
+    ])('keeps the colour of %s and nothing else of its style', async (_what, cell, selector) => {
+      const body = await output(table(cell.replace('style="', 'style="width: 90px; ')));
+      const kept = style(body.querySelector(selector));
+      expect(kept).toMatch(/^background-color: rgb\(\d+, \d+, \d+\);$/);
+      expect(kept).not.toMatch(/width|border|vertical/);
+    });
+
+    it("does not turn the default header colour into the cell's own", async () => {
+      const body = await output(table('<th><p>x</p></th><td><p>y</p></td>'));
+      expect(body.querySelector('th').hasAttribute('style')).toBe(false);
+      expect(body.querySelector('td').hasAttribute('style')).toBe(false);
+    });
+
+    it.each(['url(x)', 'red', 'var(--x)', 'rgba(0, 0, 0, 0)'])('refuses %s', async (value) => {
+      const body = await output(table(`<td style="background-color: ${value}"><p>x</p></td>`));
+      expect(body.querySelector('td').hasAttribute('style')).toBe(false);
+    });
+
+    it('keeps no cell style when it is off', async () => {
+      const body = await output(table('<td style="background-color: #ffebe6"><p>x</p></td>'), {});
+      expect(body.querySelector('td').hasAttribute('style')).toBe(false);
+    });
+  });
+
   it('changes nothing when it is off', async () => {
     const body = await output(
       '<p style="text-align: center"><span style="color: #ff5630">x</span> END</p><ol start="3"><li>a</li></ol>',

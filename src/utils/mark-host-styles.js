@@ -53,3 +53,25 @@ export function markHostStyles(dom) {
     if (style) hostStyles.set(span, style);
   }
 }
+
+// What Lexical writes on a header cell that has no colour of its own (#f2f3f5).
+const HEADER_DEFAULT = /^(#f2f3f5|rgb\(242,\s*243,\s*245\))$/i;
+
+/**
+ * The cell colour a serialized `td` or `th` style declares, when it is one the
+ * host set: a plain colour, not clear, and not the header default Lexical
+ * writes when a header cell has none.
+ *
+ * @param {string} tag `td` or `th`
+ * @param {string} style the cell's serialized style attribute
+ * @returns {string} ` style="background-color: ...;"`, or an empty string
+ */
+export function keptCellStyle(tag, style) {
+  const value = style
+    .split(';')
+    .map((declaration) => declaration.trim().split(/:\s*/))
+    .find(([name]) => name === 'background-color')?.[1];
+  if (!value || !COLOUR.test(value) || isClear(value)) return '';
+  if (tag === 'th' && HEADER_DEFAULT.test(value)) return '';
+  return ` style="background-color: ${value};"`;
+}
