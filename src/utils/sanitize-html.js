@@ -1,5 +1,6 @@
 // sanitize-html.js
 // Sanitize pasted HTML down to the node set the editor supports.
+import { languageOf } from './code-language';
 
 // Tags kept as-is (attributes stripped, except a[href])
 const ALLOWED_TAGS = new Set([
@@ -24,6 +25,7 @@ const ALLOWED_TAGS = new Set([
   'S',
   'STRIKE',
   'DEL',
+  'CODE',
 ]);
 
 // Tags removed together with their content
@@ -54,20 +56,34 @@ const BLOCK_TO_PARAGRAPH = new Set(['DIV', 'SECTION', 'ARTICLE', 'ASIDE', 'HEADE
 
 const SAFE_HREF = /^(https?:|mailto:|tel:|\/|#)/i;
 
-function sanitizeElement(element, doc) {
-  // Process children first (live childNodes — copy before mutating)
+// Clean an element's children. Comments, processing instructions and the like
+// are dropped; childNodes is live, so it is copied before mutating.
+function sanitizeChildren(element, doc) {
   Array.from(element.childNodes).forEach((child) => {
     if (child.nodeType === 1) {
       sanitizeElement(child, doc);
     } else if (child.nodeType !== 3) {
-      // Drop comments, processing instructions, etc.
       child.remove();
     }
   });
+}
 
+function sanitizeElement(element, doc) {
   // Uppercase so foreign-content elements (SVG/MathML) — whose tagName preserves
   // case, e.g. 'svg' — still match the uppercase tag sets below.
   const tag = element.tagName.toUpperCase();
+
+  // A code block keeps its language (INV-441). Read it before the children are
+  // cleaned, because a <code> child's language- class is one of its sources.
+  if (tag === 'PRE') {
+    const language = languageOf(element);
+    sanitizeChildren(element, doc);
+    Array.from(element.attributes).forEach((attr) => element.removeAttribute(attr.name));
+    if (language) element.setAttribute('data-highlight-language', language);
+    return;
+  }
+
+  sanitizeChildren(element, doc);
 
   if (DROPPED_TAGS.has(tag)) {
     element.remove();

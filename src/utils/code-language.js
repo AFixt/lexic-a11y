@@ -24,7 +24,7 @@ const isLanguageName = (name) =>
  * @param {Element} pre
  * @returns {string | undefined}
  */
-function languageOf(pre) {
+export function languageOf(pre) {
   const classes = pre.querySelector(':scope > code')?.classList ?? [];
   return [
     pre.getAttribute(ATTRIBUTE),
@@ -33,16 +33,31 @@ function languageOf(pre) {
 }
 
 /**
+ * Unwrap each `<code>` directly inside a `<pre>`. Lexical makes a multi-line
+ * `<code>` a code block of its own, so left in place it nests the block inside
+ * itself. Its language is read before this runs.
+ *
+ * @param {Element} pre
+ */
+function unwrapCode(pre) {
+  for (const code of pre.querySelectorAll(':scope > code')) {
+    code.replaceWith(...code.childNodes);
+  }
+}
+
+/**
  * Prepare parsed HTML so Lexical keeps each code block's language. Lexical's
  * `CodeNode` discards any name Prism has no grammar for, so an unknown one is
  * registered with an empty grammar (its text stays plain), and the name is put
- * on the `<pre>`, which is the only place Lexical reads it.
+ * on the `<pre>`, which is the only place Lexical reads it. A `<code>` filling
+ * the `<pre>` is unwrapped so the block does not nest (see unwrapCode).
  *
  * @param {Document} dom parsed content, changed in place
  */
 export function keepCodeLanguages(dom) {
   for (const pre of dom.querySelectorAll('pre')) {
     const language = languageOf(pre);
+    unwrapCode(pre);
     if (!language) {
       pre.removeAttribute(ATTRIBUTE);
       continue;

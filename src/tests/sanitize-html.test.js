@@ -80,3 +80,22 @@ describe('sanitizePastedHtml', () => {
     expect(sanitizePastedHtml(html)).toBe('Cell text');
   });
 });
+
+describe('sanitizePastedHtml: code blocks (INV-441)', () => {
+  it('keeps a <pre> block and the language its <code> names', () => {
+    const html = '<pre class="hl" style="x"><code class="language-c++" id="y">int x;</code></pre>';
+    expect(sanitizePastedHtml(html)).toBe(
+      '<pre data-highlight-language="c++"><code>int x;</code></pre>',
+    );
+  });
+
+  it("keeps a <pre>'s own language attribute and its line breaks", () => {
+    const html = '<pre data-highlight-language="bash">ls\ncd /</pre>';
+    expect(sanitizePastedHtml(html)).toBe('<pre data-highlight-language="bash">ls\ncd /</pre>');
+  });
+
+  it('drops a language that is not a language name, keeping the block', () => {
+    const html = '<pre data-highlight-language="x&quot; onload=&quot;y">a</pre>';
+    expect(sanitizePastedHtml(html)).toBe('<pre>a</pre>');
+  });
+});
