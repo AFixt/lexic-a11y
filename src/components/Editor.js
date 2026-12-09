@@ -29,6 +29,7 @@ import {
   useAllowedFormats,
 } from '../utils/allowed-formats';
 import { HostStyleImport, keptAttributes } from '../utils/host-formatting';
+import { keptCellStyle } from '../utils/mark-host-styles';
 import { EDITOR_TRANSFORMERS } from '../utils/markdown-transformers';
 import { isSafeUrl } from '../utils/sanitize-url';
 
@@ -143,7 +144,11 @@ function serializeContent(editor, format, keepFormatting) {
       .replace(/<a([^>]*)(class="[^"]*")([^>]*)>/g, '<a$1$3>') // Clean link tags
       .replace(/<colgroup[^>]*>[\s\S]*?<\/colgroup>/g, '') // Drop Lexical's <colgroup>/<col> sizing markup
       .replace(/<(table|thead|tbody|tr)([^>]*)>/g, '<$1>') // Clean table structure tags
-      .replace(/(<(?:td|th)\b[^>]*?)\s+style="[^"]*"/g, '$1') // Strip inline cell styles at any attribute position
+      // Strip inline cell styles at any attribute position; with keepFormatting,
+      // keep a cell colour the host set.
+      .replace(/(<(td|th)\b[^>]*?)\s+style="([^"]*)"/g, (match, head, tag, style) =>
+        keepFormatting ? `${head}${keptCellStyle(tag, style)}` : head,
+      )
       .replace(/(<(?:td|th)\b[^>]*?)\s+>/g, '$1>') // Tidy trailing whitespace left by attribute stripping
       // Header cells are all column headers (header row only), so scope="col".
       // The (?![a-z]) guard keeps this from matching <thead>.
