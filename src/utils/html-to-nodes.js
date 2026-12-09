@@ -16,7 +16,7 @@ import { markHostStyles } from './mark-host-styles';
  *
  * @param {import('lexical').LexicalEditor} editor active editor
  * @param {string} html HTML to convert
- * @param {boolean} [keepFormatting] also keep the host's text colours
+ * @param {boolean} [keepFormatting] also keep the host's formatting (see host-formatting.js)
  * @returns {import('lexical').LexicalNode[]} generated nodes
  */
 export function htmlToNodes(editor, html, keepFormatting = false) {

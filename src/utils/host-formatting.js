@@ -4,7 +4,7 @@
 // `initialValue` only; pasted content is still sanitized.
 import { $isTextNode, DecoratorNode } from 'lexical';
 
-import { MARK } from './mark-host-styles';
+import { hostStyles } from './mark-host-styles';
 
 /** Add the host's style to each text node made from a marked span. */
 function applyStyle(style) {
@@ -35,14 +35,29 @@ export class HostStyleImport extends DecoratorNode {
 
   static importDOM() {
     return {
-      span: (element) =>
-        element.hasAttribute(MARK)
-          ? {
-              priority: 1,
-              conversion: () => ({ node: null, forChild: applyStyle(element.getAttribute(MARK)) }),
-            }
-          : null,
+      span: (element) => {
+        const style = hostStyles.get(element);
+        return style
+          ? { priority: 1, conversion: () => ({ node: null, forChild: applyStyle(style) }) }
+          : null;
+      },
     };
+  }
+
+  exportJSON() {
+    return { type: 'host-style-import', version: 1 };
+  }
+
+  createDOM() {
+    return document.createElement('span');
+  }
+
+  updateDOM() {
+    return false;
+  }
+
+  decorate() {
+    return null;
   }
 }
 
@@ -53,7 +68,7 @@ const BLOCK_STYLES = ['text-align', 'text-indent'];
  * The attributes a cleaned block tag keeps: its alignment and indent, and an
  * ordered list's first number.
  *
- * @param {string} tag
+ * @param {string} tag lower-case element name
  * @param {string} attributes the tag's serialized attributes
  * @returns {string} what to write after the tag name
  */

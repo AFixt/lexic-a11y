@@ -21,7 +21,11 @@ const style = (element) => element.getAttribute('style') ?? '';
 describe('keepFormatting', () => {
   it.each([
     ['text colour', 'color: #ff5630', /color: (#ff5630|rgb\(255, 86, 48\))/],
-    ['background colour', 'background-color: #fedec8', /background-color:/],
+    [
+      'background colour',
+      'background-color: #fedec8',
+      /background-color: (#fedec8|rgb\(254, 222, 200\))/,
+    ],
   ])('keeps %s', async (_what, declaration, expected) => {
     const body = await output(`<p><span style="${declaration}">x</span> END</p>`);
     expect([...body.querySelectorAll('[style]')].map(style).join(' ')).toMatch(expected);
@@ -51,6 +55,21 @@ describe('keepFormatting', () => {
       '<p style="position: fixed"><span style="color: url(x); font-size: 99px">x</span> END</p>',
     );
     expect(body.innerHTML).not.toMatch(/fixed|url\(|99px/);
+  });
+
+  // CSSOM keeps these, so only the editor's own list refuses them.
+  it.each(['var(--x)', 'red', 'rgba(0, 0, 0, 0)', '#00000000'])('refuses %s', async (value) => {
+    const body = await output(`<p><span style="color: ${value}">x</span> END</p>`);
+    expect(body.innerHTML).not.toMatch(/[^-]color:/);
+  });
+
+  it.each([true, false])('takes no style named by the content (keep: %s)', async (keep) => {
+    const forged = 'data-host-style="position: fixed; background-image: url(x)"';
+    const body = await output(
+      `<p><span ${forged}>x</span><span style="color: red" ${forged}>y</span> END</p>`,
+      { keepFormatting: keep },
+    );
+    expect(body.innerHTML).not.toMatch(/fixed|url\(/);
   });
 
   it('changes nothing when it is off', async () => {

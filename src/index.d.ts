@@ -104,6 +104,16 @@ export interface EditorProps {
    * sanitize the output wherever the restriction matters.
    */
   allowedFormats?: readonly EditorFormat[];
+
+  /**
+   * Keep formatting that `initialValue` arrives with and the editor has no
+   * control for: text and background colour (hex or `rgb()`, not fully
+   * transparent), paragraph and heading alignment, paragraph indent, and an
+   * ordered list's first number. HTML output only. Contrast is not checked.
+   *
+   * @default false
+   */
+  keepFormatting?: boolean;
 }
 
 /** What the editor sends to an {@link AccessibilityChecker}. */

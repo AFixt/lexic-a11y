@@ -16,7 +16,7 @@ import { htmlToNodes } from '../utils/html-to-nodes';
  *
  * @param {object} props
  * @param {string} [props.html] initial HTML content; falsy values are a no-op
- * @param {boolean} [props.keepFormatting] keep the content's text colours
+ * @param {boolean} [props.keepFormatting] keep colour, alignment, indent and list start
  * @returns {null}
  */
 export function InitialContentPlugin({ html, keepFormatting }) {
