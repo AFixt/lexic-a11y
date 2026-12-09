@@ -1,6 +1,6 @@
 {
   "name": "@afixt/lexic-a11y",
-  "version": "2.6.0",
+  "version": "2.7.0",
   "description": "An accessible, internationalized rich text editor for React, built on Lexical",
   "main": "dist/index.js",
   "module": "dist/index.esm.js",
