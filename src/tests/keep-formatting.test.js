@@ -1,0 +1,63 @@
+// `keepFormatting`, with the real Lexical nodes.
+import { render, waitFor } from '@testing-library/react';
+import { I18nextProvider } from 'react-i18next';
+
+import Editor from '../components/Editor';
+import i18n from '../utils/i18n';
+
+async function output(initialValue, props = { keepFormatting: true }) {
+  const onContentChange = jest.fn();
+  render(
+    <I18nextProvider i18n={i18n}>
+      <Editor initialValue={initialValue} onContentChange={onContentChange} {...props} />
+    </I18nextProvider>,
+  );
+  await waitFor(() => expect(onContentChange.mock.lastCall?.[0]).toContain('END'));
+  return new DOMParser().parseFromString(onContentChange.mock.lastCall[0], 'text/html').body;
+}
+
+const style = (element) => element.getAttribute('style') ?? '';
+
+describe('keepFormatting', () => {
+  it.each([
+    ['text colour', 'color: #ff5630', /color: (#ff5630|rgb\(255, 86, 48\))/],
+    ['background colour', 'background-color: #fedec8', /background-color:/],
+  ])('keeps %s', async (_what, declaration, expected) => {
+    const body = await output(`<p><span style="${declaration}">x</span> END</p>`);
+    expect([...body.querySelectorAll('[style]')].map(style).join(' ')).toMatch(expected);
+  });
+
+  it('keeps a colour on bold text', async () => {
+    const body = await output('<p><span style="color: #ff5630"><b>x</b></span> END</p>');
+    expect(body.querySelector('strong, b').closest('p').innerHTML).toMatch(/color:/);
+  });
+
+  it.each([
+    ['a centred paragraph', '<p style="text-align: center">END</p>', 'p', /text-align: center/],
+    ['an end-aligned heading', '<h2 style="text-align: end">END</h2>', 'h2', /text-align: end/],
+    ['an indented paragraph', '<p style="text-indent: 40px">END</p>', 'p', /text-indent: 40px/],
+  ])('keeps %s', async (_what, html, selector, expected) => {
+    const body = await output(html);
+    expect(style(body.querySelector(selector))).toMatch(expected);
+  });
+
+  it("keeps an ordered list's first number", async () => {
+    const body = await output('<ol start="3"><li>END</li></ol>');
+    expect(body.querySelector('ol').getAttribute('start')).toBe('3');
+  });
+
+  it('takes no other style from the content', async () => {
+    const body = await output(
+      '<p style="position: fixed"><span style="color: url(x); font-size: 99px">x</span> END</p>',
+    );
+    expect(body.innerHTML).not.toMatch(/fixed|url\(|99px/);
+  });
+
+  it('changes nothing when it is off', async () => {
+    const body = await output(
+      '<p style="text-align: center"><span style="color: #ff5630">x</span> END</p><ol start="3"><li>a</li></ol>',
+      {},
+    );
+    expect(body.innerHTML).not.toMatch(/color: (#|rgb)|text-align|start=/);
+  });
+});

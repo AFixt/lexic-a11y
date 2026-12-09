@@ -220,6 +220,7 @@ export default function App() {
 | `showOutline`          | `boolean`                                                      | `false`  | Whether to render the Document Outline panel below the editing surface. Off by default, which suits short-form embedded fields (a reply box, a ticket description). Pass `true` for long-form authoring.                |
 | `accessibilityChecker` | `(request: { html: string }) => Promise<AccessibilityIssue[]>` | —        | Optional. Adds an Accessibility check panel that sends the content to this function and shows the issues in context. See [Accessibility checking](#accessibility-checking-with-afixt-engine).                           |
 | `allowedFormats`       | `EditorFormat[]`                                               | all      | Optional. Limits the toolbar, keyboard shortcuts and Markdown shortcuts to these formats. Omit it for every format. See [Limiting the formatting](#limiting-the-formatting).                                            |
+| `keepFormatting`       | `boolean`                                                      | `false`  | Optional. Keeps what `initialValue` arrives with and the editor has no control for: text and background colour, alignment, indent and an ordered list's first number. HTML output only.                                 |
 
 #### Limiting the formatting
 

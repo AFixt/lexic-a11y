@@ -3,6 +3,7 @@
 import { $generateNodesFromDOM } from '@lexical/html';
 
 import { keepCodeLanguages } from './code-language';
+import { markHostStyles } from './mark-host-styles';
 
 /**
  * Parse an HTML string and convert it to Lexical nodes for the given editor.
@@ -15,10 +16,12 @@ import { keepCodeLanguages } from './code-language';
  *
  * @param {import('lexical').LexicalEditor} editor active editor
  * @param {string} html HTML to convert
+ * @param {boolean} [keepFormatting] also keep the host's text colours
  * @returns {import('lexical').LexicalNode[]} generated nodes
  */
-export function htmlToNodes(editor, html) {
+export function htmlToNodes(editor, html, keepFormatting = false) {
   const dom = new DOMParser().parseFromString(html, 'text/html');
   keepCodeLanguages(dom);
+  if (keepFormatting) markHostStyles(dom);
   return $generateNodesFromDOM(editor, dom);
 }

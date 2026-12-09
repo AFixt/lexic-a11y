@@ -39,7 +39,7 @@ describe('InitialContentPlugin', () => {
   it('seeds the editor with the converted nodes on mount', () => {
     render(<InitialContentPlugin html="<p>Hello</p>" />);
 
-    expect(htmlToNodes).toHaveBeenCalledWith(mockEditor, '<p>Hello</p>');
+    expect(htmlToNodes).toHaveBeenCalledWith(mockEditor, '<p>Hello</p>', undefined);
     expect(mockRoot.clear).toHaveBeenCalledTimes(1);
     expect(mockRoot.select).toHaveBeenCalledTimes(1);
     expect(mockSelection.insertNodes).toHaveBeenCalledWith(['node-1', 'node-2']);
@@ -63,7 +63,7 @@ describe('InitialContentPlugin', () => {
     rerender(<InitialContentPlugin html="<p>Two</p>" />);
 
     expect(htmlToNodes).toHaveBeenCalledTimes(1);
-    expect(htmlToNodes).toHaveBeenCalledWith(mockEditor, '<p>One</p>');
+    expect(htmlToNodes).toHaveBeenCalledWith(mockEditor, '<p>One</p>', undefined);
   });
 
   it('falls back to appending nodes to root when there is no range selection', () => {
