@@ -81,6 +81,18 @@ describe('format controls', () => {
     expect(toHex('rgba(0, 0, 0, 0.5)')).toBe('rgba(0, 0, 0, 0.5)');
   });
 
+  it('steps a seeded in-between indent to a whole level', async () => {
+    await mount({ allowedFormats: ALL }, '<p style="padding-inline-start: 50px">word</p>');
+    await press('Increase indent');
+    expect(screen.getByText('Indent level 2')).toBeInTheDocument();
+  });
+
+  it('shows a seeded start alignment as Start', async () => {
+    await mount({ allowedFormats: ALL }, '<p style="text-align: start">word</p>');
+    expect(screen.getByRole('combobox', { name: 'Alignment' })).toHaveValue('');
+    expect(screen.queryByRole('option', { name: /Custom \(start\)/ })).toBeNull();
+  });
+
   it('leaves Tab alone', async () => {
     await mount({ allowedFormats: ALL });
     const box = screen.getByRole('textbox');

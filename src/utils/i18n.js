@@ -34,6 +34,8 @@ i18n.use(initReactI18next).init({
         alignStart: 'Start',
         alignCenter: 'Center',
         alignEnd: 'End',
+        alignCustom: 'Custom ({{value}})',
+        alignBlocksOnly: 'Alignment applies to paragraphs and headings.',
         indentMore: 'Increase indent',
         indentLess: 'Decrease indent',
         indentLevel: 'Indent level {{level}}',

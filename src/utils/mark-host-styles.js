@@ -36,7 +36,7 @@ function colours(element) {
 function restoreIndent(dom) {
   for (const block of dom.querySelectorAll('p[style], h1, h2, h3, h4, h5, h6')) {
     const style = block.getAttribute('style') ?? '';
-    const padding = style.match(/(?:^|;)\s*padding-inline-start:\s*(\d+)px/)?.[1];
+    const padding = style.match(/(?:^|;)\s*padding-inline-start:\s*([\d.]+)px/)?.[1];
     if (padding) block.style.textIndent = `${Number(padding) / 2}px`;
   }
 }

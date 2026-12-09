@@ -34,7 +34,8 @@ function $readSelection() {
   return {
     color: $getSelectionStyleValueForProperty(selection, 'color', ''),
     background: $getSelectionStyleValueForProperty(selection, 'background-color', ''),
-    align: block?.getFormatType() ?? '',
+    // 'start' is what the first choice means.
+    align: (block?.getFormatType() ?? '').replace(/^start$/, ''),
     canIndent: Boolean(block && $isParagraphNode(block)),
     indent: block?.getIndent() ?? 0,
     key: block?.getKey() ?? null,
@@ -108,7 +109,9 @@ export function FormatControls({ can }) {
       // Lexical carries a heading's indent neither in nor out of HTML.
       const blocks = $selectedBlocks(selection).filter($isParagraphNode);
       for (const block of blocks) {
-        block.setIndent(Math.min(MAX_INDENT, Math.max(0, block.getIndent() + step)));
+        // A seeded indent can fall between levels; step from the nearest one.
+        const level = Math.round(block.getIndent()) + step;
+        block.setIndent(Math.min(MAX_INDENT, Math.max(0, level)));
       }
       const [first] = blocks;
       if (first) setAnnounced({ key: first.getKey(), level: first.getIndent() });
@@ -153,7 +156,7 @@ export function FormatControls({ can }) {
             <option value="center">{t('alignCenter')}</option>
             <option value="end">{t('alignEnd')}</option>
             {ALIGNMENTS.includes(state.align) ? null : (
-              <option value={state.align}>{t('colourCustom', { value: state.align })}</option>
+              <option value={state.align}>{t('alignCustom', { value: state.align })}</option>
             )}
           </select>
         </label>
@@ -178,9 +181,9 @@ export function FormatControls({ can }) {
           </button>
         </>
       ) : null}
-      {state.canIndent || !(can('align') || can('indent')) ? null : (
+      {(can('indent') ? state.canIndent : isBlock || !can('align')) ? null : (
         <span id={hintId} className="format-status">
-          {t('blocksOnly')}
+          {t(can('indent') ? 'blocksOnly' : 'alignBlocksOnly')}
         </span>
       )}
       <span role="status" className="format-status">
