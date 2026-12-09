@@ -42,6 +42,12 @@ function $readSelection() {
   };
 }
 
+/** The hint names only the controls on offer. */
+function hintKey(can) {
+  if (!can('indent')) return 'alignBlocksOnly';
+  return can('align') ? 'blocksOnly' : 'indentBlocksOnly';
+}
+
 function ColourSelect({ label, value, colours, onChange }) {
   const { t } = useTranslation();
   const hex = value ? toHex(value) : '';
@@ -183,7 +189,7 @@ export function FormatControls({ can }) {
       ) : null}
       {(can('indent') ? state.canIndent : isBlock || !can('align')) ? null : (
         <span id={hintId} className="format-status">
-          {t(can('indent') ? 'blocksOnly' : 'alignBlocksOnly')}
+          {t(hintKey(can))}
         </span>
       )}
       <span role="status" className="format-status">

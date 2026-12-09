@@ -93,6 +93,22 @@ describe('format controls', () => {
     expect(screen.queryByRole('option', { name: /Custom \(start\)/ })).toBeNull();
   });
 
+  it('does not indent a heading, or say that it did', async () => {
+    const output = await mount({ allowedFormats: ALL }, '<h2>word</h2>');
+    const before = output();
+    await press('Increase indent');
+    expect(output()).toBe(before);
+    expect(screen.queryByText(/Indent level/)).toBeNull();
+  });
+
+  it.each([
+    [['indent'], 'Indent applies to paragraphs.'],
+    [['align', 'indent'], 'Alignment applies to paragraphs and headings, indent to paragraphs.'],
+  ])('hints only at the controls offered (%s)', async (allowedFormats, hint) => {
+    await mount({ allowedFormats }, '<h2>word</h2>');
+    expect(screen.getByText(hint)).toBeInTheDocument();
+  });
+
   it('leaves Tab alone', async () => {
     await mount({ allowedFormats: ALL });
     const box = screen.getByRole('textbox');
