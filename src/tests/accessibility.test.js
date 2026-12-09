@@ -38,6 +38,7 @@ const makeHeadingNode = (key, tag, text) => ({
 });
 
 jest.mock('lexical', () => ({
+  DecoratorNode: class {},
   $getSelection: jest.fn(() => null),
   $isRangeSelection: jest.fn(() => false),
   $createParagraphNode: jest.fn(() => ({})),
