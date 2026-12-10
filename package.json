@@ -120,10 +120,10 @@
     "@lexical/rich-text": "^0.12.0",
     "@lexical/selection": "^0.12.6",
     "@lexical/table": "^0.12.0",
-    "i18next": "^23.0.0",
+    "i18next": "^26.7.2",
     "lexical": "^0.12.0",
     "prismjs": "^1.27.0",
-    "react-i18next": "^13.0.0"
+    "react-i18next": "~16.1.6"
   },
   "devDependencies": {
     "@afixt/a11y-assert": "^2.1.3",
