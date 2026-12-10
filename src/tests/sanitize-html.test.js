@@ -99,3 +99,31 @@ describe('sanitizePastedHtml: code blocks (INV-441)', () => {
     expect(sanitizePastedHtml(html)).toBe('<pre>a</pre>');
   });
 });
+
+// Review of #190: a multi-line <code> becomes a Lexical code block, so outside
+// a <pre> it would split its paragraph. Only single-line inline code is kept.
+describe('sanitizePastedHtml: inline code', () => {
+  it('keeps single-line inline code', () => {
+    expect(sanitizePastedHtml('<p>Use <code class="x">foo()</code> now</p>')).toBe(
+      '<p>Use <code>foo()</code> now</p>',
+    );
+  });
+
+  it('unwraps inline code that holds a newline', () => {
+    expect(sanitizePastedHtml('<p>Run <code>npm\ninstall</code> now</p>')).toBe(
+      '<p>Run npm\ninstall now</p>',
+    );
+  });
+
+  it('unwraps inline code that holds a <br>', () => {
+    expect(sanitizePastedHtml('<div>Run <code>a<br>b</code> now</div>')).toBe(
+      '<p>Run a<br>b now</p>',
+    );
+  });
+
+  it('keeps a multi-line <pre> block, unwrapping its <code> after reading the language', () => {
+    expect(sanitizePastedHtml('<pre><code class="language-js">a\nb</code></pre>')).toBe(
+      '<pre data-highlight-language="js">a\nb</pre>',
+    );
+  });
+});

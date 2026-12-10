@@ -22,7 +22,7 @@ beforeAll(() => {
   Range.prototype.getClientRects ??= () => [];
 });
 
-async function pasteInto(html, text) {
+async function pasteInto(html, text, until = '<pre') {
   const onContentChange = jest.fn();
   const { container } = render(
     <I18nextProvider i18n={i18n}>
@@ -52,7 +52,7 @@ async function pasteInto(html, text) {
       },
     });
   });
-  await waitFor(() => expect(onContentChange.mock.lastCall?.[0]).toContain('<pre'));
+  await waitFor(() => expect(onContentChange.mock.lastCall?.[0]).toContain(until));
   return new DOMParser().parseFromString(onContentChange.mock.lastCall[0], 'text/html');
 }
 
@@ -66,5 +66,30 @@ describe('pasting a code block (INV-441)', () => {
     expect(pre.getAttribute('data-highlight-language')).toBe('c++');
     expect(dom.querySelectorAll('pre')).toHaveLength(1);
     expect(pre.innerHTML.replace(/<br>/g, '\n').replace(/<[^>]+>/g, '')).toBe('int x;\nreturn x;');
+  });
+});
+
+// Review of #190 (Major): Lexical's CodeNode.importDOM makes any multi-line
+// <code> a code block. Outside a <pre>, that split the paragraph and left the
+// trailing text in a bare <span> outside any block.
+describe('pasting inline code (review of #190)', () => {
+  const blocks = (dom) => Array.from(dom.body.children).map((el) => el.tagName);
+
+  it.each([
+    ['a newline', '<p>Run <code>npm\ninstall</code> now</p>', 'Run npm\ninstall now'],
+    ['a <br>', '<div>Run <code>a<br>b</code> now</div>', 'Run a\nb now'],
+  ])('keeps a <code> holding %s inside its paragraph', async (_, html, text) => {
+    const dom = await pasteInto(html, text, ' now');
+    expect(dom.querySelector('pre')).toBeNull();
+    expect(dom.querySelector('span:not(p span)')).toBeNull();
+    expect(blocks(dom).every((tag) => tag === 'P')).toBe(true);
+    expect(dom.body.textContent).toContain('Run ');
+    expect(dom.body.textContent).toContain(' now');
+  });
+
+  it('keeps single-line inline code as inline code', async () => {
+    const dom = await pasteInto('<p>Use <code>foo()</code> now</p>', 'Use foo() now', ' now');
+    expect(dom.querySelector('pre')).toBeNull();
+    expect(dom.querySelector('p code')?.textContent).toBe('foo()');
   });
 });

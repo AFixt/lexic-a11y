@@ -85,6 +85,16 @@ function sanitizeElement(element, doc) {
 
   sanitizeChildren(element, doc);
 
+  // Lexical's CodeNode.importDOM turns any multi-line <code> into a code
+  // block. Outside a <pre> that would split the surrounding paragraph and
+  // leave the text after it outside any block, so only single-line inline
+  // code is kept; a line break unwraps it to plain text. Inside a <pre> the
+  // language was already read, and keepCodeLanguages unwraps it either way.
+  if (tag === 'CODE' && hasLineBreak(element)) {
+    unwrap(element);
+    return;
+  }
+
   if (DROPPED_TAGS.has(tag)) {
     element.remove();
     return;
@@ -116,6 +126,10 @@ function sanitizeElement(element, doc) {
 
   // Anything else (span, font, o:p, table fragments…): unwrap, keep children
   unwrap(element);
+}
+
+function hasLineBreak(element) {
+  return /[\r\n]/.test(element.textContent) || element.querySelector('br') !== null;
 }
 
 function unwrap(element) {
