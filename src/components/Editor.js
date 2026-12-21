@@ -38,6 +38,7 @@ import { FormatControls } from './FormatControls';
 import { HeadingOutlinePlugin } from './HeadingOutlinePlugin';
 import { ImageNode } from './ImageNode';
 import { InitialContentPlugin } from './InitialContentPlugin';
+import { InlineDecoratorTypingPlugin } from './InlineDecoratorTypingPlugin';
 import { PastePlugin } from './PastePlugin';
 import { ToolbarPlugin } from './ToolbarPlugin';
 import { WordCountPlugin } from './WordCountPlugin';
@@ -342,6 +343,7 @@ export default function Editor({
           <ListPlugin />
           <MarkdownShortcutPlugin transformers={shortcutTransformers} />
           <PastePlugin />
+          <InlineDecoratorTypingPlugin />
           <TablePlugin />
           {initialValue ? (
             <InitialContentPlugin html={initialValue} keepFormatting={keeps} />
