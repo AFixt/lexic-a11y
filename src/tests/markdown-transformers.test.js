@@ -16,7 +16,7 @@ import {
 } from '@lexical/markdown';
 import { HeadingNode, QuoteNode } from '@lexical/rich-text';
 
-import { EDITOR_TRANSFORMERS } from '../utils/markdown-transformers';
+import { CODE_BLOCK, EDITOR_TRANSFORMERS } from '../utils/markdown-transformers';
 
 // Must mirror editorConfig.nodes in src/components/Editor.js
 const REGISTERED_NODES = [HeadingNode, ListNode, ListItemNode, QuoteNode, LinkNode, CodeNode];
@@ -30,7 +30,8 @@ describe('EDITOR_TRANSFORMERS', () => {
     expect(EDITOR_TRANSFORMERS).toContain(LINK);
     // CodeNode is registered in the editor, so the ``` fence and `inline`
     // shortcuts must be wired (issue #81).
-    expect(EDITOR_TRANSFORMERS).toContain(CODE);
+    expect(EDITOR_TRANSFORMERS).toContain(CODE_BLOCK);
+    expect(EDITOR_TRANSFORMERS).not.toContain(CODE);
     expect(EDITOR_TRANSFORMERS).toContain(INLINE_CODE);
   });
 
@@ -55,7 +56,7 @@ describe('EDITOR_TRANSFORMERS', () => {
     const heading = EDITOR_TRANSFORMERS.find((t) => t === HEADING);
     const unordered = EDITOR_TRANSFORMERS.find((t) => t === UNORDERED_LIST);
     const ordered = EDITOR_TRANSFORMERS.find((t) => t === ORDERED_LIST);
-    const code = EDITOR_TRANSFORMERS.find((t) => t === CODE);
+    const code = EDITOR_TRANSFORMERS.find((t) => t === CODE_BLOCK);
 
     expect(heading.regExp.test('# ')).toBe(true);
     expect(heading.regExp.test('### ')).toBe(true);

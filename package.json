@@ -1,6 +1,6 @@
 {
   "name": "@afixt/lexic-a11y",
-  "version": "2.7.0",
+  "version": "2.7.1",
   "description": "An accessible, internationalized rich text editor for React, built on Lexical",
   "main": "dist/index.js",
   "module": "dist/index.esm.js",
@@ -120,10 +120,10 @@
     "@lexical/rich-text": "^0.12.0",
     "@lexical/selection": "^0.12.6",
     "@lexical/table": "^0.12.0",
-    "i18next": "^23.0.0",
+    "i18next": "^26.7.2",
     "lexical": "^0.12.0",
     "prismjs": "^1.27.0",
-    "react-i18next": "^13.0.0"
+    "react-i18next": "~16.1.6"
   },
   "devDependencies": {
     "@afixt/a11y-assert": "^2.1.3",
@@ -190,12 +190,12 @@
     {
       "name": "ESM bundle (imports dist/styles.css, so this includes it)",
       "path": "dist/index.esm.js",
-      "limit": "110 KB"
+      "limit": "111 KB"
     },
     {
       "name": "CJS bundle (no stylesheet; Node cannot require CSS)",
       "path": "dist/index.js",
-      "limit": "107 KB"
+      "limit": "108 KB"
     }
   ],
   "browserslist": {

@@ -3,7 +3,6 @@
 import {
   BOLD_ITALIC_STAR,
   BOLD_STAR,
-  CODE,
   HEADING,
   INLINE_CODE,
   ITALIC_STAR,
@@ -21,7 +20,7 @@ import {
   resolveAllowedFormats,
   useAllowedFormats,
 } from '../utils/allowed-formats';
-import { EDITOR_TRANSFORMERS } from '../utils/markdown-transformers';
+import { CODE_BLOCK, EDITOR_TRANSFORMERS } from '../utils/markdown-transformers';
 
 describe('resolveAllowedFormats', () => {
   it('allows every format when the prop is omitted', () => {
@@ -87,7 +86,7 @@ describe('markdownShortcutTransformers', () => {
     expect(transformers).toContain(BOLD_ITALIC_STAR);
     expect(transformers).not.toContain(HEADING);
     expect(transformers).not.toContain(QUOTE);
-    expect(transformers).not.toContain(CODE);
+    expect(transformers).not.toContain(CODE_BLOCK);
     expect(transformers).not.toContain(INLINE_CODE);
     expect(transformers.some((transformer) => transformer.regExp?.test('# '))).toBe(false);
   });

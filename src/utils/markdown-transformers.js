@@ -1,4 +1,5 @@
 // markdown-transformers.js
+import { $createCodeNode } from '@lexical/code';
 import {
   BOLD_ITALIC_STAR,
   BOLD_ITALIC_UNDERSCORE,
@@ -16,6 +17,26 @@ import {
   UNORDERED_LIST,
 } from '@lexical/markdown';
 
+import { registerCodeLanguage } from './code-language';
+
+/**
+ * The ``` shortcut, keeping any language name keepCodeLanguages accepts
+ * (INV-441). Lexical's own CODE matches only `\w{1,10}`, so c++ and c# make no
+ * block at all, and its CodeNode drops any name Prism has not loaded.
+ * Serialization is unchanged.
+ */
+export const CODE_BLOCK = {
+  ...CODE,
+  // An empty name (a bare fence) is no language: registerCodeLanguage refuses it.
+  regExp: /^```([\w#+.-]{0,40})\s/,
+  replace: (parentNode, children, match) => {
+    const code = $createCodeNode(registerCodeLanguage(match[1]));
+    code.append(...children);
+    parentNode.replace(code);
+    code.select(0, 0);
+  },
+};
+
 // Markdown shortcut transformers curated to the node types actually
 // registered in the editor (HeadingNode, ListNode/ListItemNode, QuoteNode,
 // LinkNode, CodeNode) plus text formats the theme styles.
@@ -25,7 +46,7 @@ import {
 // - HIGHLIGHT (the 'highlight' text format has no styling in the theme)
 export const EDITOR_TRANSFORMERS = [
   // Element transformers (block-level)
-  CODE,
+  CODE_BLOCK,
   HEADING,
   QUOTE,
   UNORDERED_LIST,

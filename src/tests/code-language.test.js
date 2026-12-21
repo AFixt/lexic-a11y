@@ -29,6 +29,20 @@ describe("a code block's language", () => {
     },
   );
 
+  it('is one block when a multi-line <code> fills the <pre> (INV-441)', async () => {
+    // Lexical makes a multi-line <code> a code block of its own, so without
+    // unwrapping it the block nests inside itself.
+    const dom = await roundTrip('<pre><code class="language-c++">int x;\nreturn x;</code></pre>');
+    expect(dom.querySelectorAll('pre')).toHaveLength(1);
+    expect(languageIn(dom)).toBe('c++');
+    expect(
+      dom
+        .querySelector('pre')
+        .innerHTML.replace(/<br>/g, '\n')
+        .replace(/<[^>]+>/g, ''),
+    ).toBe('int x;\nreturn x;');
+  });
+
   it('is read from a language- class on <code>', async () => {
     const dom = await roundTrip('<pre><code class="hl language-ruby">x</code></pre>');
     expect(languageIn(dom)).toBe('ruby');

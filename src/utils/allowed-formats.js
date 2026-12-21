@@ -4,7 +4,6 @@ import {
   BOLD_ITALIC_UNDERSCORE,
   BOLD_STAR,
   BOLD_UNDERSCORE,
-  CODE,
   HEADING,
   INLINE_CODE,
   ITALIC_STAR,
@@ -16,6 +15,8 @@ import {
   UNORDERED_LIST,
 } from '@lexical/markdown';
 import { useMemo } from 'react';
+
+import { CODE_BLOCK } from './markdown-transformers';
 
 // Every formatting control the toolbar can offer, in toolbar order. These are
 // the values the Editor's `allowedFormats` prop accepts. Undo, redo, clear
@@ -130,7 +131,7 @@ function headingTransformers(allowed) {
  *   MarkdownShortcutPlugin.
  */
 export function markdownShortcutTransformers(allowed) {
-  const transformers = allowed.has('codeBlock') ? [CODE] : [];
+  const transformers = allowed.has('codeBlock') ? [CODE_BLOCK] : [];
   transformers.push(...headingTransformers(allowed));
   for (const [formats, group] of FORMAT_TRANSFORMERS) {
     if (formats.every((format) => allowed.has(format))) {
