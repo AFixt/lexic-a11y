@@ -131,6 +131,10 @@ jest.mock('../components/PastePlugin', () => ({
   PastePlugin: () => <div data-testid="paste-plugin" />,
 }));
 
+jest.mock('../components/InlineDecoratorTypingPlugin', () => ({
+  InlineDecoratorTypingPlugin: () => <div data-testid="inline-decorator-typing-plugin" />,
+}));
+
 // Capture the html prop passed to the initial-content plugin so tests can
 // assert the editor seeds from `initialValue`.
 const mockInitialContentCapture = {};
@@ -189,6 +193,7 @@ describe('Editor Component', () => {
     expect(screen.getByTestId('markdown-shortcut-plugin')).toBeInTheDocument();
     expect(screen.getByTestId('on-change-plugin')).toBeInTheDocument();
     expect(screen.getByTestId('paste-plugin')).toBeInTheDocument();
+    expect(screen.getByTestId('inline-decorator-typing-plugin')).toBeInTheDocument();
     expect(screen.getByTestId('heading-outline-plugin')).toBeInTheDocument();
     expect(screen.getByTestId('word-count-plugin')).toBeInTheDocument();
     expect(screen.getByTestId('table-plugin')).toBeInTheDocument();
