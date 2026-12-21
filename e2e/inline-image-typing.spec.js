@@ -50,6 +50,8 @@ test('clicking the left half of an inline image, then typing, inserts before it'
 
   expect(await itemTexts(page)).toEqual(['first', 'severalVparagraphs']);
   const html = await page.locator(EDITOR).innerHTML();
+  // indexOf is -1 when absent, which would read as 'before': require it first.
+  expect(html).toContain('severalV<');
   expect(html.indexOf('severalV')).toBeLessThan(html.indexOf('Paragraph break'));
 });
 
@@ -62,6 +64,8 @@ test('ArrowLeft across an inline image, then typing, inserts before it', async (
   expect(await itemTexts(page)).toEqual(['first', 'severalYparagraphs']);
   await expect(page.locator(CHIP)).toHaveCount(1);
   const html = await page.locator(EDITOR).innerHTML();
+  // indexOf is -1 when absent, which would read as 'before': require it first.
+  expect(html).toContain('severalY<');
   expect(html.indexOf('severalY')).toBeLessThan(html.indexOf('Paragraph break'));
 });
 
