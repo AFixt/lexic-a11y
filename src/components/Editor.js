@@ -101,7 +101,20 @@ const editorConfig = {
 };
 
 /**
- * Drop every class attribute. Done on parsed elements, never by pattern over
+ * A header cell beside data cells heads its row, unless it sits in a <thead> or
+ * follows the corner cell of the first row. The rest head columns.
+ *
+ * @param {HTMLTableCellElement} cell a <th>
+ * @returns {boolean}
+ */
+function isRowHeader(cell) {
+  const row = cell.parentElement;
+  if (cell.closest('thead') || !row.querySelector(':scope > td')) return false;
+  return cell.cellIndex === 0 || row !== cell.closest('table').rows[0];
+}
+
+/**
+ * Drop every class attribute and mark the row header cells. Done on parsed elements, never by pattern over
  * the string: `class="..."` in the text is the author's content.
  *
  * @param {string} html serialized content
@@ -110,6 +123,9 @@ const editorConfig = {
 function withoutClasses(html) {
   const { body } = new DOMParser().parseFromString(html, 'text/html');
   for (const element of body.querySelectorAll('[class]')) element.removeAttribute('class');
+  for (const cell of body.querySelectorAll('th:not([scope])')) {
+    if (isRowHeader(cell)) cell.setAttribute('scope', 'row');
+  }
   return body.innerHTML;
 }
 
@@ -151,7 +167,7 @@ function serializeContent(editor, format, keepFormatting) {
         keepFormatting ? `${head}${keptCellStyle(tag, style)}` : head,
       )
       .replace(/(<(?:td|th)\b[^>]*?)\s+>/g, '$1>') // Tidy trailing whitespace left by attribute stripping
-      // Header cells are all column headers (header row only), so scope="col".
+      // Row header cells are marked above; every other header cell heads a column.
       // The (?![a-z]) guard keeps this from matching <thead>.
       .replace(/<th(?![a-z])(?![^>]*\bscope=)([^>]*)>/g, '<th scope="col"$1>')
   ); // Ensure header cells carry scope

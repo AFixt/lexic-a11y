@@ -62,7 +62,8 @@ editing more accessible to all users.
   - Images: Insert by URL, or via the optional `onImageUpload` handler with a
     drag-and-drop zone and file picker. Alt text is required before the image
     can be inserted, unless it is explicitly marked decorative (`alt=""`).
-  - Tables: Insert with a header row; exported with `scope="col"`.
+  - Tables: Insert with a header row; exported with `scope="col"`, or
+    `scope="row"` for the header cells of a header column.
   - Blockquotes, fenced code blocks, and horizontal rules.
 - Output Formats:
   - Clean HTML (utility classes and Lexical's sizing markup stripped) or
