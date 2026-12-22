@@ -82,24 +82,25 @@ editing more accessible to all users.
 On macOS use <kbd>Cmd</kbd> wherever <kbd>Ctrl</kbd> is shown. The same list is
 available in-app from the help overlay (<kbd>Ctrl</kbd>+<kbd>D</kbd>).
 
-| Shortcut             | Action                    |
-| -------------------- | ------------------------- |
-| `Ctrl+B` / `I` / `U` | Bold / Italic / Underline |
-| `Ctrl+Shift+X`       | Strikethrough             |
-| `Ctrl+E`             | Inline code               |
-| `Ctrl+Shift+E`       | Code block                |
-| `Ctrl+\`             | Clear formatting          |
-| `Ctrl+Alt+[1–6]`     | Heading 1–6               |
-| `Ctrl+Shift+7`       | Ordered (numbered) list   |
-| `Ctrl+Shift+8`       | Unordered (bullet) list   |
-| `Ctrl+Shift+Q`       | Blockquote                |
-| `Ctrl+K`             | Insert / edit link        |
-| `Ctrl+Shift+M`       | Insert image              |
-| `Ctrl+Shift+L`       | Insert table              |
-| `Ctrl+Shift+-`       | Horizontal rule           |
-| `Ctrl+Shift+V`       | Paste as plain text       |
-| `Ctrl+D`             | Toggle the help overlay   |
-| `Escape`             | Close the open dialog     |
+| Shortcut             | Action                                 |
+| -------------------- | -------------------------------------- |
+| `Ctrl+B` / `I` / `U` | Bold / Italic / Underline              |
+| `Ctrl+Shift+X`       | Strikethrough                          |
+| `Ctrl+E`             | Inline code                            |
+| `Ctrl+Shift+E`       | Code block                             |
+| `Down arrow`         | Leave a code block, from its last line |
+| `Ctrl+\`             | Clear formatting                       |
+| `Ctrl+Alt+[1–6]`     | Heading 1–6                            |
+| `Ctrl+Shift+7`       | Ordered (numbered) list                |
+| `Ctrl+Shift+8`       | Unordered (bullet) list                |
+| `Ctrl+Shift+Q`       | Blockquote                             |
+| `Ctrl+K`             | Insert / edit link                     |
+| `Ctrl+Shift+M`       | Insert image                           |
+| `Ctrl+Shift+L`       | Insert table                           |
+| `Ctrl+Shift+-`       | Horizontal rule                        |
+| `Ctrl+Shift+V`       | Paste as plain text                    |
+| `Ctrl+D`             | Toggle the help overlay                |
+| `Escape`             | Close the open dialog                  |
 
 The toolbar is a single tab stop with arrow-key roving focus; `Home` and `End`
 jump to the first and last control.
