@@ -445,7 +445,9 @@ Every colour is a CSS custom property (`--lexic-background`,
 host can also restyle either theme by redefining them. Up to 2.7.1 the names had
 no `--lexic-` prefix, so they also changed any host page that used the same
 names. If you redefined `--primary-color` for the editor, redefine
-`--lexic-primary-color` now. Both shipped sets meet the WCAG 2.2 contrast
+`--lexic-primary-color` now. That includes `--a11y-issue-color`, the outline of
+a flagged accessibility issue: it is `--lexic-a11y-issue-color` now, and has no
+default in the stylesheet's list. Both shipped sets meet the WCAG 2.2 contrast
 thresholds in the idle, hover, pressed and focus toolbar states, the dialogs and
 the word count — SC 1.4.3 text contrast (4.5:1, or 3:1 for large-scale text),
 and SC 1.4.11 at least 3:1 for icons, focus rings and state-carrying borders —
