@@ -93,6 +93,11 @@ export function FormatControls({ can }) {
   // Lexical moves focus into the editor when it applies a change. Give it back
   // to the control, so keyboard users stay where they were.
   const change = (control, apply) => {
+    // After a press in the editor that moved no selection, Lexical treats the
+    // next selectionchange as the mouse's. If that is the one this change
+    // causes, Lexical focuses the editor and the control loses focus (#196).
+    // Give it one now, while the focus is still given back below.
+    document.dispatchEvent(new Event('selectionchange'));
     editor.update(
       () => {
         const selection = $getSelection();

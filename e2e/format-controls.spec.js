@@ -35,6 +35,21 @@ test('a colour chosen by keyboard keeps focus on the select', async ({ page }) =
   await expect(page.locator(EDITOR)).toHaveText('one two');
 });
 
+// A press that moves no selection leaves Lexical waiting for a mouse selection,
+// which under load it could still be doing after the click in beforeEach (#196).
+test('a press in the editor does not let a later format steal focus', async ({ page }) => {
+  await page.keyboard.press('Home');
+  for (let i = 0; i < 3; i++) await page.keyboard.press('Shift+ArrowRight');
+  // Let the keys' own selectionchange events arrive before the press.
+  await page.waitForTimeout(200);
+  await page.locator(`${EDITOR} p`).dispatchEvent('pointerdown', { pointerType: 'mouse' });
+  const colour = page.getByRole('combobox', { name: 'Text colour' });
+  await colour.focus();
+  await colour.selectOption('#bf2600');
+  await expect(page.locator(`${EDITOR} span[style*="color"]`)).toHaveText('one');
+  await expect(colour).toBeFocused();
+});
+
 for (const [name, control, value] of [
   ['coloured text', 'Text colour', '#403294'],
   ['highlighted text', 'Highlight', '#fff0b3'],
