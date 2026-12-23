@@ -34,6 +34,7 @@ import { EDITOR_TRANSFORMERS } from '../utils/markdown-transformers';
 import { isSafeUrl } from '../utils/sanitize-url';
 
 import { AccessibilityCheckPlugin } from './AccessibilityCheckPlugin';
+import { CodeBlockExitPlugin } from './CodeBlockExitPlugin';
 import { FormatControls } from './FormatControls';
 import { HeadingOutlinePlugin } from './HeadingOutlinePlugin';
 import { ImageNode } from './ImageNode';
@@ -344,6 +345,7 @@ export default function Editor({
           <MarkdownShortcutPlugin transformers={shortcutTransformers} />
           <PastePlugin />
           <InlineDecoratorTypingPlugin />
+          <CodeBlockExitPlugin />
           <TablePlugin />
           {initialValue ? (
             <InitialContentPlugin html={initialValue} keepFormatting={keeps} />
@@ -500,6 +502,14 @@ export default function Editor({
                             <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>E</kbd>
                           </dt>
                           <dd>Code block</dd>
+                        </div>
+                      ) : null}
+                      {can('codeBlock') ? (
+                        <div className="shortcut-row">
+                          <dt>
+                            <kbd>Down arrow</kbd>
+                          </dt>
+                          <dd>Leave a code block, from its last line</dd>
                         </div>
                       ) : null}
                     </dl>

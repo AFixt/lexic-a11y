@@ -82,24 +82,25 @@ editing more accessible to all users.
 On macOS use <kbd>Cmd</kbd> wherever <kbd>Ctrl</kbd> is shown. The same list is
 available in-app from the help overlay (<kbd>Ctrl</kbd>+<kbd>D</kbd>).
 
-| Shortcut             | Action                    |
-| -------------------- | ------------------------- |
-| `Ctrl+B` / `I` / `U` | Bold / Italic / Underline |
-| `Ctrl+Shift+X`       | Strikethrough             |
-| `Ctrl+E`             | Inline code               |
-| `Ctrl+Shift+E`       | Code block                |
-| `Ctrl+\`             | Clear formatting          |
-| `Ctrl+Alt+[1–6]`     | Heading 1–6               |
-| `Ctrl+Shift+7`       | Ordered (numbered) list   |
-| `Ctrl+Shift+8`       | Unordered (bullet) list   |
-| `Ctrl+Shift+Q`       | Blockquote                |
-| `Ctrl+K`             | Insert / edit link        |
-| `Ctrl+Shift+M`       | Insert image              |
-| `Ctrl+Shift+L`       | Insert table              |
-| `Ctrl+Shift+-`       | Horizontal rule           |
-| `Ctrl+Shift+V`       | Paste as plain text       |
-| `Ctrl+D`             | Toggle the help overlay   |
-| `Escape`             | Close the open dialog     |
+| Shortcut             | Action                                 |
+| -------------------- | -------------------------------------- |
+| `Ctrl+B` / `I` / `U` | Bold / Italic / Underline              |
+| `Ctrl+Shift+X`       | Strikethrough                          |
+| `Ctrl+E`             | Inline code                            |
+| `Ctrl+Shift+E`       | Code block                             |
+| `Down arrow`         | Leave a code block, from its last line |
+| `Ctrl+\`             | Clear formatting                       |
+| `Ctrl+Alt+[1–6]`     | Heading 1–6                            |
+| `Ctrl+Shift+7`       | Ordered (numbered) list                |
+| `Ctrl+Shift+8`       | Unordered (bullet) list                |
+| `Ctrl+Shift+Q`       | Blockquote                             |
+| `Ctrl+K`             | Insert / edit link                     |
+| `Ctrl+Shift+M`       | Insert image                           |
+| `Ctrl+Shift+L`       | Insert table                           |
+| `Ctrl+Shift+-`       | Horizontal rule                        |
+| `Ctrl+Shift+V`       | Paste as plain text                    |
+| `Ctrl+D`             | Toggle the help overlay                |
+| `Escape`             | Close the open dialog                  |
 
 The toolbar is a single tab stop with arrow-key roving focus; `Home` and `End`
 jump to the first and last control.
@@ -438,15 +439,20 @@ on any ancestor of the editor — usually `<html>`:
 </html>
 ```
 
-Every colour is a CSS custom property (`--background`, `--text-color`,
-`--primary-color`, `--surface`, `--control-border`, …) defined at the top of
-`src/styles/Editor.css`, so a host can also restyle either theme by redefining
-them. Both shipped sets meet the WCAG 2.2 contrast thresholds in the idle,
-hover, pressed and focus toolbar states, the dialogs and the word count — SC
-1.4.3 text contrast (4.5:1, or 3:1 for large-scale text), and SC 1.4.11 at least
-3:1 for icons, focus rings and state-carrying borders — which
-`e2e/theme-contrast.spec.js` measures in a real browser. Disabled controls are
-exempt from both criteria; their icons and text are still checked to stay
+Every colour is a CSS custom property (`--lexic-background`,
+`--lexic-text-color`, `--lexic-primary-color`, `--lexic-surface`,
+`--lexic-control-border`, …) defined at the top of `src/styles/Editor.css`, so a
+host can also restyle either theme by redefining them. Up to 2.7.1 the names had
+no `--lexic-` prefix, so they also changed any host page that used the same
+names. If you redefined `--primary-color` for the editor, redefine
+`--lexic-primary-color` now. That includes `--a11y-issue-color`, the outline of
+a flagged accessibility issue: it is `--lexic-a11y-issue-color` now, and has no
+default in the stylesheet's list. Both shipped sets meet the WCAG 2.2 contrast
+thresholds in the idle, hover, pressed and focus toolbar states, the dialogs and
+the word count — SC 1.4.3 text contrast (4.5:1, or 3:1 for large-scale text),
+and SC 1.4.11 at least 3:1 for icons, focus rings and state-carrying borders —
+which `e2e/theme-contrast.spec.js` measures in a real browser. Disabled controls
+are exempt from both criteria; their icons and text are still checked to stay
 legible. If you redefine the variables, re-check those pairings for your values.
 
 ### Customizing the Editor
