@@ -102,8 +102,28 @@ const editorConfig = {
 };
 
 /**
- * Drop every class attribute. Done on parsed elements, never by pattern over
- * the string: `class="..."` in the text is the author's content.
+ * A header cell beside data cells heads its row. In the first row it heads its
+ * column when any header cell there has a data cell directly below it.
+ *
+ * @param {HTMLTableCellElement} cell a <th>
+ * @returns {boolean} whether the cell heads its row
+ */
+function isRowHeader(cell) {
+  const row = cell.parentElement;
+  if (!row.querySelector(':scope > td')) return false;
+  const [first, second] = cell.closest('table').rows;
+  if (row !== first) return true;
+  // A cell that spans rows has itself below it.
+  return ![...row.cells].some(
+    ({ localName, rowSpan, cellIndex }) =>
+      localName === 'th' && rowSpan === 1 && second?.cells.item(cellIndex)?.localName === 'td',
+  );
+}
+
+/**
+ * Drop every class attribute and mark the row header cells. Done on parsed
+ * elements, never by pattern over the string: `class="..."` in the text is the
+ * author's content.
  *
  * @param {string} html serialized content
  * @returns {string}
@@ -111,6 +131,9 @@ const editorConfig = {
 function withoutClasses(html) {
   const { body } = new DOMParser().parseFromString(html, 'text/html');
   for (const element of body.querySelectorAll('[class]')) element.removeAttribute('class');
+  for (const cell of body.querySelectorAll('th:not([scope])')) {
+    if (isRowHeader(cell)) cell.setAttribute('scope', 'row');
+  }
   return body.innerHTML;
 }
 
@@ -152,7 +175,7 @@ function serializeContent(editor, format, keepFormatting) {
         keepFormatting ? `${head}${keptCellStyle(tag, style)}` : head,
       )
       .replace(/(<(?:td|th)\b[^>]*?)\s+>/g, '$1>') // Tidy trailing whitespace left by attribute stripping
-      // Header cells are all column headers (header row only), so scope="col".
+      // Row header cells are marked above; every other header cell heads a column.
       // The (?![a-z]) guard keeps this from matching <thead>.
       .replace(/<th(?![a-z])(?![^>]*\bscope=)([^>]*)>/g, '<th scope="col"$1>')
   ); // Ensure header cells carry scope
