@@ -53,6 +53,27 @@ describe('exported header cell scope', () => {
         ['row', 'td'],
       ],
     ],
+    [
+      'a header row that ends in an empty data cell',
+      '<tr><th>a</th><th>b</th><td></td></tr><tr><td>c</td><td>d</td><td>e</td></tr>',
+      [
+        ['col', 'col', 'td'],
+        ['td', 'td', 'td'],
+      ],
+    ],
+    [
+      'two header columns',
+      '<tr><th>a</th><th>b</th><td>c</td></tr><tr><th>d</th><th>e</th><td>f</td></tr>',
+      [
+        ['row', 'row', 'td'],
+        ['row', 'row', 'td'],
+      ],
+    ],
+    [
+      'a header column whose first cell spans two rows',
+      '<tr><th rowspan="2">a</th><td>b</td></tr><tr><td>c</td></tr>',
+      [['row', 'td'], ['td']],
+    ],
   ])('for %s', async (_what, rows, expected) => {
     expect(await scopes(`<table><tbody>${rows}</tbody></table>`)).toEqual(expected);
   });

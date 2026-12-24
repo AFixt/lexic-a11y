@@ -102,21 +102,28 @@ const editorConfig = {
 };
 
 /**
- * A header cell beside data cells heads its row, unless it sits in a <thead> or
- * follows the corner cell of the first row. The rest head columns.
+ * A header cell beside data cells heads its row. In the first row it heads its
+ * column when any header cell there has a data cell directly below it.
  *
  * @param {HTMLTableCellElement} cell a <th>
- * @returns {boolean}
+ * @returns {boolean} whether the cell heads its row
  */
 function isRowHeader(cell) {
   const row = cell.parentElement;
-  if (cell.closest('thead') || !row.querySelector(':scope > td')) return false;
-  return cell.cellIndex === 0 || row !== cell.closest('table').rows[0];
+  if (!row.querySelector(':scope > td')) return false;
+  const [first, second] = cell.closest('table').rows;
+  if (row !== first) return true;
+  // A cell that spans rows has itself below it.
+  return ![...row.cells].some(
+    ({ localName, rowSpan, cellIndex }) =>
+      localName === 'th' && rowSpan === 1 && second?.cells.item(cellIndex)?.localName === 'td',
+  );
 }
 
 /**
- * Drop every class attribute and mark the row header cells. Done on parsed elements, never by pattern over
- * the string: `class="..."` in the text is the author's content.
+ * Drop every class attribute and mark the row header cells. Done on parsed
+ * elements, never by pattern over the string: `class="..."` in the text is the
+ * author's content.
  *
  * @param {string} html serialized content
  * @returns {string}
