@@ -271,20 +271,19 @@ const readIndicator = (page, selector) =>
 /**
  * These controls animate with `transition: all 0.2s`, so reading the computed
  * style the instant focus lands catches the indicator mid-animation — a
- * transparent, zero-spread shadow that looks like "no indicator at all". Poll
- * until two consecutive reads agree, so the assertion sees the settled value.
+ * transparent, zero-spread shadow that looks like "no indicator at all". Wait
+ * for the element's transitions to finish. Comparing two reads is not enough:
+ * on a loaded machine no frame may run between them, so both return the start
+ * value (#209).
  */
 const settledIndicator = async (page, selector) => {
-  let previous = await readIndicator(page, selector);
-  for (let attempt = 0; attempt < 20; attempt += 1) {
-    await page.waitForTimeout(50);
-    const current = await readIndicator(page, selector);
-    if (current.boxShadow === previous.boxShadow && current.outline === previous.outline) {
-      return current;
-    }
-    previous = current;
-  }
-  return previous;
+  await page
+    .locator(selector)
+    .first()
+    .evaluate((element) =>
+      Promise.all(element.getAnimations().map((animation) => animation.finished)),
+    );
+  return readIndicator(page, selector);
 };
 
 /**
@@ -456,6 +455,18 @@ test.describe('focus indicators', () => {
     },
   ];
 
+  // `step-end` holds the start value for the whole transition, which is what a
+  // loaded machine does by chance (#209).
+  test('the focus indicator is read after its transition ends', async ({ page }) => {
+    await page.addStyleTag({ content: ':root { --lexic-transition: all 1s step-end; }' });
+    const selector = '.editor-toolbar button';
+
+    await page.locator(selector).first().focus();
+    const focused = await settledIndicator(page, selector);
+
+    expect(indicatorColor(focused)?.a).toBe(1);
+  });
+
   for (const { name, selector, open } of CONTROLS) {
     test(`${name} shows a focus indicator that differs from its resting state`, async ({
       page,
@@ -506,10 +517,9 @@ test.describe('heading-button size floor (WCAG very-small-text, #135)', () => {
   const headingButton = (page, name) => page.getByRole('button', { name, exact: true });
 
   /**
-   * The button's rendered size, read once the 0.2s transition has stopped
-   * moving it. Same poll-until-two-reads-agree shape as `settledIndicator`
-   * above: a fixed sleep either races the transition or wastes the difference,
-   * and this assertion is about the value the transition lands on.
+   * The button's rendered size, polled until two reads agree. Under load both
+   * reads can return the transition's start value, the race fixed in
+   * `settledIndicator` above (#209).
    */
   const settledMetrics = async (page, name) => {
     const read = () =>
