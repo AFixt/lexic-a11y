@@ -517,10 +517,9 @@ test.describe('heading-button size floor (WCAG very-small-text, #135)', () => {
   const headingButton = (page, name) => page.getByRole('button', { name, exact: true });
 
   /**
-   * The button's rendered size, read once the 0.2s transition has stopped
-   * moving it. Same poll-until-two-reads-agree shape as `settledIndicator`
-   * above: a fixed sleep either races the transition or wastes the difference,
-   * and this assertion is about the value the transition lands on.
+   * The button's rendered size, polled until two reads agree. Under load both
+   * reads can return the transition's start value, the race fixed in
+   * `settledIndicator` above (#209).
    */
   const settledMetrics = async (page, name) => {
     const read = () =>
