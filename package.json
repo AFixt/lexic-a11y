@@ -1,6 +1,6 @@
 {
   "name": "@afixt/lexic-a11y",
-  "version": "2.7.1",
+  "version": "3.0.0",
   "description": "An accessible, internationalized rich text editor for React, built on Lexical",
   "main": "dist/index.js",
   "module": "dist/index.esm.js",
@@ -101,13 +101,13 @@
     },
     "markdownlint-cli2": {
       "js-yaml": "4.3.2",
-      "markdown-it": "14.3.2"
+      "markdown-it": "14.3.4"
     },
     "rollup-plugin-terser": {
-      "serialize-javascript": "7.1.2"
+      "serialize-javascript": "7.1.5"
     },
     "minimatch@10.1.2": "10.2.6",
-    "basic-ftp": "6.2.1",
+    "basic-ftp": "6.2.6",
     "zod": "4.6.7"
   },
   "dependencies": {
@@ -133,27 +133,27 @@
     "@babel/preset-react": "^7.22.0",
     "@commitlint/cli": "19.8.1",
     "@commitlint/config-conventional": "19.8.1",
-    "@double-great/stylelint-a11y": "3.4.10",
+    "@double-great/stylelint-a11y": "3.8.4",
     "@eslint/js": "9.39.4",
-    "@playwright/test": "1.60.0",
+    "@playwright/test": "1.66.0",
     "@rollup/plugin-babel": "^6.0.0",
     "@rollup/plugin-commonjs": "^25.0.0",
     "@rollup/plugin-node-resolve": "^15.0.0",
     "@size-limit/preset-small-lib": "11.2.0",
     "@testing-library/jest-dom": "^6.0.0",
-    "@testing-library/react": "16.3.2",
+    "@testing-library/react": "16.3.3",
     "@testing-library/user-event": "^14.0.0",
-    "@types/react": "19.2.17",
+    "@types/react": "19.3.4",
     "@vitejs/plugin-react": "^5.2.0",
     "afixt-engine-v6": "npm:@afixt/afixt-engine@^6.1.1",
     "babel-jest": "^29.0.0",
     "eslint": "9.39.4",
     "eslint-config-prettier": "9.1.2",
-    "eslint-plugin-import-x": "4.16.2",
+    "eslint-plugin-import-x": "4.20.2",
     "eslint-plugin-jsdoc": "51.4.1",
     "eslint-plugin-n": "17.24.0",
     "eslint-plugin-no-secrets": "2.3.3",
-    "eslint-plugin-promise": "7.2.1",
+    "eslint-plugin-promise": "7.3.0",
     "eslint-plugin-react": "7.37.5",
     "eslint-plugin-react-hooks": "5.2.0",
     "eslint-plugin-security": "3.0.1",
@@ -164,15 +164,15 @@
     "jest": "^29.0.0",
     "jest-environment-jsdom": "^29.0.0",
     "jscpd": "^4.0.9",
-    "knip": "6.33.0",
+    "knip": "6.56.0",
     "license-checker-rseidelsohn": "4.4.2",
     "lint-staged": "^16.4.0",
     "markdownlint-cli2": "0.18.1",
     "npm-run-all": "4.1.5",
     "prettier": "^3.8.3",
     "prettier-plugin-organize-imports": "4.3.0",
-    "react": "19.2.7",
-    "react-dom": "19.2.7",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
     "rollup": "^2.80.0",
     "rollup-plugin-peer-deps-external": "^2.2.0",
     "rollup-plugin-postcss": "^4.0.0",
@@ -181,7 +181,7 @@
     "size-limit": "11.2.0",
     "stylelint": "^17.8.0",
     "stylelint-config-standard": "^40.0.0",
-    "stylelint-declaration-strict-value": "1.11.1",
+    "stylelint-declaration-strict-value": "1.13.0",
     "ts-api-utils": "2.5.0",
     "typescript": "5.9.3",
     "vite": "^7.3.5"
@@ -190,12 +190,12 @@
     {
       "name": "ESM bundle (imports dist/styles.css, so this includes it)",
       "path": "dist/index.esm.js",
-      "limit": "111 KB"
+      "limit": "112 KB"
     },
     {
       "name": "CJS bundle (no stylesheet; Node cannot require CSS)",
       "path": "dist/index.js",
-      "limit": "108 KB"
+      "limit": "109 KB"
     }
   ],
   "browserslist": {
