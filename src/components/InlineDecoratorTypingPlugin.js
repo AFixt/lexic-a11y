@@ -86,6 +86,50 @@ export function $deleteSelectedInlines() {
   return true;
 }
 
+/**
+ * Handle Enter, Backspace and Delete while inline decorators are selected.
+ * @param {object} editor the Lexical editor
+ * @param {{current: boolean}} leftwardRef whether the last move was ArrowLeft
+ * @returns {Function} removes the listeners
+ */
+function registerSelectedImageKeys(editor, leftwardRef) {
+  // Lexical's rich-text Enter handler ignores a NodeSelection, so give it a
+  // caret beside the image and let it carry on from there.
+  const offEnter = editor.registerCommand(
+    KEY_ENTER_COMMAND,
+    () => {
+      const nodes = $getSelectedInlines();
+      if (nodes.length > 0) {
+        const before = leftwardRef.current;
+        $selectBeside(before ? nodes[0] : nodes[nodes.length - 1], before);
+      }
+      return false;
+    },
+    COMMAND_PRIORITY_HIGH,
+  );
+  const deleteSelected = (event) => {
+    const deleted = $deleteSelectedInlines();
+    // Stops the browser deleting a second time, at its stale DOM caret.
+    if (deleted) event.preventDefault();
+    return deleted;
+  };
+  const offBackspace = editor.registerCommand(
+    KEY_BACKSPACE_COMMAND,
+    deleteSelected,
+    COMMAND_PRIORITY_HIGH,
+  );
+  const offDelete = editor.registerCommand(
+    KEY_DELETE_COMMAND,
+    deleteSelected,
+    COMMAND_PRIORITY_HIGH,
+  );
+  return () => {
+    offEnter();
+    offBackspace();
+    offDelete();
+  };
+}
+
 // Keeps typing next to an inline image (a DecoratorNode such as ImageNode):
 // - A click on the image puts the caret on the side that was clicked. Lexical
 //   has no click handling for it, so the caret used to stay where it was —
@@ -114,36 +158,7 @@ export function InlineDecoratorTypingPlugin() {
       COMMAND_PRIORITY_CRITICAL,
     );
 
-    // Lexical's rich-text Enter handler ignores a NodeSelection, so give it a
-    // caret beside the image and let it carry on from there.
-    const offEnter = editor.registerCommand(
-      KEY_ENTER_COMMAND,
-      () => {
-        const nodes = $getSelectedInlines();
-        if (nodes.length > 0) {
-          const before = leftwardRef.current;
-          $selectBeside(before ? nodes[0] : nodes[nodes.length - 1], before);
-        }
-        return false;
-      },
-      COMMAND_PRIORITY_HIGH,
-    );
-    const deleteSelected = (event) => {
-      const deleted = $deleteSelectedInlines();
-      // Stops the browser deleting a second time, at its stale DOM caret.
-      if (deleted) event.preventDefault();
-      return deleted;
-    };
-    const offBackspace = editor.registerCommand(
-      KEY_BACKSPACE_COMMAND,
-      deleteSelected,
-      COMMAND_PRIORITY_HIGH,
-    );
-    const offDelete = editor.registerCommand(
-      KEY_DELETE_COMMAND,
-      deleteSelected,
-      COMMAND_PRIORITY_HIGH,
-    );
+    const offKeys = registerSelectedImageKeys(editor, leftwardRef);
 
     const handleClick = (event) => {
       const root = editor.getRootElement();
@@ -197,9 +212,7 @@ export function InlineDecoratorTypingPlugin() {
     return () => {
       offLeft();
       offRight();
-      offEnter();
-      offBackspace();
-      offDelete();
+      offKeys();
       offRoot();
     };
   }, [editor]);
