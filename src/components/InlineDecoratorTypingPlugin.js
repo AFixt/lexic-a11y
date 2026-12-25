@@ -8,8 +8,12 @@ import {
   $isNodeSelection,
   $setSelection,
   COMMAND_PRIORITY_CRITICAL,
+  COMMAND_PRIORITY_HIGH,
   KEY_ARROW_LEFT_COMMAND,
   KEY_ARROW_RIGHT_COMMAND,
+  KEY_BACKSPACE_COMMAND,
+  KEY_DELETE_COMMAND,
+  KEY_ENTER_COMMAND,
 } from 'lexical';
 import { useEffect, useRef } from 'react';
 
@@ -35,6 +39,18 @@ function $selectBeside(node, before) {
 }
 
 /**
+ * The selected nodes when the selection is a NodeSelection made up only of
+ * inline decorators; otherwise an empty array.
+ * @returns {object[]} the selected inline decorator nodes
+ */
+function $getSelectedInlines() {
+  const selection = $getSelection();
+  if (!$isNodeSelection(selection)) return [];
+  const nodes = selection.getNodes();
+  return nodes.every(isInlineDecorator) ? nodes : [];
+}
+
+/**
  * When the selection is a NodeSelection of inline decorators (an image chosen
  * by the arrow keys, or by the accessibility checker's "show issue"), turn it
  * into a caret beside them and insert the text there. Must run inside an
@@ -51,12 +67,67 @@ function $selectBeside(node, before) {
  * @returns {boolean} whether the text was inserted
  */
 export function $insertTextBesideSelectedInline(text, before = false) {
-  const selection = $getSelection();
-  if (!$isNodeSelection(selection)) return false;
-  const nodes = selection.getNodes();
-  if (nodes.length === 0 || !nodes.every(isInlineDecorator)) return false;
+  const nodes = $getSelectedInlines();
+  if (nodes.length === 0) return false;
   $selectBeside(before ? nodes[0] : nodes[nodes.length - 1], before).insertText(text);
   return true;
+}
+
+/**
+ * Delete the inline decorators of a NodeSelection and leave the caret where
+ * the first one was. Must run inside an editor update.
+ * @returns {boolean} whether anything was deleted
+ */
+export function $deleteSelectedInlines() {
+  const nodes = $getSelectedInlines();
+  if (nodes.length === 0) return false;
+  $selectBeside(nodes[0], true);
+  nodes.forEach((node) => node.remove());
+  return true;
+}
+
+/**
+ * Handle Enter, Backspace and Delete while inline decorators are selected.
+ * @param {object} editor the Lexical editor
+ * @param {{current: boolean}} leftwardRef whether the last move was ArrowLeft
+ * @returns {Function} removes the listeners
+ */
+function registerSelectedImageKeys(editor, leftwardRef) {
+  // Lexical's rich-text Enter handler ignores a NodeSelection, so give it a
+  // caret beside the image and let it carry on from there.
+  const offEnter = editor.registerCommand(
+    KEY_ENTER_COMMAND,
+    () => {
+      const nodes = $getSelectedInlines();
+      if (nodes.length > 0) {
+        const before = leftwardRef.current;
+        $selectBeside(before ? nodes[0] : nodes[nodes.length - 1], before);
+      }
+      return false;
+    },
+    COMMAND_PRIORITY_HIGH,
+  );
+  const deleteSelected = (event) => {
+    const deleted = $deleteSelectedInlines();
+    // Stops the browser deleting a second time, at its stale DOM caret.
+    if (deleted) event.preventDefault();
+    return deleted;
+  };
+  const offBackspace = editor.registerCommand(
+    KEY_BACKSPACE_COMMAND,
+    deleteSelected,
+    COMMAND_PRIORITY_HIGH,
+  );
+  const offDelete = editor.registerCommand(
+    KEY_DELETE_COMMAND,
+    deleteSelected,
+    COMMAND_PRIORITY_HIGH,
+  );
+  return () => {
+    offEnter();
+    offBackspace();
+    offDelete();
+  };
 }
 
 // Keeps typing next to an inline image (a DecoratorNode such as ImageNode):
@@ -64,7 +135,9 @@ export function $insertTextBesideSelectedInline(text, before = false) {
 //   has no click handling for it, so the caret used to stay where it was —
 //   often the start of the document — and the next keystroke landed there.
 // - Typing while the image is selected as a node lands beside it: before it
-//   when the last move was ArrowLeft, otherwise after it.
+//   when the last move was ArrowLeft, otherwise after it. Enter splits on that
+//   same side.
+// - Backspace and Delete remove the selected image.
 export function InlineDecoratorTypingPlugin() {
   const [editor] = useLexicalComposerContext();
   const leftwardRef = useRef(false);
@@ -84,6 +157,8 @@ export function InlineDecoratorTypingPlugin() {
       remember(false),
       COMMAND_PRIORITY_CRITICAL,
     );
+
+    const offKeys = registerSelectedImageKeys(editor, leftwardRef);
 
     const handleClick = (event) => {
       const root = editor.getRootElement();
@@ -137,6 +212,7 @@ export function InlineDecoratorTypingPlugin() {
     return () => {
       offLeft();
       offRight();
+      offKeys();
       offRoot();
     };
   }, [editor]);

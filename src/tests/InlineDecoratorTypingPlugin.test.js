@@ -3,12 +3,16 @@ import {
   $createParagraphNode,
   $createTextNode,
   $getRoot,
+  $getSelection,
   $setSelection,
   createEditor,
 } from 'lexical';
 
 import { $createImageNode, ImageNode } from '../components/ImageNode';
-import { $insertTextBesideSelectedInline } from '../components/InlineDecoratorTypingPlugin';
+import {
+  $deleteSelectedInlines,
+  $insertTextBesideSelectedInline,
+} from '../components/InlineDecoratorTypingPlugin';
 
 // A real (headless) Lexical editor: the bug lives in how NodeSelection treats
 // typed text, so a mocked selection would hide it.
@@ -79,6 +83,37 @@ describe('$insertTextBesideSelectedInline', () => {
     const editor = setUp();
     editor.update(() => $getRoot().getFirstChild().selectEnd(), { discrete: true });
     expect(insert(editor, 'Z', false)).toBe(false);
+    expect(secondParagraph(editor)).toBe('several[img]paragraphs');
+  });
+});
+
+describe('$deleteSelectedInlines', () => {
+  it('removes a selected inline image and leaves the caret where it was', () => {
+    const editor = setUp();
+    let handled;
+    // One update: a headless editor has no window to carry the caret over.
+    editor.update(
+      () => {
+        handled = $deleteSelectedInlines();
+        $getSelection().insertText('Q');
+      },
+      { discrete: true },
+    );
+    expect(handled).toBe(true);
+    expect(secondParagraph(editor)).toBe('severalQparagraphs');
+  });
+
+  it('leaves a range selection alone', () => {
+    const editor = setUp();
+    let handled;
+    editor.update(
+      () => {
+        $getRoot().getFirstChild().selectEnd();
+        handled = $deleteSelectedInlines();
+      },
+      { discrete: true },
+    );
+    expect(handled).toBe(false);
     expect(secondParagraph(editor)).toBe('several[img]paragraphs');
   });
 });
