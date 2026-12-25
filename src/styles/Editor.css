@@ -234,6 +234,15 @@
   text-align: start;
 }
 
+/* A table's caption is kept on the table element (see CaptionedTableNode). */
+.editor-input table[data-lexic-caption]::before {
+  content: attr(data-lexic-caption);
+  display: table-caption;
+  padding-block-end: 0.25rem;
+  font-weight: 600;
+  text-align: start;
+}
+
 /* Header cells are visually distinct so the header row/column is obvious. */
 .editor-input th {
   background-color: var(--lexic-primary-light);
