@@ -6,7 +6,7 @@ import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext
 import { $isHeadingNode } from '@lexical/rich-text';
 import { $getSelectionStyleValueForProperty, $patchStyleText } from '@lexical/selection';
 import { $getSelection, $isElementNode, $isParagraphNode, $isRangeSelection } from 'lexical';
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { contrastRatio, HIGHLIGHT_COLOURS, TEXT_COLOURS, toHex } from '../utils/colours';
@@ -79,6 +79,8 @@ export function FormatControls({ can }) {
   const [state, setState] = useState(NOTHING);
   const [announced, setAnnounced] = useState(null);
   const hintId = useId();
+  // A press in an editor that no selectionchange has followed yet.
+  const pressed = useRef(false);
 
   useEffect(
     () =>
@@ -90,14 +92,33 @@ export function FormatControls({ can }) {
     [editor],
   );
 
+  useEffect(() => {
+    const press = ({ target, pointerType }) => {
+      // Lexical's mark is shared by every editor on the page, and skips touch.
+      if (pointerType !== 'touch' && target.closest?.('[data-lexical-editor]')) {
+        pressed.current = true;
+      }
+    };
+    const settle = () => {
+      pressed.current = false;
+    };
+    document.addEventListener('pointerdown', press, true);
+    document.addEventListener('selectionchange', settle);
+    return () => {
+      document.removeEventListener('pointerdown', press, true);
+      document.removeEventListener('selectionchange', settle);
+    };
+  }, []);
+
   // Lexical moves focus into the editor when it applies a change. Give it back
   // to the control, so keyboard users stay where they were.
   const change = (control, apply) => {
     // After a press in the editor that moved no selection, Lexical treats the
     // next selectionchange as the mouse's. If that is the one this change
     // causes, Lexical focuses the editor and the control loses focus (#196).
-    // Give it one now, while the focus is still given back below.
-    document.dispatchEvent(new Event('selectionchange'));
+    // Give it one now, while the focus is still given back below. Only then: it
+    // also makes Lexical forget a style chosen at a caret and not yet typed in.
+    if (pressed.current) document.dispatchEvent(new Event('selectionchange'));
     editor.update(
       () => {
         const selection = $getSelection();
