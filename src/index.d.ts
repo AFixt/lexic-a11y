@@ -72,6 +72,8 @@ export interface EditorProps {
    * clobbered.
    * A code block's language (`data-highlight-language` on `<pre>`, or a
    * `language-*` class on its `<code>`) is kept in the HTML output.
+   * A name is 1 to 40 ASCII letters, digits or `_ # + . -`. Any other name is
+   * dropped, as are reserved ones such as `constructor` or `extend`.
    */
   initialValue?: string;
 

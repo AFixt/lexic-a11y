@@ -1,6 +1,6 @@
 {
   "name": "@afixt/lexic-a11y",
-  "version": "2.7.1",
+  "version": "3.0.0",
   "description": "An accessible, internationalized rich text editor for React, built on Lexical",
   "main": "dist/index.js",
   "module": "dist/index.esm.js",
@@ -31,8 +31,8 @@
     "lint:workflows": "bash scripts/lint-workflows.sh",
     "types:check": "tsc --noEmit --strict --skipLibCheck --moduleResolution bundler --module esnext --target es2020 --jsx react-jsx src/index.d.ts src/afixt-engine.d.ts",
     "knip": "knip",
-    "dupes": "jscpd . --config .jscpd.json",
-    "dupes:ci": "jscpd . --config .jscpd.json --threshold 5",
+    "dupes": "bash scripts/cpd-skipped.sh && jscpd . --config .jscpd.json",
+    "dupes:ci": "bash scripts/cpd-skipped.sh && jscpd . --config .jscpd.json --threshold 5",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "links": "lychee --no-progress --max-retries 0 --timeout 10 --exclude-path node_modules --exclude-path dist --exclude-path build --exclude-path coverage '**/*.md'",
