@@ -150,6 +150,11 @@ jest.mock('../components/InitialContentPlugin', () => ({
   },
 }));
 
+jest.mock('../components/CaptionedTableNode', () => ({
+  CaptionedTableNode: class CaptionedTableNode {},
+  CaptionedTablePlugin: () => null,
+}));
+
 jest.mock('../components/ImageNode', () => ({
   ImageNode: class ImageNode {},
 }));

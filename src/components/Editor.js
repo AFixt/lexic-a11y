@@ -34,6 +34,7 @@ import { EDITOR_TRANSFORMERS } from '../utils/markdown-transformers';
 import { isSafeUrl } from '../utils/sanitize-url';
 
 import { AccessibilityCheckPlugin } from './AccessibilityCheckPlugin';
+import { CaptionedTableNode, CaptionedTablePlugin } from './CaptionedTableNode';
 import { CodeBlockExitPlugin } from './CodeBlockExitPlugin';
 import { FormatControls } from './FormatControls';
 import { HeadingOutlinePlugin } from './HeadingOutlinePlugin';
@@ -95,6 +96,7 @@ const editorConfig = {
     HorizontalRuleNode,
     ImageNode,
     TableNode,
+    CaptionedTableNode,
     TableRowNode,
     TableCellNode,
     HostStyleImport,
@@ -370,6 +372,7 @@ export default function Editor({
           <InlineDecoratorTypingPlugin />
           <CodeBlockExitPlugin />
           <TablePlugin />
+          <CaptionedTablePlugin />
           {initialValue ? (
             <InitialContentPlugin html={initialValue} keepFormatting={keeps} />
           ) : null}
