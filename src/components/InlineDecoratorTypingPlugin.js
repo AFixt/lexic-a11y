@@ -13,6 +13,7 @@ import {
   KEY_ARROW_RIGHT_COMMAND,
   KEY_BACKSPACE_COMMAND,
   KEY_DELETE_COMMAND,
+  KEY_DOWN_COMMAND,
   KEY_ENTER_COMMAND,
 } from 'lexical';
 import { useEffect, useRef } from 'react';
@@ -73,6 +74,17 @@ export function $insertTextBesideSelectedInline(text, before = false) {
   return true;
 }
 
+// A key press that types a character, not a shortcut or a named key.
+function isTypedCharacter({ key, ctrlKey, metaKey }) {
+  return !ctrlKey && !metaKey && [...key].length === 1;
+}
+
+// Turn a NodeSelection of inline decorators into a caret beside them.
+function $moveCaretBesideSelectedInlines(before) {
+  const nodes = $getSelectedInlines();
+  if (nodes.length > 0) $selectBeside(before ? nodes[0] : nodes[nodes.length - 1], before);
+}
+
 /**
  * Delete the inline decorators of a NodeSelection and leave the caret where
  * the first one was. Must run inside an editor update.
@@ -87,22 +99,29 @@ export function $deleteSelectedInlines() {
 }
 
 /**
- * Handle Enter, Backspace and Delete while inline decorators are selected.
+ * Handle typing, Enter, Backspace and Delete while inline decorators are selected.
  * @param {object} editor the Lexical editor
  * @param {{current: boolean}} leftwardRef whether the last move was ArrowLeft
  * @returns {Function} removes the listeners
  */
 function registerSelectedImageKeys(editor, leftwardRef) {
+  // Firefox and WebKit keep no DOM selection for a selected image, so typing
+  // fires no beforeinput there. Move the caret on keydown and the browser types
+  // beside the image.
+  const offType = editor.registerCommand(
+    KEY_DOWN_COMMAND,
+    (event) => {
+      if (isTypedCharacter(event)) $moveCaretBesideSelectedInlines(leftwardRef.current);
+      return false;
+    },
+    COMMAND_PRIORITY_HIGH,
+  );
   // Lexical's rich-text Enter handler ignores a NodeSelection, so give it a
   // caret beside the image and let it carry on from there.
   const offEnter = editor.registerCommand(
     KEY_ENTER_COMMAND,
     () => {
-      const nodes = $getSelectedInlines();
-      if (nodes.length > 0) {
-        const before = leftwardRef.current;
-        $selectBeside(before ? nodes[0] : nodes[nodes.length - 1], before);
-      }
+      $moveCaretBesideSelectedInlines(leftwardRef.current);
       return false;
     },
     COMMAND_PRIORITY_HIGH,
@@ -124,6 +143,7 @@ function registerSelectedImageKeys(editor, leftwardRef) {
     COMMAND_PRIORITY_HIGH,
   );
   return () => {
+    offType();
     offEnter();
     offBackspace();
     offDelete();

@@ -16,6 +16,17 @@ export default defineConfig({
       name: 'chromium',
       use: { ...devices['Desktop Chrome'] },
     },
+    // Only the specs whose behaviour differs by engine.
+    {
+      name: 'firefox',
+      testMatch: 'selected-image-typing.spec.js',
+      use: { ...devices['Desktop Firefox'] },
+    },
+    {
+      name: 'webkit',
+      testMatch: 'selected-image-typing.spec.js',
+      use: { ...devices['Desktop Safari'] },
+    },
   ],
   webServer: {
     command: 'npm start -- --no-open',
