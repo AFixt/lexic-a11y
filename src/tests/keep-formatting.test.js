@@ -47,6 +47,12 @@ describe('keepFormatting', () => {
       'p',
       /padding-inline-start: 80px/,
     ],
+    [
+      'a centred block quote',
+      '<blockquote style="text-align: center">END</blockquote>',
+      'blockquote',
+      /^text-align: center;$/,
+    ],
     ['its own indent', '<p style="padding-inline-start: 80px">END</p>', 'p', /inline-start: 80px/],
   ])('keeps %s', async (_what, html, selector, expected) => {
     const body = await output(html);
@@ -95,6 +101,11 @@ describe('keepFormatting', () => {
     expect(without.length).toBeGreaterThan(0);
     expect(tags(body)).toEqual(without);
     expect(body.innerHTML).toMatch(/color:/);
+  });
+
+  it.each([true, false])('writes no dir on a block quote (keep: %s)', async (keep) => {
+    const body = await output('<blockquote>END</blockquote>', { keepFormatting: keep });
+    expect(body.querySelector('blockquote').hasAttribute('dir')).toBe(false);
   });
 
   it('keeps only the colour of a background shorthand', async () => {
@@ -162,9 +173,10 @@ describe('keepFormatting', () => {
 
   it('changes nothing when it is off', async () => {
     const body = await output(
-      '<p style="text-align: center"><span style="color: #ff5630">x</span> END</p><ol start="3"><li>a</li></ol>',
+      '<p style="text-align: center"><span style="color: #ff5630">x</span> END</p><ol start="3"><li>a</li></ol><blockquote style="text-align: center">q</blockquote>',
       {},
     );
     expect(body.innerHTML).not.toMatch(/color: (#|rgb)|text-align|start=/);
+    expect(body.querySelector('blockquote').attributes).toHaveLength(0);
   });
 });
