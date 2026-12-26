@@ -17,13 +17,18 @@ jest.mock('lexical', () => ({
   $isRangeSelection: jest.fn(() => true),
 }));
 
-jest.mock('../utils/html-to-nodes', () => ({
-  htmlToNodes: jest.fn(() => ['node-1', 'node-2']),
+jest.mock('@lexical/html', () => ({
+  $generateNodesFromDOM: jest.fn(() => ['node-1', 'node-2']),
 }));
 
+jest.mock('../utils/html-to-nodes', () => ({
+  parseHtml: jest.fn(() => 'dom'),
+}));
+
+const { $generateNodesFromDOM } = require('@lexical/html');
 const { $isRangeSelection } = require('lexical');
 
-const { htmlToNodes } = require('../utils/html-to-nodes');
+const { parseHtml } = require('../utils/html-to-nodes');
 
 describe('InitialContentPlugin', () => {
   beforeEach(() => {
@@ -32,24 +37,35 @@ describe('InitialContentPlugin', () => {
     mockRoot.select.mockClear();
     mockRoot.append.mockClear();
     mockSelection.insertNodes.mockClear();
-    htmlToNodes.mockClear();
+    parseHtml.mockClear();
+    $generateNodesFromDOM.mockClear();
     $isRangeSelection.mockReturnValue(true);
   });
 
   it('seeds the editor with the converted nodes on mount', () => {
     render(<InitialContentPlugin html="<p>Hello</p>" />);
 
-    expect(htmlToNodes).toHaveBeenCalledWith(mockEditor, '<p>Hello</p>', undefined);
+    expect(parseHtml).toHaveBeenCalledWith('<p>Hello</p>', undefined);
+    expect($generateNodesFromDOM).toHaveBeenCalledWith(mockEditor, 'dom');
     expect(mockRoot.clear).toHaveBeenCalledTimes(1);
     expect(mockRoot.select).toHaveBeenCalledTimes(1);
     expect(mockSelection.insertNodes).toHaveBeenCalledWith(['node-1', 'node-2']);
+  });
+
+  // WebKit can commit the update in progress from inside DOMParser (#219).
+  it('parses the HTML before the editor update starts', () => {
+    render(<InitialContentPlugin html="<p>Hello</p>" />);
+
+    expect(parseHtml.mock.invocationCallOrder[0]).toBeLessThan(
+      mockEditor.update.mock.invocationCallOrder[0],
+    );
   });
 
   it('is a no-op when html is empty', () => {
     render(<InitialContentPlugin html="" />);
 
     expect(mockEditor.update).not.toHaveBeenCalled();
-    expect(htmlToNodes).not.toHaveBeenCalled();
+    expect(parseHtml).not.toHaveBeenCalled();
   });
 
   it('is a no-op when html is omitted', () => {
@@ -62,8 +78,8 @@ describe('InitialContentPlugin', () => {
     const { rerender } = render(<InitialContentPlugin html="<p>One</p>" />);
     rerender(<InitialContentPlugin html="<p>Two</p>" />);
 
-    expect(htmlToNodes).toHaveBeenCalledTimes(1);
-    expect(htmlToNodes).toHaveBeenCalledWith(mockEditor, '<p>One</p>', undefined);
+    expect(parseHtml).toHaveBeenCalledTimes(1);
+    expect(parseHtml).toHaveBeenCalledWith('<p>One</p>', undefined);
   });
 
   it('falls back to appending nodes to root when there is no range selection', () => {

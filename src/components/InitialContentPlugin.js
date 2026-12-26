@@ -1,9 +1,10 @@
 // InitialContentPlugin.js
+import { $generateNodesFromDOM } from '@lexical/html';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import { $getRoot, $getSelection, $isRangeSelection } from 'lexical';
 import { useEffect, useRef } from 'react';
 
-import { htmlToNodes } from '../utils/html-to-nodes';
+import { parseHtml } from '../utils/html-to-nodes';
 
 /**
  * Seeds the editor with initial HTML content exactly once, on mount.
@@ -29,11 +30,13 @@ export function InitialContentPlugin({ html, keepFormatting }) {
     }
     seededRef.current = true;
 
+    // Outside the update: see parseHtml.
+    const dom = parseHtml(html, keepFormatting);
     editor.update(() => {
       const root = $getRoot();
       // Replace the default empty paragraph, then insert the parsed nodes at a
       // root selection so inline/text nodes are wrapped into blocks correctly.
-      const nodes = htmlToNodes(editor, html, keepFormatting);
+      const nodes = $generateNodesFromDOM(editor, dom);
       root.clear();
       root.select();
       const selection = $getSelection();
