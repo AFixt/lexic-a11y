@@ -18,7 +18,7 @@ function readFileAsDataUrl(file) {
 }
 
 // Demo accessibility checker: posts the document to the Vite dev server's
-// @afixt/afixt-engine endpoint (see vite.config.js). A real app posts to its
+// @afixt/honu-engine endpoint (see vite.config.js). A real app posts to its
 // own server, which runs the engine through `dist/afixt-engine.js`. Only the
 // dev server has the endpoint, so the static demo build omits the panel.
 async function checkWithDevEngine(request) {

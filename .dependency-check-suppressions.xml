@@ -61,7 +61,7 @@
         only archive it opens is the Chrome build puppeteer downloads over
         HTTPS from Google's CDN, so exploiting it means already controlling
         that download. The path free of extract-zip (puppeteer 25, as
-        afixt-engine-v6 here already uses) needs an @afixt/a11y-assert major
+        @afixt/honu-engine here already uses) needs an @afixt/a11y-assert major
         upgrade, which is out of scope for this gate change.
 
         Accepted until 2026-11-14, the date AFixt/single-page-tester set for

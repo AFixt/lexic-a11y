@@ -74,7 +74,7 @@ editing more accessible to all users.
 - Accessibility:
   - ARIA roles and labels throughout the UI.
   - Fully keyboard accessible, including a roving-tabindex toolbar.
-  - Optional in-context accessibility checking with @afixt/afixt-engine (see the
+  - Optional in-context accessibility checking with @afixt/honu-engine (see the
     `accessibilityChecker` prop).
   - Semantic HTML output for screen readers and other assistive technologies.
 
@@ -220,7 +220,7 @@ export default function App() {
 | `onImageUpload`        | `(file: File) => Promise<string>`                              | —        | Optional. When provided, the Insert Image dialog gains a drag-and-drop zone and file picker; the handler receives the chosen `File` and must resolve to the URL to embed.                                                                                                                   |
 | `initialValue`         | `string`                                                       | —        | Optional trusted HTML used to seed the editor once, on mount (e.g. a saved draft or template). Images, tables, and code blocks are preserved. Later changes to this prop are ignored so user edits are never clobbered.                                                                     |
 | `showOutline`          | `boolean`                                                      | `false`  | Whether to render the Document Outline panel below the editing surface. Off by default, which suits short-form embedded fields (a reply box, a ticket description). Pass `true` for long-form authoring.                                                                                    |
-| `accessibilityChecker` | `(request: { html: string }) => Promise<AccessibilityIssue[]>` | —        | Optional. Adds an Accessibility check panel that sends the content to this function and shows the issues in context. See [Accessibility checking](#accessibility-checking-with-afixt-engine).                                                                                               |
+| `accessibilityChecker` | `(request: { html: string }) => Promise<AccessibilityIssue[]>` | —        | Optional. Adds an Accessibility check panel that sends the content to this function and shows the issues in context. See [Accessibility checking](#accessibility-checking-with-honu-engine).                                                                                                |
 | `allowedFormats`       | `EditorFormat[]`                                               | all      | Optional. Limits the toolbar, keyboard shortcuts and Markdown shortcuts to these formats. Omit it for every format. See [Limiting the formatting](#limiting-the-formatting).                                                                                                                |
 | `keepFormatting`       | `boolean`                                                      | `false`  | Optional. Keeps what `initialValue` arrives with and the editor has no control for: text and background colour, a table cell's own colour, alignment, indent and an ordered list's first number (a header cell's default colour is not its own). HTML output only; contrast is not checked. |
 
@@ -276,7 +276,7 @@ what the colour is for, so the content has to say it in words too.
 hold. Pasted content and `initialValue` are not filtered, so sanitize the output
 wherever the restriction matters.
 
-#### Accessibility checking with afixt-engine
+#### Accessibility checking with honu-engine
 
 Pass `accessibilityChecker` and an **Accessibility check** panel appears below
 the editing surface. The author presses **Check accessibility**. The panel then:
@@ -297,7 +297,8 @@ document (see `AccessibilityIssue` in `dist/index.d.ts`). Issues found on the
 wrapper the editor adds around the content (`<html>`, `<head>`, `<body>`,
 `<main>`) are not shown.
 
-`@afixt/afixt-engine` runs a headless browser, so it runs on your server, not in
+[`@afixt/honu-engine`](https://www.npmjs.com/package/@afixt/honu-engine) is free
+and open source. It runs a headless browser, so it runs on your server, not in
 the page. The package ships an adapter for it at
 `@afixt/lexic-a11y/dist/afixt-engine.js` (ESM: `dist/afixt-engine.esm.js`). The
 adapter doesn't import the engine. You create the engine, own it, and pass it
@@ -305,14 +306,14 @@ in:
 
 ```js
 // server.js
-const { AccessibilityEngine } = require('@afixt/afixt-engine');
+const { AccessibilityEngine } = require('@afixt/honu-engine');
 const {
   createAfixtEngineChecker,
 } = require('@afixt/lexic-a11y/dist/afixt-engine.js');
 
 const engine = new AccessibilityEngine();
 const check = createAfixtEngineChecker(engine); // engine default: WCAG 2.2 AA
-// Or every rule, including best practices such as heading order:
+// Or every rule the engine has, best practices included:
 // createAfixtEngineChecker(engine, { standards: '*' });
 
 app.post(

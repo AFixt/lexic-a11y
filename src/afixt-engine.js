@@ -1,4 +1,4 @@
-// Server-side adapter between @afixt/afixt-engine and the editor's
+// Server-side adapter between @afixt/honu-engine and the editor's
 // `accessibilityChecker` prop (issue #155).
 //
 // Published as its own entry — `@afixt/lexic-a11y/dist/afixt-engine.js` (CJS)
@@ -7,12 +7,12 @@
 // page the editor is embedded in. This module therefore does not import the
 // engine at all: the host constructs and owns an `AccessibilityEngine` (and
 // its lifecycle — `close()` it on shutdown) and hands it in. That keeps this
-// MIT package free of the engine's licence and install weight; hosts without
-// access to @afixt/afixt-engine never load it.
+// MIT package free of the engine's install weight; hosts that do not use
+// @afixt/honu-engine never load it. The file keeps its published name.
 //
 // Typical wiring, in the host's server:
 //
-//   const { AccessibilityEngine } = require('@afixt/afixt-engine');
+//   const { AccessibilityEngine } = require('@afixt/honu-engine');
 //   const { createAfixtEngineChecker } = require('@afixt/lexic-a11y/dist/afixt-engine.js');
 //   const check = createAfixtEngineChecker(new AccessibilityEngine());
 //   app.post('/api/a11y-check', async (req, res) => res.json(await check(req.body)));

@@ -26,7 +26,7 @@ function readBody(request) {
 }
 
 /**
- * Dev-server-only endpoint that runs @afixt/afixt-engine, so the demo's
+ * Dev-server-only endpoint that runs @afixt/honu-engine, so the demo's
  * Accessibility check works end to end (issue #155). It is what a host's own
  * server does with `dist/afixt-engine.js`; `apply: 'serve'` keeps it out of
  * `vite build`, and the engine is only loaded on the first request.
@@ -36,16 +36,11 @@ function afixtEngineDevEndpoint() {
   let checkerPromise;
 
   const getChecker = () => {
-    // `afixt-engine-v6` is @afixt/afixt-engine 6.x under an npm alias. A plain
-    // `@afixt/afixt-engine` devDependency would take that name's top-level
-    // slot, which @afixt/a11y-assert 2.x's engine 1.x currently fills, and
-    // re-hoist the rules package that engine runs (see package.json overrides).
-    checkerPromise ??= import('afixt-engine-v6').then(({ AccessibilityEngine }) => {
+    checkerPromise ??= import('@afixt/honu-engine').then(({ AccessibilityEngine }) => {
       engine = new AccessibilityEngine({ browser: { maxInstances: 1 } });
-      // Every rule the engine has, not just its WCAG 2.2 AA default, so the
-      // demo also shows best-practice findings such as a skipped heading level
-      // (STRUCTURE-08) — the editor itself already prevents most AA failures
-      // an author could type, such as an image without alt text.
+      // Every rule the engine's free corpus has, not just its WCAG 2.2 AA
+      // default. It reports what an author can still get wrong, such as a link
+      // with no name; the editor warns about skipped headings itself.
       return createAfixtEngineChecker(engine, { standards: '*' });
     });
     return checkerPromise;
