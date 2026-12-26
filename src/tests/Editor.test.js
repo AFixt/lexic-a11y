@@ -162,7 +162,7 @@ jest.mock('../components/ToolbarPlugin', () => ({
     mockToolbarCapture.allowedFormats = allowedFormats;
     return (
       <div data-testid="toolbar-plugin">
-        <button data-testid="show-docs-button" onClick={() => setShowDocs(true)}>
+        <button type="button" data-testid="show-docs-button" onClick={() => setShowDocs(true)}>
           Show Docs
         </button>
       </div>
