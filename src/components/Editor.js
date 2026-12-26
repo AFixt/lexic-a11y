@@ -159,9 +159,9 @@ function serializeContent(editor, format, keepFormatting) {
     withoutClasses($generateHtmlFromNodes(editor))
       // List longer tags before their prefixes (pre before p) so the
       // alternation doesn't rewrite <pre> as <p>.
-      // Clean heading, paragraph, list, code, and hr tags. A code block keeps
+      // Clean heading, quote, paragraph, list, code, and hr tags. A code block keeps
       // its language, which is content rather than styling.
-      .replace(/<(h[1-6]|pre|p|ul|ol|li|code|hr)([^>]*)>/g, (match, tag, attributes) => {
+      .replace(/<(h[1-6]|blockquote|pre|p|ul|ol|li|code|hr)([^>]*)>/g, (match, tag, attributes) => {
         const language = tag === 'pre' && attributes.match(/ data-highlight-language="[^"<>]*"/);
         if (language) return `<${tag}${language[0]}>`;
         return keepFormatting ? `<${tag}${keptAttributes(tag, attributes)}>` : `<${tag}>`;
