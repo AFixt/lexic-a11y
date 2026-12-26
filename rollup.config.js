@@ -104,7 +104,7 @@ const editorBundle = {
   external: Object.keys(packageJson.peerDependencies || {}),
 };
 
-// The server-side @afixt/afixt-engine adapter (issue #155), a separate entry so
+// The server-side @afixt/honu-engine adapter (issue #155), a separate entry so
 // Node hosts can load it without the editor, React or Lexical. It imports
 // nothing — the host passes its own engine in — so there is nothing to
 // resolve, transpile for browsers, or mark external.

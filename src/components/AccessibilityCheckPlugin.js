@@ -1,5 +1,5 @@
 // AccessibilityCheckPlugin.js — run an accessibility checker (normally
-// @afixt/afixt-engine on the host's server) against the content, and show what
+// @afixt/honu-engine on the host's server) against the content, and show what
 // it finds in the context of the content itself (issue #155).
 //
 // Design (the alternatives are recorded in the PR for #155):

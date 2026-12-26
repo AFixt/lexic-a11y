@@ -1,5 +1,5 @@
 // accessibility-check.spec.js — the in-context Accessibility check (issue #155)
-// against the REAL @afixt/afixt-engine: the Vite dev server's /__a11y-check
+// against the REAL @afixt/honu-engine: the Vite dev server's /__a11y-check
 // endpoint (vite.config.js) runs the engine through dist-bound
 // src/afixt-engine.js, exactly as a host server would.
 //
@@ -9,6 +9,8 @@ import { expect, test } from '@playwright/test';
 
 const EDITOR = '.editor-input';
 const ENGINE_TIMEOUT = 90_000;
+// NAVIGATION-24, which the engine's free corpus detects: a link around a space.
+const UNNAMED_LINK = '<p>See <a href="https://example.com/">&nbsp;</a> for more.</p>';
 
 const openSeeded = async (page, html) => {
   await page.goto(`/?seed=${encodeURIComponent(html)}`);
@@ -18,11 +20,11 @@ const openSeeded = async (page, html) => {
 const status = (page) => page.locator('.editor-a11y-check-status');
 const runButton = (page) => page.getByRole('button', { name: 'Check accessibility' });
 
-test.describe('accessibility check with afixt-engine', () => {
+test.describe('accessibility check with honu-engine', () => {
   test.describe.configure({ timeout: ENGINE_TIMEOUT * 2 });
 
-  test('finds a skipped heading level, marks it, and moves the caret to it', async ({ page }) => {
-    await openSeeded(page, '<h1>Report</h1><h4>Skipped a level</h4><p>Body text.</p>');
+  test('finds a link with no name, marks it, and moves the caret to it', async ({ page }) => {
+    await openSeeded(page, `<h1>Report</h1>${UNNAMED_LINK}<p>Body text.</p>`);
 
     await runButton(page).click();
     await expect(status(page)).toContainText('Checking accessibility');
@@ -31,26 +33,26 @@ test.describe('accessibility check with afixt-engine', () => {
     });
 
     const list = page.getByRole('list', { name: 'Accessibility issues' });
-    const item = list.getByRole('listitem').filter({ hasText: /heading/i });
+    const item = list.getByRole('listitem').filter({ hasText: /accessible name/i });
     await expect(item).toHaveCount(1);
     await expect(item).toContainText('severity');
 
-    // The flagged heading is outlined in place; nothing else is.
-    const heading = page.locator(`${EDITOR} h4`);
-    await expect(heading).toHaveAttribute('data-lexic-a11y-issue', 'true');
+    // The flagged link is outlined in place; nothing else is.
+    const flagged = page.locator(`${EDITOR} p a`);
+    await expect(flagged).toHaveAttribute('data-lexic-a11y-issue', 'true');
     await expect(page.locator(`${EDITOR} h1`)).not.toHaveAttribute('data-lexic-a11y-issue');
 
     // "Show in content" names the issue it belongs to via aria-describedby.
     const show = item.getByRole('button', { name: 'Show in content' });
-    await expect(show).toHaveAccessibleDescription(/heading/i);
+    await expect(show).toHaveAccessibleDescription(/accessible name/i);
     await show.click();
 
     await expect(page.locator(EDITOR)).toBeFocused();
-    await expect(heading).toHaveAttribute('data-lexic-a11y-issue', 'active');
-    const caretInHeading = await page.evaluate(() =>
-      Boolean(window.getSelection().anchorNode?.parentElement?.closest('h4')),
+    await expect(flagged).toHaveAttribute('data-lexic-a11y-issue', 'active');
+    const caretInFlagged = await page.evaluate(() =>
+      Boolean(window.getSelection().anchorNode?.parentElement?.closest('a')),
     );
-    expect(caretInHeading).toBe(true);
+    expect(caretInFlagged).toBe(true);
 
     // Editing invalidates the results rather than leaving stale marks.
     await page.keyboard.type('Now ');
@@ -71,7 +73,7 @@ test.describe('accessibility check with afixt-engine', () => {
   });
 
   test('is operable from the keyboard alone', async ({ page }) => {
-    await openSeeded(page, '<h1>Report</h1><h4>Skipped a level</h4>');
+    await openSeeded(page, `<h1>Report</h1>${UNNAMED_LINK}`);
 
     await runButton(page).focus();
     await page.keyboard.press('Enter');

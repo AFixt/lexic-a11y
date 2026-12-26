@@ -94,7 +94,7 @@ export interface EditorProps {
    * marks the affected content, and moves the caret to each one on request.
    *
    * The checker usually forwards the document to a server running
-   * `@afixt/afixt-engine` through the adapter in
+   * `@afixt/honu-engine` through the adapter in
    * `@afixt/lexic-a11y/dist/afixt-engine.js`. Omit it and no panel is rendered.
    */
   accessibilityChecker?: AccessibilityChecker;
