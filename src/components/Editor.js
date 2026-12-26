@@ -399,6 +399,7 @@ export default function Editor({
             <div className="editor-docs-header">
               <h2>Editor Shortcuts</h2>
               <button
+                type="button"
                 onClick={() => setShowDocs(false)}
                 aria-label="Close documentation"
                 className="close-docs-button"

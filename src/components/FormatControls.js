@@ -158,7 +158,15 @@ export function FormatControls({ can }) {
     state.color || state.background ? contrastRatio(state.color, state.background) : null;
 
   return (
-    <div className="format-controls" role="group" aria-label={t('formatControls')}>
+    <div
+      className="format-controls"
+      role="group"
+      aria-label={t('formatControls')}
+      // Chromium submits the host's <form> on Enter in a select.
+      onKeyDown={(event) => {
+        if (event.key === 'Enter' && event.target.tagName === 'SELECT') event.preventDefault();
+      }}
+    >
       {can('textColor') ? (
         <ColourSelect
           label={t('textColour')}
