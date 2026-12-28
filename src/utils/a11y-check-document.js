@@ -1,7 +1,7 @@
 // a11y-check-document.js — the bridge between the live editor DOM and a
 // document an accessibility checker can test (issue #155).
 //
-// The checker runs somewhere else (a server with @afixt/afixt-engine) and
+// The checker runs somewhere else (a server with @afixt/honu-engine) and
 // reports each finding by XPath/selector in the document it was sent. To bring
 // a finding back to the content, every element in that document carries a
 // `data-lexic-a11y-ref` index into the live editor elements it was cloned from.
