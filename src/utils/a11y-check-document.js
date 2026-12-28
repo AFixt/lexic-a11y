@@ -54,6 +54,16 @@ export function buildCheckDocument(root, { lang = 'en', title = 'Content' } = {}
     element.setAttribute(REF_ATTRIBUTE, String(index));
   });
 
+  // The editor draws a caption with CSS; the checker needs the element. Added
+  // after indexing, so a finding on it maps to its table.
+  for (const table of clone.querySelectorAll('table[data-lexic-caption]')) {
+    const caption = root.ownerDocument.createElement('caption');
+    caption.textContent = table.dataset.lexicCaption;
+    table.removeAttribute('data-lexic-caption');
+    table.removeAttribute('aria-label');
+    table.prepend(caption);
+  }
+
   const doc = root.ownerDocument.implementation.createHTMLDocument(title);
   doc.documentElement.setAttribute('lang', lang);
   const charset = doc.createElement('meta');
