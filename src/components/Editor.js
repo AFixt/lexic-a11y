@@ -34,6 +34,7 @@ import { EDITOR_TRANSFORMERS } from '../utils/markdown-transformers';
 import { isSafeUrl } from '../utils/sanitize-url';
 
 import { AccessibilityCheckPlugin } from './AccessibilityCheckPlugin';
+import { CaptionedTableNode, CaptionedTablePlugin } from './CaptionedTableNode';
 import { CodeBlockExitPlugin } from './CodeBlockExitPlugin';
 import { FormatControls } from './FormatControls';
 import { HeadingOutlinePlugin } from './HeadingOutlinePlugin';
@@ -95,6 +96,7 @@ const editorConfig = {
     HorizontalRuleNode,
     ImageNode,
     TableNode,
+    CaptionedTableNode,
     TableRowNode,
     TableCellNode,
     HostStyleImport,
@@ -235,7 +237,7 @@ function hintSeparator(index, count) {
  *   box, a ticket description). Pass `true` for long-form authoring, where a
  *   live heading map earns its space.
  * @param {(request: { html: string }) => Promise<object[]>} [props.accessibilityChecker]
- *   Optional checker (normally @afixt/afixt-engine on the host's server, via
+ *   Optional checker (normally @afixt/honu-engine on the host's server, via
  *   `dist/afixt-engine.js`). When provided, an Accessibility check panel below
  *   the editing surface sends it the content and shows the issues in context.
  * @param {string[]} [props.allowedFormats] Formatting the editor offers. When
@@ -370,6 +372,7 @@ export default function Editor({
           <InlineDecoratorTypingPlugin />
           <CodeBlockExitPlugin />
           <TablePlugin />
+          <CaptionedTablePlugin />
           {initialValue ? (
             <InitialContentPlugin html={initialValue} keepFormatting={keeps} />
           ) : null}
