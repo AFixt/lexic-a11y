@@ -543,8 +543,8 @@ largely real-browser behavior (keyboard handling, selection, contenteditable
 quirks, ARIA state), which Jest unit tests cannot exercise.
 
 ```bash
-# One-time: install the Playwright browser
-npx playwright install chromium
+# One-time: install the Playwright browsers
+npx playwright install chromium firefox webkit
 
 # Run the suite (starts the Vite dev server automatically)
 npm run test:e2e
