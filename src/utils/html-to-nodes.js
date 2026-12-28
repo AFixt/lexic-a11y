@@ -29,8 +29,8 @@ export function parseHtml(html, keepFormatting = false) {
  * Must be called inside an `editor.update()` (or an `editorState` init
  * function) so Lexical's `$` helpers have an active editor state. Callers that
  * accept untrusted input should sanitize the HTML before passing it in (see
- * `sanitize-html.js`); trusted host content can be passed as-is to preserve
- * full fidelity (images, tables, code blocks).
+ * `sanitize-html.js`). HTML that may contain an image must not be parsed here:
+ * call `parseHtml` before the update starts, then `$generateNodesFromDOM`.
  *
  * @param {import('lexical').LexicalEditor} editor active editor
  * @param {string} html HTML to convert
