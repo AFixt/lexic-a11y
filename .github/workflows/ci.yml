@@ -53,8 +53,7 @@ jobs:
         run: npm run knip
 
       - name: Check for code duplication (jscpd)
-        run: npm run lint:cpd:ci --if-present || npx jscpd . --threshold 5 --reporters console
-        continue-on-error: true
+        run: npm run dupes:ci
 
       - name: Upload duplication report
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

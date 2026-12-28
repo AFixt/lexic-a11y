@@ -110,6 +110,10 @@ jest.mock('../components/ImageNode', () => ({
   ImageNode: class ImageNode {},
   $createImageNode: jest.fn(() => ({})),
 }));
+jest.mock('../components/CaptionedTableNode', () => ({
+  CaptionedTableNode: class CaptionedTableNode {},
+  CaptionedTablePlugin: () => null,
+}));
 jest.mock('@lexical/table', () => ({
   TableNode: class TableNode {},
   TableRowNode: class TableRowNode {},

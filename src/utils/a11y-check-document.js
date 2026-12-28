@@ -1,7 +1,7 @@
 // a11y-check-document.js — the bridge between the live editor DOM and a
 // document an accessibility checker can test (issue #155).
 //
-// The checker runs somewhere else (a server with @afixt/afixt-engine) and
+// The checker runs somewhere else (a server with @afixt/honu-engine) and
 // reports each finding by XPath/selector in the document it was sent. To bring
 // a finding back to the content, every element in that document carries a
 // `data-lexic-a11y-ref` index into the live editor elements it was cloned from.
@@ -53,6 +53,16 @@ export function buildCheckDocument(root, { lang = 'en', title = 'Content' } = {}
     stripEditingAttributes(element);
     element.setAttribute(REF_ATTRIBUTE, String(index));
   });
+
+  // The editor draws a caption with CSS; the checker needs the element. Added
+  // after indexing, so a finding on it maps to its table.
+  for (const table of clone.querySelectorAll('table[data-lexic-caption]')) {
+    const caption = root.ownerDocument.createElement('caption');
+    caption.textContent = table.dataset.lexicCaption;
+    table.removeAttribute('data-lexic-caption');
+    table.removeAttribute('aria-label');
+    table.prepend(caption);
+  }
 
   const doc = root.ownerDocument.implementation.createHTMLDocument(title);
   doc.documentElement.setAttribute('lang', lang);
