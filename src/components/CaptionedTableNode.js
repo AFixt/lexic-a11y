@@ -9,10 +9,13 @@ import { useEffect } from 'react';
 
 import { sanitizePastedHtml } from '../utils/sanitize-html';
 
-// textContent has nothing for a line break or a block end, so each gets a space.
+// textContent has nothing for a line break or a block edge, so each gets a space.
 const textOf = (html) =>
   new DOMParser()
-    .parseFromString(html.replaceAll(/<br>|<\/(?:p|h\d|li|pre|blockquote)>/g, '$& '), 'text/html')
+    .parseFromString(
+      html.replaceAll(/<br>|<\/?(?:p|h\d|li|pre|blockquote)\b[^>]*>/g, ' $& '),
+      'text/html',
+    )
     .body.textContent.replaceAll(/\s+/g, ' ')
     .trim();
 

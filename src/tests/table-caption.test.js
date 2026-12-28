@@ -48,6 +48,8 @@ describe('table captions', () => {
   it.each([
     ['Prices<br>2025', 'Prices 2025'],
     ['<p>Prices</p><p>In dollars</p>', 'Prices In dollars'],
+    ['Prices<p>In dollars</p>', 'Prices In dollars'],
+    ['A<ul><li>b</li></ul>', 'A b'],
   ])('keep separate lines apart in the editor (%s)', async (caption, name) => {
     const { saved, root } = await editAndSave(
       `<table><caption>${caption}</caption>${ROWS}</table>`,
