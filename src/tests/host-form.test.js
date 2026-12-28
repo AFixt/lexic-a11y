@@ -74,16 +74,26 @@ describe('inside a host form', () => {
     expect(submitted).toEqual([]);
   });
 
-  // jsdom never submits from a select, so check the default is cancelled.
-  it.each(['Text colour', 'Highlight', 'Alignment'])(
-    'cancels Enter on the %s select',
-    async (name) => {
-      await mount();
-      expect(fireEvent.keyDown(screen.getByRole('combobox', { name }), { key: 'Enter' })).toBe(
-        false,
-      );
-    },
-  );
+  // jsdom neither submits nor opens from a select, so check the default itself.
+  // macOS submits on Enter, so it is cancelled; elsewhere Enter opens the select.
+  describe.each([
+    ['MacIntel', false],
+    ['Linux x86_64', true],
+    ['Win32', true],
+  ])('on %s', (platform, allowed) => {
+    afterEach(() => jest.restoreAllMocks());
+
+    it.each(['Text colour', 'Highlight', 'Alignment'])(
+      `${allowed ? 'leaves' : 'cancels'} Enter on the %s select`,
+      async (name) => {
+        jest.spyOn(window.navigator, 'platform', 'get').mockReturnValue(platform);
+        await mount();
+        expect(fireEvent.keyDown(screen.getByRole('combobox', { name }), { key: 'Enter' })).toBe(
+          allowed,
+        );
+      },
+    );
+  });
 
   it.each([
     ['Insert Link', ['URL:', 'Text:'], { 'URL:': 'https://example.com' }],
@@ -146,6 +156,8 @@ describe('inside a host form', () => {
     const { press } = await mount();
     const user = userEvent.setup();
     await press('Insert Table');
+    // The dialog moves focus to its first field after a short delay.
+    await waitFor(() => expect(screen.getByLabelText('Rows:')).toHaveFocus());
     act(() => screen.getByRole('button', { name: 'Cancel' }).focus());
     await user.keyboard('{Enter}');
     expect(screen.queryByRole('dialog')).toBeNull();

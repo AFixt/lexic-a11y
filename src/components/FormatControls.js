@@ -162,9 +162,11 @@ export function FormatControls({ can }) {
       className="format-controls"
       role="group"
       aria-label={t('formatControls')}
-      // Chromium submits the host's <form> on Enter in a select.
+      // On macOS, Chromium and WebKit submit the host's <form> on Enter in a select.
+      // Elsewhere Enter opens the select, so it is left alone.
       onKeyDown={(event) => {
-        if (event.key === 'Enter' && event.target.tagName === 'SELECT') event.preventDefault();
+        if (event.key !== 'Enter' || event.target.tagName !== 'SELECT') return;
+        if (/mac/i.test(navigator.platform)) event.preventDefault();
       }}
     >
       {can('textColor') ? (
