@@ -9,9 +9,10 @@ import { useEffect } from 'react';
 
 import { sanitizePastedHtml } from '../utils/sanitize-html';
 
+// textContent has nothing for a line break or a block end, so each gets a space.
 const textOf = (html) =>
   new DOMParser()
-    .parseFromString(html, 'text/html')
+    .parseFromString(html.replaceAll(/<br>|<\/(?:p|h\d|li|pre|blockquote)>/g, '$& '), 'text/html')
     .body.textContent.replaceAll(/\s+/g, ' ')
     .trim();
 
@@ -19,6 +20,8 @@ const textOf = (html) =>
 // is the host's, so it is held to the same allow-list as pasted HTML.
 function convertCaptionedTable(table) {
   const captions = table.querySelectorAll(':scope > caption');
+  // The sanitizer drops images: keep the alt text, which may be all the caption says.
+  for (const image of captions[0].querySelectorAll('img')) image.replaceWith(image.alt);
   const caption = sanitizePastedHtml(captions[0].innerHTML);
   for (const element of captions) element.remove();
   return { node: textOf(caption) ? new CaptionedTableNode(caption) : $createTableNode() };

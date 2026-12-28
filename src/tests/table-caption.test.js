@@ -45,6 +45,27 @@ describe('table captions', () => {
     expect(buildCheckDocument(root).html).toContain('<caption>Prices &gt; 2025</caption>');
   });
 
+  it.each([
+    ['Prices<br>2025', 'Prices 2025'],
+    ['<p>Prices</p><p>In dollars</p>', 'Prices In dollars'],
+  ])('keep separate lines apart in the editor (%s)', async (caption, name) => {
+    const { saved, root } = await editAndSave(
+      `<table><caption>${caption}</caption>${ROWS}</table>`,
+    );
+
+    expect(root.querySelector('table').getAttribute('aria-label')).toBe(name);
+    expect(saved.caption.innerHTML).toBe(caption);
+  });
+
+  it('keep the alt text of an image', async () => {
+    const { saved, root } = await editAndSave(
+      `<table><caption><img src="/x.png" alt="Prices"></caption>${ROWS}</table>`,
+    );
+
+    expect(saved.caption.innerHTML).toBe('Prices');
+    expect(root.querySelector('table').getAttribute('aria-label')).toBe('Prices');
+  });
+
   it('are held to the pasted-HTML allow-list', async () => {
     const { output, saved } = await editAndSave(
       `<table><caption onclick="x()"><a href="javascript:x()">bad</a> <a href="https://example.com/" onmouseover="x()">good</a><img src="x" onerror="x()"></caption>${ROWS}</table>`,
