@@ -158,7 +158,17 @@ export function FormatControls({ can }) {
     state.color || state.background ? contrastRatio(state.color, state.background) : null;
 
   return (
-    <div className="format-controls" role="group" aria-label={t('formatControls')}>
+    <div
+      className="format-controls"
+      role="group"
+      aria-label={t('formatControls')}
+      // On macOS, Chromium and WebKit submit the host's <form> on Enter in a select.
+      // Elsewhere Enter opens the select, so it is left alone.
+      onKeyDown={(event) => {
+        if (event.key !== 'Enter' || event.target.tagName !== 'SELECT') return;
+        if (/mac/i.test(navigator.platform)) event.preventDefault();
+      }}
+    >
       {can('textColor') ? (
         <ColourSelect
           label={t('textColour')}

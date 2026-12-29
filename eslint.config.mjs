@@ -73,6 +73,8 @@ export default [
       ],
 
       // React
+      // A button without a type submits any <form> the host puts the editor in.
+      'react/button-has-type': 'error',
       'react/jsx-uses-react': 'error',
       'react/jsx-uses-vars': 'error',
       'react/jsx-key': ['error', { checkFragmentShorthand: true, warnOnDuplicates: true }],

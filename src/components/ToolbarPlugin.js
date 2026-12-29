@@ -45,6 +45,12 @@ import { isSafeUrl, sanitizeUrl } from '../utils/sanitize-url';
 import { $createImageNode } from './ImageNode';
 import { useTooltip } from './Tooltip';
 
+// The dialogs render inside whatever <form> hosts the editor, where Enter in a
+// field would submit that form. Buttons keep Enter, which clicks them.
+function blockImplicitSubmit(event) {
+  if (event.key === 'Enter' && event.target.tagName === 'INPUT') event.preventDefault();
+}
+
 export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFormats }) {
   const [editor] = useLexicalComposerContext();
   const { t } = useTranslation();
@@ -1001,6 +1007,7 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
       <div className="toolbar-group">
         {can('bold') ? (
           <button
+            type="button"
             onClick={() => editor.dispatchCommand(FORMAT_TEXT_COMMAND, 'bold')}
             aria-label={t('bold')}
             {...getTriggerProps('bold', `${t('bold')} (${modKey}+B)`)}
@@ -1035,6 +1042,7 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
         ) : null}
         {can('italic') ? (
           <button
+            type="button"
             onClick={() => editor.dispatchCommand(FORMAT_TEXT_COMMAND, 'italic')}
             aria-label={t('italic')}
             {...getTriggerProps('italic', `${t('italic')} (${modKey}+I)`)}
@@ -1076,6 +1084,7 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
         ) : null}
         {can('underline') ? (
           <button
+            type="button"
             onClick={() => editor.dispatchCommand(FORMAT_TEXT_COMMAND, 'underline')}
             aria-label={t('underline')}
             {...getTriggerProps('underline', `${t('underline')} (${modKey}+U)`)}
@@ -1110,6 +1119,7 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
         ) : null}
         {can('strikethrough') ? (
           <button
+            type="button"
             onClick={() => editor.dispatchCommand(FORMAT_TEXT_COMMAND, 'strikethrough')}
             aria-label={t('strikethrough')}
             {...getTriggerProps('strikethrough', `${t('strikethrough')} (${modKey}+Shift+X)`)}
@@ -1151,6 +1161,7 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
         ) : null}
         {can('code') ? (
           <button
+            type="button"
             onClick={() => editor.dispatchCommand(FORMAT_TEXT_COMMAND, 'code')}
             aria-label={t('inlineCode')}
             {...getTriggerProps('inlineCode', `${t('inlineCode')} (${modKey}+E)`)}
@@ -1185,6 +1196,7 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
         ) : null}
         {can('codeBlock') ? (
           <button
+            type="button"
             onClick={toggleCodeBlock}
             aria-label={t('codeBlock')}
             {...getTriggerProps('codeBlock', `${t('codeBlock')} (${modKey}+Shift+E)`)}
@@ -1227,6 +1239,7 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
           </button>
         ) : null}
         <button
+          type="button"
           onClick={clearFormatting}
           aria-label={t('clearFormatting')}
           {...getTriggerProps('clearFormatting', `${t('clearFormatting')} (${modKey}+\\)`)}
@@ -1263,6 +1276,7 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
         <div className="toolbar-group">
           {can('h1') ? (
             <button
+              type="button"
               onClick={() => setHeading('h1')}
               aria-label={t('heading1')}
               {...getTriggerProps('heading1', `${t('heading1')} (${modKey}+Alt+1)`)}
@@ -1274,6 +1288,7 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
           ) : null}
           {can('h2') ? (
             <button
+              type="button"
               onClick={() => setHeading('h2')}
               aria-label={t('heading2')}
               {...getTriggerProps('heading2', `${t('heading2')} (${modKey}+Alt+2)`)}
@@ -1285,6 +1300,7 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
           ) : null}
           {can('h3') ? (
             <button
+              type="button"
               onClick={() => setHeading('h3')}
               aria-label={t('heading3')}
               {...getTriggerProps('heading3', `${t('heading3')} (${modKey}+Alt+3)`)}
@@ -1296,6 +1312,7 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
           ) : null}
           {can('h4') ? (
             <button
+              type="button"
               onClick={() => setHeading('h4')}
               aria-label={t('heading4')}
               {...getTriggerProps('heading4', `${t('heading4')} (${modKey}+Alt+4)`)}
@@ -1307,6 +1324,7 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
           ) : null}
           {can('h5') ? (
             <button
+              type="button"
               onClick={() => setHeading('h5')}
               aria-label={t('heading5')}
               {...getTriggerProps('heading5', `${t('heading5')} (${modKey}+Alt+5)`)}
@@ -1318,6 +1336,7 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
           ) : null}
           {can('h6') ? (
             <button
+              type="button"
               onClick={() => setHeading('h6')}
               aria-label={t('heading6')}
               {...getTriggerProps('heading6', `${t('heading6')} (${modKey}+Alt+6)`)}
@@ -1333,6 +1352,7 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
       {can('blockquote') ? (
         <div className="toolbar-group">
           <button
+            type="button"
             onClick={toggleQuote}
             aria-label={t('blockquote')}
             {...getTriggerProps('blockquote', `${t('blockquote')} (${modKey}+Shift+Q)`)}
@@ -1364,6 +1384,7 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
         <div className="toolbar-group">
           {can('link') ? (
             <button
+              type="button"
               className={`link-button ${isLinkActive ? 'active' : ''}`}
               onClick={openLinkDialog}
               aria-label={isLinkActive ? t('editLink') : t('insertLink')}
@@ -1400,6 +1421,7 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
           ) : null}
           {can('image') ? (
             <button
+              type="button"
               className="image-button"
               onClick={() => setShowImageDialog(true)}
               aria-label={t('insertImage')}
@@ -1436,6 +1458,7 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
           ) : null}
           {can('table') ? (
             <button
+              type="button"
               className="table-button"
               onClick={() => setShowTableDialog(true)}
               aria-label={t('insertTable')}
@@ -1472,6 +1495,7 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
         <div className="toolbar-group">
           {can('bulletList') ? (
             <button
+              type="button"
               onClick={() => toggleList('bullet')}
               aria-label={t('bulletList')}
               {...getTriggerProps('bulletList', `${t('bulletList')} (${modKey}+Shift+8)`)}
@@ -1522,6 +1546,7 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
           ) : null}
           {can('numberedList') ? (
             <button
+              type="button"
               onClick={() => toggleList('number')}
               aria-label={t('numberedList')}
               {...getTriggerProps('numberedList', `${t('numberedList')} (${modKey}+Shift+7)`)}
@@ -1605,6 +1630,7 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
 
       <div className="toolbar-group toolbar-right">
         <button
+          type="button"
           onClick={() => setShowDocs((prevState) => !prevState)}
           aria-label={t('showHelp')}
           {...getTriggerProps('showHelp', `${t('showHelp')} (${modKey}+D)`)}
@@ -1643,6 +1669,7 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
             }
           }}
           onKeyDown={(e) => {
+            blockImplicitSubmit(e);
             if (e.key === 'Escape') {
               setShowLinkDialog(false);
             }
@@ -1813,6 +1840,7 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
             }
           }}
           onKeyDown={(e) => {
+            blockImplicitSubmit(e);
             if (e.key === 'Escape') {
               closeImageDialog();
             }
@@ -1951,6 +1979,7 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
             }
           }}
           onKeyDown={(e) => {
+            blockImplicitSubmit(e);
             if (e.key === 'Escape') {
               closeTableDialog();
             }
