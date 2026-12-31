@@ -83,3 +83,23 @@ for (const [name, block] of [
     });
   }
 }
+
+test('Control+Delete in front of a table keeps its cells', async ({ page }) => {
+  await open(page);
+  await outside(page).first().click();
+  await press(page, 'End');
+  await press(page, 'Control+Delete');
+  await page.keyboard.type('X');
+  await expect(cells(page)).toHaveText(['h1', 'h2', 'c1', 'c2']);
+  await expect(outside(page)).toHaveText(['aX', 'zz']);
+});
+
+test('Control+Backspace on an empty line after a table keeps the last cell', async ({ page }) => {
+  await open(page);
+  await outside(page).last().click();
+  await press(page, 'End');
+  await press(page, 'Control+Backspace');
+  await expect(outside(page).last()).toHaveText('');
+  await press(page, 'Control+Backspace');
+  await expect(cells(page)).toHaveText(['h1', 'h2', 'c1', 'c2']);
+});
