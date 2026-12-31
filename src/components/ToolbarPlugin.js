@@ -105,6 +105,8 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
   const [showLinkDialog, setShowLinkDialog] = useState(false);
   const [linkUrl, setLinkUrl] = useState('');
   const [linkText, setLinkText] = useState('');
+  // Check what will be saved: `www.a.example:8080` has no scheme until it is completed (#290).
+  const linkAddress = completeUrl(linkUrl);
   const [activeHeadingTag, setActiveHeadingTag] = useState(null);
   const [isOrderedListActive, setIsOrderedListActive] = useState(false);
   const [isUnorderedListActive, setIsUnorderedListActive] = useState(false);
@@ -940,7 +942,8 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
     // Slight delay to ensure the dialog is fully rendered; guard the ref in
     // case the dialog was closed before the timeout fires
     const timeoutId = setTimeout(() => {
-      if (urlInputRef.current) {
+      // Don't steal focus if the user has already moved into a dialog field.
+      if (urlInputRef.current && document.activeElement?.tagName !== 'INPUT') {
         urlInputRef.current.focus();
       }
     }, 50);
@@ -1745,12 +1748,12 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
                   onChange={(e) => setLinkUrl(e.target.value)}
                   placeholder="https://example.com"
                   aria-required="true"
-                  aria-invalid={linkUrl.trim() !== '' && !isSafeUrl(linkUrl)}
+                  aria-invalid={linkUrl.trim() !== '' && !isSafeUrl(linkAddress)}
                   aria-describedby={
-                    linkUrl.trim() !== '' && !isSafeUrl(linkUrl) ? 'link-url-error' : undefined
+                    linkUrl.trim() !== '' && !isSafeUrl(linkAddress) ? 'link-url-error' : undefined
                   }
                 />
-                {linkUrl.trim() !== '' && !isSafeUrl(linkUrl) ? (
+                {linkUrl.trim() !== '' && !isSafeUrl(linkAddress) ? (
                   <p id="link-url-error" className="link-dialog-error" role="alert">
                     {t('linkUrlInvalid')}
                   </p>
@@ -1783,8 +1786,8 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
                   onClick={() => {
                     // Reject unsafe URLs (javascript:, data:, …) before they can
                     // ever reach a LinkNode and be written to the live DOM href.
-                    if (isSafeUrl(linkUrl)) {
-                      const safeUrl = sanitizeUrl(completeUrl(linkUrl));
+                    if (isSafeUrl(linkAddress)) {
+                      const safeUrl = sanitizeUrl(linkAddress);
                       // Close dialog first to prevent editor focus issues
                       setShowLinkDialog(false);
 
@@ -1856,7 +1859,7 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
                       closeLinkDialog();
                     }
                   }}
-                  disabled={!isSafeUrl(linkUrl)}
+                  disabled={!isSafeUrl(linkAddress)}
                 >
                   {t('insert')}
                 </button>

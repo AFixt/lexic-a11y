@@ -1102,6 +1102,21 @@ describe('ToolbarPlugin Component', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
+  it('leaves the focus in a link field the user has already moved to', () => {
+    jest.useFakeTimers();
+    renderWithI18n(<ToolbarPlugin showDocs={false} setShowDocs={setShowDocs} />);
+    fireEvent.click(screen.getByLabelText('Insert Link'));
+    const text = document.getElementById('link-text');
+    text.focus();
+
+    act(() => {
+      jest.advanceTimersByTime(60);
+    });
+
+    expect(text).toHaveFocus();
+    jest.useRealTimers();
+  });
+
   it('edits an existing link in place without duplicating its text', async () => {
     jest.useFakeTimers();
     const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });

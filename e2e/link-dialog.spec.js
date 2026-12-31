@@ -44,6 +44,7 @@ for (const [change, fill, text] of [
 
 for (const [typed, href] of [
   ['www.example.com/a', 'https://www.example.com/a'],
+  ['www.a.example:8080/x', 'https://www.a.example:8080/x'],
   ['me@example.com', 'mailto:me@example.com'],
   ['page.html', 'page.html'],
 ]) {
