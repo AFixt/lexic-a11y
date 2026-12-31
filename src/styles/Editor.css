@@ -260,6 +260,13 @@
   user-select: none;
 }
 
+/* A selected image or rule has no caret: the outline shows where the user is (#276). */
+.editor-input img.selected,
+.editor-input hr.selected {
+  outline: 2px solid var(--lexic-focus-color);
+  outline-offset: 2px;
+}
+
 /* Forced-colors mode drops the custom border colors above; fall back to the
    system colors so the grid stays visible. */
 @media (forced-colors: active) {
@@ -591,7 +598,8 @@
    the toolbar's #f8f9fa measured 1.51:1. Solid --lexic-focus-color is ~5:1.
    Regression-tested in e2e/editor.spec.js ("focus indicators"). */
 .editor-toolbar button:focus {
-  outline: none;
+  /* Forced colors remove box shadows, and show a transparent outline (#275). */
+  outline: 2px solid transparent;
   box-shadow: 0 0 0 2px var(--lexic-focus-color);
 }
 
@@ -747,7 +755,8 @@
 
 /* As above: at 20% alpha this ring measured 1.32:1 on white. */
 :where(.link-dialog) .form-group input:focus {
-  outline: none;
+  /* Forced colors remove box shadows, and show a transparent outline (#275). */
+  outline: 2px solid transparent;
   border-color: var(--lexic-primary-color);
   box-shadow: 0 0 0 2px var(--lexic-focus-color);
 }
@@ -797,7 +806,8 @@
    separated from the fill by a white gap; that keeps the indicator visible
    against both the button and the surface behind it. */
 .upload-button:focus {
-  outline: none;
+  /* Forced colors remove box shadows, and show a transparent outline (#275). */
+  outline: 2px solid transparent;
   box-shadow:
     0 0 0 2px var(--lexic-background),
     0 0 0 4px var(--lexic-focus-color);
