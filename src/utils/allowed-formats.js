@@ -8,7 +8,6 @@ import {
   INLINE_CODE,
   ITALIC_STAR,
   ITALIC_UNDERSCORE,
-  LINK,
   ORDERED_LIST,
   QUOTE,
   STRIKETHROUGH,
@@ -16,7 +15,7 @@ import {
 } from '@lexical/markdown';
 import { useMemo } from 'react';
 
-import { CODE_BLOCK } from './markdown-transformers';
+import { CODE_BLOCK, SAFE_LINK } from './markdown-transformers';
 
 // Every formatting control the toolbar can offer, in toolbar order. These are
 // the values the Editor's `allowedFormats` prop accepts. Undo, redo, clear
@@ -108,7 +107,7 @@ const FORMAT_TRANSFORMERS = [
   [['code'], [INLINE_CODE]],
   [['italic'], [ITALIC_STAR, ITALIC_UNDERSCORE]],
   [['strikethrough'], [STRIKETHROUGH]],
-  [['link'], [LINK]],
+  [['link'], [SAFE_LINK]],
 ];
 
 function headingTransformers(allowed) {
