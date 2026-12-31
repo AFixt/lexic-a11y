@@ -276,6 +276,14 @@ what the colour is for, so the content has to say it in words too.
 hold. Pasted content and `initialValue` are not filtered, so sanitize the output
 wherever the restriction matters.
 
+#### Clean the output before you render it
+
+Pasted, dropped and yanked HTML is filtered, and Markdown output leaves out a
+link whose URL is not safe. The Markdown is still not safe to render as it is:
+text is not escaped, so what an author types, such as `<img onerror=...>` or
+`[x](javascript:...)` as plain text, reaches the Markdown as written. Sanitize
+what you render from `onContentChange`.
+
 #### Accessibility checking with honu-engine
 
 Pass `accessibilityChecker` and an **Accessibility check** panel appears below
