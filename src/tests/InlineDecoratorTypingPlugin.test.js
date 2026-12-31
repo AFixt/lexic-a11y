@@ -11,8 +11,10 @@ import {
 
 import { $createImageNode, ImageNode } from '../components/ImageNode';
 import {
+  $deleteLineBreakBeforeCaret,
   $deleteSelectedInlines,
   $insertLineBreakAfterLineBreak,
+  $insertParagraphAfterLineBreak,
   $insertTextAfterLineBreak,
   $insertTextBesideSelectedInline,
 } from '../components/InlineDecoratorTypingPlugin';
@@ -128,6 +130,23 @@ describe('$insertTextAfterLineBreak', () => {
     expect(insertAt(2, { insert: $insertLineBreakAfterLineBreak })).toEqual([
       true,
       'ab[br][br][img]cd',
+    ]);
+  });
+
+  it('deletes the line break before the caret (#239)', () => {
+    expect(insertAt(2, { insert: $deleteLineBreakBeforeCaret })).toEqual([true, 'ab[img]cd']);
+  });
+
+  it('splits the paragraph at the caret (#239)', () => {
+    // The image and the text after it move to the new paragraph.
+    expect(insertAt(2, { insert: $insertParagraphAfterLineBreak })).toEqual([true, 'ab[br]']);
+  });
+
+  it('leaves Backspace and Enter elsewhere to Lexical', () => {
+    expect(insertAt(1, { insert: $deleteLineBreakBeforeCaret })).toEqual([false, 'ab[br][img]cd']);
+    expect(insertAt(1, { insert: $insertParagraphAfterLineBreak })).toEqual([
+      false,
+      'ab[br][img]cd',
     ]);
   });
 

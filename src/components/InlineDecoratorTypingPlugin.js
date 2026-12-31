@@ -120,6 +120,41 @@ export function $insertLineBreakAfterLineBreak() {
   return selection !== null;
 }
 
+/**
+ * Insert a paragraph when the caret is between a line break and an inline
+ * decorator. WebKit leaves Enter to `beforeinput` and reports the range on an
+ * earlier line (#239). Must run inside an editor update.
+ * @returns {boolean} whether the paragraph was inserted
+ */
+export function $insertParagraphAfterLineBreak() {
+  const selection = $getCaretAfterLineBreak();
+  selection?.insertParagraph();
+  return selection !== null;
+}
+
+/**
+ * Delete the line break when the caret is between it and an inline decorator.
+ * Chromium and WebKit would delete at the end of the line before it (#239).
+ * Must run inside an editor update.
+ * @returns {boolean} whether the break was deleted
+ */
+export function $deleteLineBreakBeforeCaret() {
+  const selection = $getCaretAfterLineBreak();
+  if (selection === null) return false;
+  const parent = selection.anchor.getNode();
+  const offset = selection.anchor.offset - 1;
+  parent.getChildAtIndex(offset).remove();
+  parent.select(offset, offset);
+  return true;
+}
+
+// The `beforeinput` types that go to the wrong line after a line break, and
+// what to do for each.
+const AFTER_LINE_BREAK = {
+  insertLineBreak: $insertLineBreakAfterLineBreak,
+  insertParagraph: $insertParagraphAfterLineBreak,
+};
+
 // A key press that types a character, not a shortcut or a named key.
 function isTypedCharacter({ key, ctrlKey, metaKey }) {
   return !ctrlKey && !metaKey && [...key].length === 1;
@@ -172,20 +207,20 @@ function registerSelectedImageKeys(editor, leftwardRef) {
     },
     COMMAND_PRIORITY_HIGH,
   );
-  const deleteSelected = (event) => {
-    const deleted = $deleteSelectedInlines();
+  const handleDelete = (remove) => (event) => {
+    const deleted = remove();
     // Stops the browser deleting a second time, at its stale DOM caret.
     if (deleted) event.preventDefault();
     return deleted;
   };
   const offBackspace = editor.registerCommand(
     KEY_BACKSPACE_COMMAND,
-    deleteSelected,
+    handleDelete(() => $deleteSelectedInlines() || $deleteLineBreakBeforeCaret()),
     COMMAND_PRIORITY_HIGH,
   );
   const offDelete = editor.registerCommand(
     KEY_DELETE_COMMAND,
-    deleteSelected,
+    handleDelete($deleteSelectedInlines),
     COMMAND_PRIORITY_HIGH,
   );
   return () => {
@@ -204,7 +239,8 @@ function registerSelectedImageKeys(editor, leftwardRef) {
 //   when the last move was ArrowLeft, otherwise after it. Enter splits on that
 //   same side.
 // - Backspace and Delete remove the selected image.
-// - Typing and Shift+Enter between a line break and the image act after the break.
+// - Typing, Shift+Enter, Enter and Backspace between a line break and the image
+//   act after the break.
 export function InlineDecoratorTypingPlugin() {
   const [editor] = useLexicalComposerContext();
   const leftwardRef = useRef(false);
@@ -249,14 +285,15 @@ export function InlineDecoratorTypingPlugin() {
     const handleBeforeInput = (event) => {
       const { inputType, data } = event;
       const typed = inputType === 'insertText' && typeof data === 'string' && data !== '';
-      if (!typed && inputType !== 'insertLineBreak') return;
+      const afterBreak = AFTER_LINE_BREAK[inputType];
+      if (!typed && !afterBreak) return;
       let handled = false;
       editor.update(
         () => {
           handled = typed
             ? $insertTextBesideSelectedInline(data, leftwardRef.current) ||
               $insertTextAfterLineBreak(data)
-            : $insertLineBreakAfterLineBreak();
+            : afterBreak();
         },
         { discrete: true },
       );
