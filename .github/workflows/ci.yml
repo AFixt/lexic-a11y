@@ -40,11 +40,10 @@ jobs:
         run: npm run lint --if-present
 
       - name: Check Prettier formatting
-        run: npm run format:check --if-present || npx prettier --check "**/*.{js,jsx,ts,tsx,json,css,scss,md}" --ignore-path .gitignore
+        run: npm run format:check
 
       - name: Lint Markdown
-        run: npm run lint:md --if-present || npx markdownlint '**/*.md' --ignore node_modules --ignore '**/CHANGELOG.md'
-        continue-on-error: true
+        run: npm run lint:md
 
       # Unused files, exports and dependencies (#144). Not continue-on-error:
       # the report was brought to zero when Knip was added, and the only way it
