@@ -57,3 +57,7 @@ describe('joined words', () => {
     expect(parseHtml(html).body.querySelector('br')).toBeNull();
   });
 });
+
+it('takes an attribute name that setAttribute refuses', () => {
+  expect(() => parseHtml('<div @click="x">one</div>')).not.toThrow();
+});

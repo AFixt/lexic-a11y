@@ -89,6 +89,25 @@ describe('sanitizePastedHtml', () => {
   });
 });
 
+describe('sanitizePastedHtml: a container that holds blocks (#247)', () => {
+  it('leaves the paragraph of a table cell as it is', () => {
+    const html = '<table><tbody><tr><td><p>a</p></td><td> <p>b</p> </td></tr></tbody></table>';
+    expect(sanitizePastedHtml(html).replace(/\s+(?=<)|(?<=>)\s+/g, '')).toBe('<p>a</p><p>b</p>');
+  });
+
+  it('adds nothing around blocks in a list item', () => {
+    expect(sanitizePastedHtml('<ul><li><div><p>one</p><p>two</p></div></li></ul>')).toBe(
+      '<ul><li><p>one</p><p>two</p></li></ul>',
+    );
+  });
+
+  it('wraps only the text beside a block', () => {
+    expect(sanitizePastedHtml('<div>intro<p>para</p>outro</div>')).toBe(
+      '<p>intro</p><p>para</p><p>outro</p>',
+    );
+  });
+});
+
 describe('sanitizePastedHtml: code blocks (INV-441)', () => {
   it('keeps a <pre> block and the language its <code> names', () => {
     const html = '<pre class="hl" style="x"><code class="language-c++" id="y">int x;</code></pre>';

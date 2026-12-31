@@ -44,7 +44,7 @@ function toParagraph(block) {
   if (!holdsText || block.querySelector(`${BLOCK},li,table,pre,hr`)) return;
   if (!block.parentElement.matches(`body,td,th,blockquote,${PLAIN_BLOCK}`)) return;
   const paragraph = block.ownerDocument.createElement('p');
-  for (const { name, value } of block.attributes) paragraph.setAttribute(name, value);
+  for (const attribute of block.attributes) paragraph.setAttributeNode(attribute.cloneNode());
   paragraph.append(...block.childNodes);
   block.replaceWith(paragraph);
 }
