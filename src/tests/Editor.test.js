@@ -135,6 +135,10 @@ jest.mock('../components/CodeBlockExitPlugin', () => ({
   CodeBlockExitPlugin: () => <div data-testid="code-block-exit-plugin" />,
 }));
 
+jest.mock('../components/TableKeysPlugin', () => ({
+  TableKeysPlugin: () => <div data-testid="table-keys-plugin" />,
+}));
+
 jest.mock('../components/InlineDecoratorTypingPlugin', () => ({
   InlineDecoratorTypingPlugin: () => <div data-testid="inline-decorator-typing-plugin" />,
 }));
