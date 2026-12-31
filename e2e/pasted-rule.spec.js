@@ -24,7 +24,9 @@ for (const [name, key] of [
     await load(page);
     await page.locator(`${EDITOR} hr`).click();
     await page.keyboard.press(key);
-    await page.locator(`${EDITOR} p`).last().click();
+    // A press of normal length: right after a rule was selected, a click of 0 ms
+    // can leave no caret in WebKit.
+    await page.locator(`${EDITOR} p`).last().click({ delay: 100 });
     await page.keyboard.press('End');
     await page.keyboard.press('Control+v');
     await expect
