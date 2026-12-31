@@ -30,7 +30,7 @@ import {
 } from '../utils/allowed-formats';
 import { HostStyleImport, keptAttributes } from '../utils/host-formatting';
 import { keptCellStyle } from '../utils/mark-host-styles';
-import { EDITOR_TRANSFORMERS } from '../utils/markdown-transformers';
+import { MARKDOWN_EXPORT } from '../utils/markdown-transformers';
 import { isSafeUrl } from '../utils/sanitize-url';
 
 import { AccessibilityCheckPlugin } from './AccessibilityCheckPlugin';
@@ -150,9 +150,9 @@ function withoutClasses(html) {
  */
 function serializeContent(editor, format, keepFormatting) {
   if (format === 'markdown') {
-    // Curated transformer set; nodes without a Markdown form (tables, images,
-    // horizontal rules) are omitted.
-    return $convertToMarkdownString(EDITOR_TRANSFORMERS);
+    // Curated transformer set; images and horizontal rules are omitted, and the
+    // cells of a table are written one by one.
+    return $convertToMarkdownString(MARKDOWN_EXPORT);
   }
 
   // Generate HTML with default export (no custom transformer), then strip the
