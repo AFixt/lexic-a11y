@@ -88,6 +88,8 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
   const savedLinkSelectionRef = useRef(null);
   const imageUrlInputRef = useRef(null);
   const imageFileInputRef = useRef(null);
+  // The newest upload. An older one, or one whose dialog is gone, changes nothing.
+  const uploadRef = useRef(0);
 
   // Alt text is required unless the image is explicitly marked decorative
   const canInsertImage = Boolean(imageUrl.trim() && (imageAlt.trim() !== '' || imageDecorative));
@@ -101,6 +103,7 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
   }, [editor]);
 
   const closeImageDialog = useCallback(() => {
+    uploadRef.current += 1;
     returnFocus();
     setShowImageDialog(false);
     setImageUrl('');
@@ -117,15 +120,20 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
   const handleImageFile = useCallback(
     async (file) => {
       if (!canUploadImage || !file) return;
+      uploadRef.current += 1;
+      const upload = uploadRef.current;
       if (!file.type || !file.type.startsWith('image/')) {
         setUploadStatus('error');
         setUploadMessage(t('imageUploadInvalidType'));
         return;
       }
+      // The address of an earlier image must not go in with this one's alt text.
+      setImageUrl('');
       setUploadStatus('uploading');
       setUploadMessage(t('imageUploading'));
       try {
         const url = await onImageUpload(file);
+        if (upload !== uploadRef.current) return;
         if (typeof url !== 'string' || url.trim() === '') {
           throw new Error('Upload handler did not return a URL');
         }
@@ -134,6 +142,7 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
         setUploadMessage(t('imageUploadComplete'));
       } catch (error) {
         console.error('Image upload failed:', error);
+        if (upload !== uploadRef.current) return;
         setUploadStatus('error');
         setUploadMessage(t('imageUploadError'));
       }
@@ -157,9 +166,12 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
         console.error('Error inserting image:', error);
       }
     });
+    uploadRef.current += 1;
     setImageUrl('');
     setImageAlt('');
     setImageDecorative(false);
+    setUploadStatus('idle');
+    setUploadMessage('');
   }, [canInsertImage, editor, imageUrl, imageAlt, imageDecorative]);
 
   const [showTableDialog, setShowTableDialog] = useState(false);
@@ -1929,7 +1941,12 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
                   type="text"
                   id="image-url"
                   value={imageUrl}
-                  onChange={(e) => setImageUrl(e.target.value)}
+                  onChange={(e) => {
+                    uploadRef.current += 1;
+                    setUploadStatus('idle');
+                    setUploadMessage('');
+                    setImageUrl(e.target.value);
+                  }}
                   placeholder="https://example.com/image.png"
                   aria-required="true"
                 />
