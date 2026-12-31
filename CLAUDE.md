@@ -14,6 +14,8 @@ code in this repository.
 - Install: `npm install` (run `bash scripts/bootstrap.sh` first on a fresh clone
   — it installs trufflehog/osv-scanner/semgrep/lychee/actionlint/shellcheck via
   Homebrew).
+- Change the lockfile: npm 10 ignores `min-release-age`, so add
+  `--before=<date 7 days ago>` to the command; `.npmrc` has the details.
 - Start dev server: `npm start`
 - Build package: `npm run build`
 - Analyze bundle: `npm run build:analyze` (writes `reports/bundle-stats.html`)
