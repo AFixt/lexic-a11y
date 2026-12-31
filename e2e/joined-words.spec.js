@@ -42,3 +42,22 @@ test('pasting keeps words apart', async ({ page }) => {
   }, HTML);
   await check(page);
 });
+
+test('cells pasted into a cell stay apart', async ({ page }) => {
+  await page.goto(
+    `/?seed=${encodeURIComponent('<table><tbody><tr><td>here</td></tr></tbody></table>')}`,
+  );
+  const cell = page.locator(`${EDITOR} td`);
+  await cell.click();
+  await page.keyboard.press('End');
+  await cell.evaluate((element) => {
+    const data = new DataTransfer();
+    data.setData('text/html', '<table><tbody><tr><td>n1</td><td>n2</td></tr></tbody></table>');
+    data.setData('text/plain', 'x');
+    element.dispatchEvent(
+      new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }),
+    );
+  });
+  await expect(cell).toContainText('n2');
+  expect(await cell.innerText()).not.toContain('n1n2');
+});
