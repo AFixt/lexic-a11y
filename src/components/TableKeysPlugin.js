@@ -1,14 +1,17 @@
 // TableKeysPlugin.js — Lexical 0.12 leaves no caret behind a table cell
 // selection, so typed text was lost or landed outside the table (#250).
+import { $isListItemNode } from '@lexical/list';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import { $isGridSelection, $isTableCellNode, $isTableNode } from '@lexical/table';
 import {
   $createParagraphNode,
   $getNodeByKey,
   $getSelection,
-  $isParagraphNode,
   $isRangeSelection,
   COMMAND_PRIORITY_CRITICAL,
+  DELETE_CHARACTER_COMMAND,
+  DELETE_LINE_COMMAND,
+  DELETE_WORD_COMMAND,
   KEY_BACKSPACE_COMMAND,
   KEY_DELETE_COMMAND,
   KEY_DOWN_COMMAND,
@@ -41,17 +44,22 @@ function $emptyCells(editor, selection) {
   return true;
 }
 
-// Is the caret at the start of a paragraph that follows a table and has text?
-// Firefox moves such a paragraph into the last cell on Backspace.
-function $atStartAfterTable(selection) {
+// Deleting backwards at the start of a block with text that follows a table: the
+// block would move into the last cell. It does what it does without the table (a
+// list item, quote or code block becomes a paragraph), and stays where it is.
+function $stopAtTable(selection) {
   if (!selection.isCollapsed() || selection.anchor.offset !== 0) return false;
   let node = selection.anchor.getNode();
   const block = node.getTopLevelElement();
-  if (!$isParagraphNode(block) || block.isEmpty()) return false;
+  if (!block || block.getTextContentSize() === 0) return false;
+  let item = block;
   for (; !node.is(block); node = node.getParent()) {
     if (node.getPreviousSibling()) return false;
+    if ($isListItemNode(node)) item = node;
   }
-  return $isTableNode(block.getPreviousSibling());
+  if (!$isTableNode(block.getPreviousSibling())) return false;
+  item.collapseAtStart(selection);
+  return true;
 }
 
 /**
@@ -64,14 +72,14 @@ export function TableKeysPlugin() {
   useEffect(() => {
     const onDelete = (event) => {
       const selection = $getSelection();
-      let handled = false;
-      if ($isGridSelection(selection)) {
-        handled = $emptyCells(editor, selection);
-      } else if ($isRangeSelection(selection) && event.key === 'Backspace') {
-        handled = $atStartAfterTable(selection);
-      }
+      const handled = $isGridSelection(selection) && $emptyCells(editor, selection);
       if (handled) event.preventDefault();
       return handled;
+    };
+
+    const onDeleteBackward = (isBackward) => {
+      const selection = $getSelection();
+      return isBackward && $isRangeSelection(selection) && $stopAtTable(selection);
     };
 
     // A typed character goes to the end of the cell that the selection reached.
@@ -88,6 +96,9 @@ export function TableKeysPlugin() {
       [KEY_BACKSPACE_COMMAND, onDelete],
       [KEY_DELETE_COMMAND, onDelete],
       [KEY_DOWN_COMMAND, onKeyDown],
+      [DELETE_CHARACTER_COMMAND, onDeleteBackward],
+      [DELETE_WORD_COMMAND, onDeleteBackward],
+      [DELETE_LINE_COMMAND, onDeleteBackward],
     ].map(([command, handler]) =>
       editor.registerCommand(command, handler, COMMAND_PRIORITY_CRITICAL),
     );
