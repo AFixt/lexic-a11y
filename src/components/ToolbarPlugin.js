@@ -24,6 +24,7 @@ import {
   $createTextNode,
   $getSelection,
   $insertNodes,
+  $isDecoratorNode,
   $isRangeSelection,
   $isTextNode,
   $setSelection,
@@ -503,6 +504,10 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
         toolbar?.closest('.lexical-accessible-editor'),
       ];
       if (!inside.some((element) => element?.contains(from))) return;
+      // Behind an open dialog the document stays as it is. In the help, its own
+      // key still closes it.
+      if (from.closest?.('.link-dialog')) return;
+      if (from.closest?.('.editor-docs-content') && e.key.toLowerCase() !== 'd') return;
 
       // Basic formatting shortcuts.
       // NOTE: Ctrl/Cmd+B, +I, and +U are intentionally NOT handled here —
@@ -1804,14 +1809,20 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
                             if (text) {
                               text.setFormat(existingLink.getFirstDescendant()?.getFormat?.() ?? 0);
                               // Append first: an emptied link removes itself.
+                              // An image in the link is no text: it stays.
                               const old = existingLink.getChildren();
-                              existingLink.append(text);
-                              for (const child of old) child.remove();
+                              old[0].insertBefore(text);
+                              for (const child of old) {
+                                if (!$isDecoratorNode(child)) child.remove();
+                              }
                             }
                             existingLink.select(0, existingLink.getChildrenSize());
                           } else if (text) {
                             text.setFormat(selection.format);
-                            const node = $createLinkNode(safeUrl, link).append(text);
+                            const node = $createLinkNode(safeUrl, {
+                              target: '_blank',
+                              rel: 'noreferrer',
+                            }).append(text);
                             selection.insertNodes([node]);
                             return;
                           }

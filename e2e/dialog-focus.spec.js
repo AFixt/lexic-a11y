@@ -26,6 +26,20 @@ const selectFirstWord = async (page) => {
   for (let i = 0; i < 'alpha'.length; i += 1) await page.keyboard.press('Shift+ArrowRight');
 };
 
+// `shown` is what the dialog must say first. The editor learns of a new caret
+// a moment after the browser moves it, so open again until it has.
+const submitLink = async (page, shown, url, text) => {
+  await expect(async () => {
+    // Only an open dialog: in the text, Lexical blurs the editor on Escape.
+    if (await page.getByRole('dialog').count()) await page.keyboard.press('Escape');
+    await page.keyboard.press('Control+k');
+    await expect(page.locator('#link-text')).toHaveValue(shown, { timeout: 500 });
+  }).toPass();
+  await page.locator('#link-url').fill(url);
+  await page.locator('#link-text').fill(text);
+  await page.getByRole('dialog').getByRole('button', { name: 'Insert' }).click();
+};
+
 for (const name of DIALOGS) {
   test(`${name}: Escape and Cancel give the focus back to the button`, async ({ page }) => {
     await open(page);
@@ -63,34 +77,21 @@ test('a dialog opened from the text gives the focus back to the text', async ({ 
 test('the Text field is applied to a selection, to a link and at the caret', async ({ page }) => {
   await open(page);
   const link = page.locator(`${EDITOR} a`);
-  // `shown` is what the dialog must say first. The editor learns of a new caret
-  // a moment after the browser moves it, so open again until it has.
-  const submit = async (shown, url, text) => {
-    await expect(async () => {
-      // Only an open dialog: in the text, Lexical blurs the editor on Escape.
-      if (await page.getByRole('dialog').count()) await page.keyboard.press('Escape');
-      await page.keyboard.press('Control+k');
-      await expect(page.locator('#link-text')).toHaveValue(shown, { timeout: 500 });
-    }).toPass();
-    await page.locator('#link-url').fill(url);
-    await page.locator('#link-text').fill(text);
-    await page.getByRole('dialog').getByRole('button', { name: 'Insert' }).click();
-  };
 
   await selectFirstWord(page);
-  await submit('alpha', 'https://example.com/1', 'beta');
+  await submitLink(page, 'alpha', 'https://example.com/1', 'beta');
   await expect(link).toHaveText('beta');
   await expect(page.locator(EDITOR)).toHaveText('beta gamma');
 
   await link.click();
-  await submit('beta', 'https://example.com/2', 'delta');
+  await submitLink(page, 'beta', 'https://example.com/2', 'delta');
   await expect(link).toHaveText('delta');
   await expect(link).toHaveAttribute('href', 'https://example.com/2');
   await expect(page.locator(EDITOR)).toHaveText('delta gamma');
 
   await page.locator(EDITOR).click();
   await page.keyboard.press('End');
-  await submit('', 'https://example.com/3', 'epsilon');
+  await submitLink(page, '', 'https://example.com/3', 'epsilon');
   await expect(link).toHaveText(['delta', 'epsilon']);
 });
 
@@ -150,4 +151,44 @@ test('a shortcut pressed in the host page leaves the editor alone', async ({ pag
   await page.getByRole('button', { name: 'Close documentation' }).focus();
   await page.keyboard.press('Control+d');
   await expect(page.locator('.editor-docs-overlay')).toHaveCount(0);
+});
+
+test('new Text keeps the image of a link, and a new link sends no referrer', async ({ page }) => {
+  const seed =
+    '<p><a href="https://example.com/">one<img src="https://example.com/a.png" alt="x"></a></p><p>two</p>';
+  await page.goto(`/?seed=${encodeURIComponent(seed)}`);
+  const links = page.locator(`${EDITOR} a`);
+
+  await links.getByText('one').click();
+  await submitLink(page, 'one', 'https://example.com/', 'uno');
+  await expect(links).toHaveText('uno');
+  await expect(links.locator('img')).toHaveCount(1);
+
+  await page.locator(`${EDITOR} p`).filter({ hasText: 'two' }).click();
+  await page.keyboard.press('End');
+  await submitLink(page, '', 'https://example.org/', 'new');
+  await expect(links.filter({ hasText: 'new' })).toHaveAttribute('rel', 'noreferrer');
+});
+
+test('shortcuts do nothing from inside a dialog', async ({ page }) => {
+  await open(page);
+  const quote = page.locator(`${EDITOR} blockquote`);
+
+  await page.locator(EDITOR).click();
+  await page.keyboard.press('Control+k');
+  await expect(page.locator('#link-url')).toBeFocused();
+  await page.keyboard.press('Control+Shift+q');
+  await expect(page.locator('#link-url')).toBeFocused();
+  await expect(quote).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(page.locator(EDITOR)).toBeFocused();
+
+  await page.keyboard.press('Control+d');
+  const close = page.getByRole('button', { name: 'Close documentation' });
+  await expect(close).toBeFocused();
+  await page.keyboard.press('Control+Shift+q');
+  await expect(close).toBeFocused();
+  await expect(quote).toHaveCount(0);
+  await page.keyboard.press('Control+d');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
 });
