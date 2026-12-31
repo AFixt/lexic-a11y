@@ -81,7 +81,10 @@ function pasteOwnCopy(editor, event, own) {
   if (json === own.json) return false;
   // Firefox keeps only the HTML and the text: compare those, and hand Lexical
   // the JSON kept here.
-  if (json || event.clipboardData.getData('text/html') !== own.html) return null;
+  // Some systems wrap clipboard HTML, with comments around the copied part.
+  const html = event.clipboardData.getData('text/html');
+  const part = /<!--StartFragment-->([\s\S]*)<!--EndFragment-->/.exec(html)?.[1] ?? html;
+  if (json || part !== own.html) return null;
   event.preventDefault();
   const clipboardData = { getData: (type) => (type === LEXICAL_TYPE ? own.json : '') };
   editor.dispatchCommand(PASTE_COMMAND, { clipboardData, preventDefault() {} });

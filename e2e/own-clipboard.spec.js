@@ -74,6 +74,30 @@ test('copy and paste keeps them too', async ({ page }) => {
   await expect.poll(() => counts(page)).toEqual({ images: 2, tables: 2, headers: 4 });
 });
 
+// As Windows hands it back, without Lexical's format.
+test('own HTML that the system wrapped still brings the image and table', async ({ page }) => {
+  await load(page);
+  await selectAll(page);
+  await page.evaluate(() => {
+    document.addEventListener(
+      'copy',
+      (event) => (window.copied = event.clipboardData.getData('text/html')),
+      { once: true },
+    );
+  });
+  await page.keyboard.press('Control+c');
+  await caretAtEnd(page);
+  await page.locator(EDITOR).evaluate((root) => {
+    const data = new DataTransfer();
+    const html = `<html><body><!--StartFragment-->${window.copied}<!--EndFragment--></body></html>`;
+    data.setData('text/html', html);
+    const event = new ClipboardEvent('paste', { bubbles: true, cancelable: true });
+    Object.defineProperty(event, 'clipboardData', { value: data });
+    root.dispatchEvent(event);
+  });
+  await expect.poll(() => counts(page)).toEqual({ images: 2, tables: 2, headers: 4 });
+});
+
 test('clipboard content from elsewhere is still filtered', async ({ page }) => {
   await load(page);
   await selectAll(page);
