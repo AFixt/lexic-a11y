@@ -101,3 +101,22 @@ test('a copy shortcut keeps the image selected', async ({ page }) => {
 
   expect(await selectedCount(editor)).toBe(1);
 });
+
+// WebKit put the second break before the first, so the caret stayed put (#234).
+for (const breaks of [2, 3]) {
+  test(`the caret stays in front of an image after ${breaks} line breaks`, async ({ page }) => {
+    const editor = await load(page, STATE);
+    const box = await page.locator(CHIP).boundingBox();
+    await page.locator(CHIP).click({ position: { x: 3, y: box.height / 2 } });
+
+    for (let pressed = 1; pressed <= breaks; pressed += 1) {
+      await page.keyboard.press('Shift+Enter');
+      await expect(editor.locator('br')).toHaveCount(pressed);
+    }
+    await page.keyboard.type('XY');
+
+    await expect
+      .poll(() => paragraphText(editor))
+      .toBe(`several${'[br]'.repeat(breaks)}XY[img]paragraphs`);
+  });
+}
