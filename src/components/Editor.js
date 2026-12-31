@@ -125,15 +125,17 @@ function isRowHeader(cell) {
 /**
  * Lexical puts a nested list in a list item of its own, which assistive
  * technology announces as one more item, with no text, and unrelated to the item
- * above. Move such a list into that item. An item with none above it stays.
+ * above. Move such a list into that item. It stays where it is when there is no
+ * item above, or one with no content of its own.
  *
  * @param {HTMLElement} body parsed content
  */
 function nestLists(body) {
+  const onlyLists = (item) =>
+    [...item.childNodes].every(({ nodeName }) => /^[OU]L$/.test(nodeName));
   for (const item of body.querySelectorAll('li')) {
     const above = item.previousElementSibling;
-    const onlyLists = [...item.childNodes].every(({ nodeName }) => /^[OU]L$/.test(nodeName));
-    if (above && item.hasChildNodes() && onlyLists) {
+    if (above && !onlyLists(above) && item.hasChildNodes() && onlyLists(item)) {
       above.append(...item.childNodes);
       item.remove();
     }

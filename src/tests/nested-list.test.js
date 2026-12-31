@@ -28,6 +28,12 @@ describe('nested lists in the HTML output', () => {
     expect(await output(html)).toBe(html);
   });
 
+  it('leaves a list below an empty item where it is', async () => {
+    const html = '<ul><li>a</li><li></li><li><ul><li>b</li></ul></li><li>END</li></ul>';
+    const saved = await output(html);
+    expect(saved).toContain('<li></li><li><ul><li>b</li></ul></li>');
+  });
+
   it('leaves a list with no item above it where it is', async () => {
     const html = '<ul><li><ul><li>b</li></ul></li><li>END</li></ul>';
     expect(await output(html)).toBe(html);
