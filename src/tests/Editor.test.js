@@ -136,6 +136,10 @@ jest.mock('../components/CodeBlockExitPlugin', () => ({
   CodeBlockExitPlugin: () => <div data-testid="code-block-exit-plugin" />,
 }));
 
+jest.mock('../components/TableKeysPlugin', () => ({
+  TableKeysPlugin: () => <div data-testid="table-keys-plugin" />,
+}));
+
 jest.mock('../components/InlineDecoratorTypingPlugin', () => ({
   InlineDecoratorTypingPlugin: () => <div data-testid="inline-decorator-typing-plugin" />,
 }));
@@ -336,7 +340,7 @@ describe('Editor Component', () => {
     const mockOnContentChange = jest.fn();
     renderWithI18n(<Editor onContentChange={mockOnContentChange} />);
 
-    expect(screen.queryByLabelText('Editor documentation')).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'Editor Shortcuts' })).not.toBeInTheDocument();
   });
 
   it('shows docs overlay when triggered via toolbar', async () => {
@@ -347,7 +351,7 @@ describe('Editor Component', () => {
     const showDocsButton = screen.getByTestId('show-docs-button');
     await user.click(showDocsButton);
 
-    expect(screen.getByLabelText('Editor documentation')).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Editor Shortcuts' })).toBeInTheDocument();
     expect(screen.getByText('Editor Shortcuts')).toBeInTheDocument();
   });
 
@@ -396,7 +400,7 @@ describe('Editor Component', () => {
       const user = userEvent.setup();
       renderWithI18n(<Editor onContentChange={jest.fn()} allowedFormats={allowedFormats} />);
       await user.click(screen.getByTestId('show-docs-button'));
-      return screen.getByLabelText('Editor documentation');
+      return screen.getByRole('dialog', { name: 'Editor Shortcuts' });
     };
 
     it('passes the allowlist to the toolbar', () => {
