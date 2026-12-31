@@ -210,7 +210,7 @@ function $getSelectedRules() {
  * inside an editor update.
  * @returns {boolean} whether anything was deleted
  */
-export function $deleteSelectedRules() {
+function $deleteSelectedRules() {
   const nodes = $getSelectedRules();
   if (nodes.length === 0) return false;
   const above = nodes[0].getPreviousSibling();
