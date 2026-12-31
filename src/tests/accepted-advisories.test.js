@@ -10,7 +10,7 @@
  * production tree.
  *
  * Dependency-Check is the only gate here that needs an entry: `security:audit`
- * audits the production tree, which holds neither package, and the NPM Audit
+ * audits the production tree, which does not hold the package, and the NPM Audit
  * job in security.yml reports without failing (`continue-on-error`).
  */
 import fs from 'node:fs';
@@ -55,23 +55,6 @@ const ACCEPTED = [
     version: '3.0.3',
     until: '2026-12-02',
   },
-  {
-    id: 'GHSA-jmr9-qjv8-65gv',
-    // NVD publishes this advisory as a CVE too, and Dependency-Check reports it
-    // under that name, so the suppression has to carry both.
-    nvdAliases: ['CVE-2026-56876'],
-    purl: String.raw`^pkg:npm/extract-zip@2\.0\.1$`,
-    lockKey: 'node_modules/extract-zip',
-    version: '2.0.1',
-    until: '2026-11-14',
-  },
-  {
-    id: 'GHSA-7pqw-9j4j-h8q3',
-    purl: String.raw`^pkg:npm/extract-zip@2\.0\.1$`,
-    lockKey: 'node_modules/extract-zip',
-    version: '2.0.1',
-    until: '2026-11-14',
-  },
 ];
 
 const suppressions = parseSuppressions(read('.dependency-check-suppressions.xml'));
@@ -93,36 +76,32 @@ describe('Dependency-Check suppressions', () => {
   });
 
   it('suppresses nothing that is not listed as accepted here', () => {
-    const accepted = new Set(ACCEPTED.flatMap((a) => [a.id, ...(a.nvdAliases ?? [])]));
+    const accepted = new Set(ACCEPTED.map((a) => a.id));
     const suppressed = suppressions.flatMap((s) => s.names);
     expect(suppressed.filter((name) => !accepted.has(name))).toEqual([]);
   });
 });
 
-describe.each(ACCEPTED)(
-  'accepted advisory $id',
-  ({ id, nvdAliases = [], purl, lockKey, version, until }) => {
-    const entry = suppressions.find((s) => s.names.includes(id));
+describe.each(ACCEPTED)('accepted advisory $id', ({ id, purl, lockKey, version, until }) => {
+  const entry = suppressions.find((s) => s.names.includes(id));
 
-    it('is suppressed for exactly that package version, until that date', () => {
-      expect(entry).toBeDefined();
-      expect(entry.names).toEqual(expect.arrayContaining(nvdAliases));
-      expect(entry.purl).toBe(purl);
-      expect(entry.until).toBe(until);
-      expect(entry.notes).toContain(id);
-    });
+  it('is suppressed for exactly that package version, until that date', () => {
+    expect(entry).toBeDefined();
+    expect(entry.purl).toBe(purl);
+    expect(entry.until).toBe(until);
+    expect(entry.notes).toContain(id);
+  });
 
-    it('still applies: the accepted version is the one in the lockfile', () => {
-      const locked = lock.packages[lockKey];
-      expect({ lockKey, version: locked?.version }).toEqual({ lockKey, version });
-    });
+  it('still applies: the accepted version is the one in the lockfile', () => {
+    const locked = lock.packages[lockKey];
+    expect({ lockKey, version: locked?.version }).toEqual({ lockKey, version });
+  });
 
-    it('stays out of the production tree, where nothing is accepted', () => {
-      const copies = Object.entries(lock.packages).filter(
-        ([key]) => key === lockKey || key.endsWith(`/${lockKey}`),
-      );
-      expect(copies.length).toBeGreaterThan(0);
-      expect(copies.filter(([, pkg]) => pkg.dev !== true).map(([key]) => key)).toEqual([]);
-    });
-  },
-);
+  it('stays out of the production tree, where nothing is accepted', () => {
+    const copies = Object.entries(lock.packages).filter(
+      ([key]) => key === lockKey || key.endsWith(`/${lockKey}`),
+    );
+    expect(copies.length).toBeGreaterThan(0);
+    expect(copies.filter(([, pkg]) => pkg.dev !== true).map(([key]) => key)).toEqual([]);
+  });
+});
