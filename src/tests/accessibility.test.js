@@ -129,7 +129,10 @@ jest.mock('@lexical/react/LexicalHorizontalRuleNode', () => ({
 jest.mock('@lexical/react/LexicalHorizontalRulePlugin', () => ({
   HorizontalRulePlugin: () => null,
 }));
-jest.mock('../utils/markdown-transformers', () => ({ EDITOR_TRANSFORMERS: [] }));
+jest.mock('../utils/markdown-transformers', () => ({
+  EDITOR_TRANSFORMERS: [],
+  MARKDOWN_EXPORT: [],
+}));
 jest.mock('@lexical/html', () => ({ $generateHtmlFromNodes: () => '' }));
 
 const renderWithI18n = (component) =>

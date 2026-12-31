@@ -125,6 +125,7 @@ jest.mock('../components/WordCountPlugin', () => ({
 // the mocked lexical packages above) is never loaded in this suite
 jest.mock('../utils/markdown-transformers', () => ({
   EDITOR_TRANSFORMERS: [],
+  MARKDOWN_EXPORT: [],
 }));
 
 jest.mock('../components/PastePlugin', () => ({
