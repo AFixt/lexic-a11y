@@ -127,3 +127,16 @@ test('Delete at the end of a list in front of a table keeps its cells', async ({
   await expect(cells(page)).toHaveText(['h1', 'h2', 'c1', 'c2']);
   await expect(page.locator('.editor-input li')).toHaveText(['one', 'twoX']);
 });
+
+test('Control+Delete with only spaces left before a table keeps its cells', async ({ page }) => {
+  await open(page);
+  await outside(page).first().click();
+  await press(page, 'End');
+  await page.keyboard.type('  ');
+  await press(page, 'ArrowLeft');
+  await press(page, 'ArrowLeft');
+  await press(page, 'Control+Delete');
+  await page.keyboard.type('X');
+  await expect(cells(page)).toHaveText(['h1', 'h2', 'c1', 'c2']);
+  await expect(outside(page)).toHaveText(['aX', 'zz']);
+});

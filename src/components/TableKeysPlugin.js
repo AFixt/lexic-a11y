@@ -78,6 +78,17 @@ function $atEndBeforeTable(selection) {
   return true;
 }
 
+// Only spaces between the caret and the end of a block that a table follows? In
+// WebKit the word behind them is the first cell's, so remove just the spaces.
+function $dropSpacesBeforeTable({ anchor }) {
+  const node = anchor.getNode();
+  if (!$isTextNode(node) || !$isTableNode(node.getTopLevelElement()?.getNextSibling())) return;
+  const rest = node.getTextContent().slice(anchor.offset);
+  if (rest && !rest.trim() && !node.getNextSibling()) {
+    node.spliceText(anchor.offset, rest.length, '', true);
+  }
+}
+
 // Is the caret on an empty line that follows a table?
 function $onEmptyLineAfterTable(selection) {
   const block = selection.anchor.getNode().getTopLevelElement();
@@ -116,6 +127,7 @@ export function TableKeysPlugin() {
       if (isBackward && $isRangeSelection(selection) && $onEmptyLineAfterTable(selection)) {
         return editor.dispatchCommand(DELETE_CHARACTER_COMMAND, true);
       }
+      if (!isBackward && $isRangeSelection(selection)) $dropSpacesBeforeTable(selection);
       return onDeleteCharacter(isBackward);
     };
 
