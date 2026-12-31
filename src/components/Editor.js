@@ -211,6 +211,11 @@ function serializeContent(editor, format, keepFormatting) {
  * consumers see the new format immediately instead of only after the next edit.
  */
 function OutputFormatSync({ outputFormat, keepFormatting, onContentChange }) {
+  // A new callback is no new content: hosts often pass an inline function (#274).
+  const latest = useRef(onContentChange);
+  useEffect(() => {
+    latest.current = onContentChange;
+  });
   const [editor] = useLexicalComposerContext();
   const isInitialRun = useRef(true);
   useEffect(() => {
@@ -221,9 +226,9 @@ function OutputFormatSync({ outputFormat, keepFormatting, onContentChange }) {
       return;
     }
     editor.getEditorState().read(() => {
-      onContentChange(serializeContent(editor, outputFormat, keepFormatting));
+      latest.current(serializeContent(editor, outputFormat, keepFormatting));
     });
-  }, [editor, outputFormat, keepFormatting, onContentChange]);
+  }, [editor, outputFormat, keepFormatting]);
   return null;
 }
 
