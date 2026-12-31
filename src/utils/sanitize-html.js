@@ -52,7 +52,24 @@ const DROPPED_TAGS = new Set([
 ]);
 
 // Block-ish containers mapped to <p> so their text keeps block structure
-const BLOCK_TO_PARAGRAPH = new Set(['DIV', 'SECTION', 'ARTICLE', 'ASIDE', 'HEADER', 'FOOTER']);
+const BLOCK_TO_PARAGRAPH = new Set([
+  'DIV',
+  'SECTION',
+  'ARTICLE',
+  'ASIDE',
+  'HEADER',
+  'FOOTER',
+  'NAV',
+  'MAIN',
+  'ADDRESS',
+  'FIGCAPTION',
+  // Unwrapped, their words would join: description lists and table cells (#247).
+  'DT',
+  'DD',
+  'CAPTION',
+  'TD',
+  'TH',
+]);
 
 const SAFE_HREF = /^(https?:|mailto:|tel:|\/|#)/i;
 

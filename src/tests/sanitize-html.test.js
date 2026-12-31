@@ -77,7 +77,15 @@ describe('sanitizePastedHtml', () => {
 
   it('unwraps table fragments while keeping their text', () => {
     const html = '<table><tbody><tr><td>Cell text</td></tr></tbody></table>';
-    expect(sanitizePastedHtml(html)).toBe('Cell text');
+    expect(sanitizePastedHtml(html)).toBe('<p>Cell text</p>');
+  });
+
+  it('keeps the words of cells and of a description list apart (#247)', () => {
+    const table = '<table><tbody><tr><td>one</td><td>two</td></tr></tbody></table>';
+    expect(sanitizePastedHtml(table)).toBe('<p>one</p><p>two</p>');
+    expect(sanitizePastedHtml('<dl><dt>Term</dt><dd>Text</dd></dl>')).toBe(
+      '<p>Term</p><p>Text</p>',
+    );
   });
 });
 
