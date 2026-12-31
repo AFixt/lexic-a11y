@@ -863,8 +863,10 @@ describe('ToolbarPlugin Component', () => {
   it('takes the quote away when the selection is already in one', async () => {
     const user = userEvent.setup();
     $setBlocksType.mockClear();
-    $isQuoteNode.mockReturnValue(true);
+    // Only the anchor is a quote: the selected text nodes are not.
+    $isQuoteNode.mockImplementation((node) => node === mockAnchorNode);
     mockAnchorNode.getChildren = jest.fn(() => []);
+    mockAnchorNode.isEmpty = jest.fn(() => false);
     mockAnchorNode.remove = jest.fn();
 
     renderWithI18n(<ToolbarPlugin showDocs={false} setShowDocs={setShowDocs} />);
@@ -875,6 +877,7 @@ describe('ToolbarPlugin Component', () => {
 
     $isQuoteNode.mockReturnValue(false);
     delete mockAnchorNode.getChildren;
+    delete mockAnchorNode.isEmpty;
     delete mockAnchorNode.remove;
   });
 
