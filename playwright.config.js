@@ -21,6 +21,7 @@ export default defineConfig({
       name: 'firefox',
       testMatch: [
         'selected-image-typing.spec.js',
+        'tap-after-selection.spec.js',
         'drop.spec.js',
         'dialog-focus.spec.js',
         'block-buttons.spec.js',
@@ -35,6 +36,7 @@ export default defineConfig({
       name: 'webkit',
       testMatch: [
         'selected-image-typing.spec.js',
+        'tap-after-selection.spec.js',
         'drop.spec.js',
         'dialog-focus.spec.js',
         'block-buttons.spec.js',

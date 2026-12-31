@@ -355,6 +355,19 @@ export function InlineDecoratorTypingPlugin() {
       );
     };
 
+    // Give up a selected image or rule when a press starts on text, before the
+    // browser places the caret. Otherwise Lexical keeps the old selection for a
+    // tap or an instant click, and the caret is lost (#286).
+    const handleMouseDown = ({ target, shiftKey }) => {
+      if (shiftKey || target.closest('[data-lexical-decorator]')) return;
+      editor.update(
+        () => {
+          if ($isNodeSelection($getSelection())) $setSelection(null);
+        },
+        { discrete: true },
+      );
+    };
+
     // Capture phase, so this runs before Lexical's own beforeinput handler,
     // which returns early on a NodeSelection and lets the browser insert.
     const handleBeforeInput = (event) => {
@@ -387,10 +400,12 @@ export function InlineDecoratorTypingPlugin() {
       if (prevRootElement) {
         prevRootElement.removeEventListener('beforeinput', handleBeforeInput, true);
         prevRootElement.removeEventListener('click', handleClick);
+        prevRootElement.removeEventListener('mousedown', handleMouseDown);
       }
       if (rootElement) {
         rootElement.addEventListener('beforeinput', handleBeforeInput, true);
         rootElement.addEventListener('click', handleClick);
+        rootElement.addEventListener('mousedown', handleMouseDown);
       }
     });
 
