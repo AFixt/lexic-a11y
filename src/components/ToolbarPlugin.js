@@ -44,7 +44,7 @@ import { useTranslation } from 'react-i18next';
 
 import { HEADING_FORMATS, TEXT_FORMATS, useAllowedFormats } from '../utils/allowed-formats';
 import { onDialogKeyDown } from '../utils/dialog-keys';
-import { isSafeUrl, sanitizeUrl } from '../utils/sanitize-url';
+import { completeUrl, isSafeUrl, sanitizeUrl } from '../utils/sanitize-url';
 
 import { $createImageNode } from './ImageNode';
 import { useTooltip } from './Tooltip';
@@ -91,6 +91,12 @@ function $unwrapQuote(quote) {
   quote.remove();
 }
 
+// The first field of a dialog that has just opened. Not when the user has already
+// moved inside it; a field of the host page does not count.
+function focusField(field) {
+  if (!field?.closest('[role="dialog"]').contains(document.activeElement)) field?.focus();
+}
+
 export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFormats }) {
   const [editor] = useLexicalComposerContext();
   const { t } = useTranslation();
@@ -105,6 +111,8 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
   const [showLinkDialog, setShowLinkDialog] = useState(false);
   const [linkUrl, setLinkUrl] = useState('');
   const [linkText, setLinkText] = useState('');
+  // Check what will be saved: `www.a.example:8080` has no scheme until it is completed (#290).
+  const linkAddress = completeUrl(linkUrl);
   const [activeHeadingTag, setActiveHeadingTag] = useState(null);
   const [isOrderedListActive, setIsOrderedListActive] = useState(false);
   const [isUnorderedListActive, setIsUnorderedListActive] = useState(false);
@@ -940,9 +948,7 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
     // Slight delay to ensure the dialog is fully rendered; guard the ref in
     // case the dialog was closed before the timeout fires
     const timeoutId = setTimeout(() => {
-      if (urlInputRef.current) {
-        urlInputRef.current.focus();
-      }
+      focusField(urlInputRef.current);
     }, 50);
 
     return () => clearTimeout(timeoutId);
@@ -952,10 +958,7 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
   useEffect(() => {
     if (!showImageDialog) return undefined;
     const timeoutId = setTimeout(() => {
-      // Don't steal focus if the user has already moved into a dialog field.
-      if (imageUrlInputRef.current && document.activeElement?.tagName !== 'INPUT') {
-        imageUrlInputRef.current.focus();
-      }
+      focusField(imageUrlInputRef.current);
     }, 50);
     return () => clearTimeout(timeoutId);
   }, [showImageDialog]);
@@ -964,9 +967,7 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
   useEffect(() => {
     if (!showTableDialog) return undefined;
     const timeoutId = setTimeout(() => {
-      if (tableRowsInputRef.current && document.activeElement?.tagName !== 'INPUT') {
-        tableRowsInputRef.current.focus();
-      }
+      focusField(tableRowsInputRef.current);
     }, 50);
     return () => clearTimeout(timeoutId);
   }, [showTableDialog]);
@@ -1745,12 +1746,12 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
                   onChange={(e) => setLinkUrl(e.target.value)}
                   placeholder="https://example.com"
                   aria-required="true"
-                  aria-invalid={linkUrl.trim() !== '' && !isSafeUrl(linkUrl)}
+                  aria-invalid={linkUrl.trim() !== '' && !isSafeUrl(linkAddress)}
                   aria-describedby={
-                    linkUrl.trim() !== '' && !isSafeUrl(linkUrl) ? 'link-url-error' : undefined
+                    linkUrl.trim() !== '' && !isSafeUrl(linkAddress) ? 'link-url-error' : undefined
                   }
                 />
-                {linkUrl.trim() !== '' && !isSafeUrl(linkUrl) ? (
+                {linkUrl.trim() !== '' && !isSafeUrl(linkAddress) ? (
                   <p id="link-url-error" className="link-dialog-error" role="alert">
                     {t('linkUrlInvalid')}
                   </p>
@@ -1783,8 +1784,8 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
                   onClick={() => {
                     // Reject unsafe URLs (javascript:, data:, …) before they can
                     // ever reach a LinkNode and be written to the live DOM href.
-                    if (isSafeUrl(linkUrl)) {
-                      const safeUrl = sanitizeUrl(linkUrl);
+                    if (isSafeUrl(linkAddress)) {
+                      const safeUrl = sanitizeUrl(linkAddress);
                       // Close dialog first to prevent editor focus issues
                       setShowLinkDialog(false);
 
@@ -1818,6 +1819,7 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
                           const link = { url: safeUrl, target: '_blank' };
                           const existingLink = findLinkNode(selection.anchor.getNode());
                           const shown = (existingLink ?? selection).getTextContent();
+                          const wasCaret = selection.isCollapsed();
                           // The Text field, when it says something else than the document.
                           const text =
                             linkText && linkText !== shown ? $createTextNode(linkText) : null;
@@ -1844,6 +1846,8 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
                             return;
                           }
                           editor.dispatchCommand(TOGGLE_LINK_COMMAND, link);
+                          // Not left selected: the next letter would replace it.
+                          if (existingLink && wasCaret) existingLink.selectEnd();
                         });
                         savedLinkSelectionRef.current = null;
                         setLinkUrl('');
@@ -1853,7 +1857,7 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
                       closeLinkDialog();
                     }
                   }}
-                  disabled={!isSafeUrl(linkUrl)}
+                  disabled={!isSafeUrl(linkAddress)}
                 >
                   {t('insert')}
                 </button>

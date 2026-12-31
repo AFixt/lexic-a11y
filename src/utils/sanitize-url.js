@@ -48,3 +48,16 @@ export function sanitizeUrl(url) {
   }
   return isSafeUrl(url) ? url.trim() : 'about:blank';
 }
+
+/**
+ * Adds the scheme that an author left out of a typed address. Without it the
+ * link would lead to a page of the host's own site. Other relative URLs stay.
+ * @param {string} url - What was typed.
+ * @returns {string} The address, with `https://` or `mailto:` where it was missing.
+ */
+export function completeUrl(url) {
+  const typed = url.trim();
+  if (/^www\./i.test(typed)) return `https://${typed}`;
+  if (/^[^\s/@:?#]+@[^\s/@:?#]+\.[^\s/@:?#]+$/.test(typed)) return `mailto:${typed}`;
+  return typed;
+}
