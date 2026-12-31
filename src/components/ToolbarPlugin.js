@@ -44,7 +44,7 @@ import { useTranslation } from 'react-i18next';
 
 import { HEADING_FORMATS, TEXT_FORMATS, useAllowedFormats } from '../utils/allowed-formats';
 import { onDialogKeyDown } from '../utils/dialog-keys';
-import { isSafeUrl, sanitizeUrl } from '../utils/sanitize-url';
+import { completeUrl, isSafeUrl, sanitizeUrl } from '../utils/sanitize-url';
 
 import { $createImageNode } from './ImageNode';
 import { useTooltip } from './Tooltip';
@@ -1784,7 +1784,7 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
                     // Reject unsafe URLs (javascript:, data:, …) before they can
                     // ever reach a LinkNode and be written to the live DOM href.
                     if (isSafeUrl(linkUrl)) {
-                      const safeUrl = sanitizeUrl(linkUrl);
+                      const safeUrl = sanitizeUrl(completeUrl(linkUrl));
                       // Close dialog first to prevent editor focus issues
                       setShowLinkDialog(false);
 
@@ -1818,6 +1818,7 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
                           const link = { url: safeUrl, target: '_blank' };
                           const existingLink = findLinkNode(selection.anchor.getNode());
                           const shown = (existingLink ?? selection).getTextContent();
+                          const wasCaret = selection.isCollapsed();
                           // The Text field, when it says something else than the document.
                           const text =
                             linkText && linkText !== shown ? $createTextNode(linkText) : null;
@@ -1844,6 +1845,8 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
                             return;
                           }
                           editor.dispatchCommand(TOGGLE_LINK_COMMAND, link);
+                          // Not left selected: the next letter would replace it.
+                          if (existingLink && wasCaret) existingLink.selectEnd();
                         });
                         savedLinkSelectionRef.current = null;
                         setLinkUrl('');
