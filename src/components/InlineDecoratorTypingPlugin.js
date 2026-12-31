@@ -243,7 +243,11 @@ function registerSelectedImageKeys(editor, leftwardRef) {
   const offType = editor.registerCommand(
     KEY_DOWN_COMMAND,
     (event) => {
-      if (isTypedCharacter(event)) $moveCaretBesideSelectedInlines(leftwardRef.current);
+      // A selected rule has no caret, so Chromium puts one at the start of the
+      // text as a key goes down, and Lexical takes it while Ctrl is held: a cut
+      // then misses the rule (#278). Drop that caret.
+      if ($getSelectedRules().length > 0) window.getSelection().removeAllRanges();
+      else if (isTypedCharacter(event)) $moveCaretBesideSelectedInlines(leftwardRef.current);
       return false;
     },
     COMMAND_PRIORITY_HIGH,

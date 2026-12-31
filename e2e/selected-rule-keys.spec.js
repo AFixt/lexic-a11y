@@ -52,11 +52,23 @@ async function selectRule(page) {
     .toBe(1);
 }
 
+// A person holds Ctrl down before the other key. Pressed at once, the two
+// outrun the caret that Chromium adds for the first (#278).
+async function pressAsAPerson(page, combination) {
+  const [key, modifier] = combination.split('+').reverse();
+  if (modifier) {
+    await page.keyboard.down(modifier);
+    await page.waitForTimeout(200);
+  }
+  await page.keyboard.press(key);
+  if (modifier) await page.keyboard.up(modifier);
+}
+
 for (const key of ['Delete', 'Backspace', 'Control+Delete', 'Control+Backspace']) {
   test(`${key} removes only the selected rule`, async ({ page }) => {
     await loadHtml(page);
     await selectRule(page);
-    await page.keyboard.press(key);
+    await pressAsAPerson(page, key);
     await expect.poll(() => blocks(page)).toEqual(['Title', 'start', 'after']);
     // The caret is at the end of the block above.
     await page.keyboard.type('Z');
@@ -95,7 +107,7 @@ test('cut takes the selected rule, and typing goes where it was', async ({ page 
   // With the caret in the text first, Lexical's own cut types at the start.
   await page.locator(`${EDITOR} p`).last().click();
   await selectRule(page);
-  await page.keyboard.press('Control+x');
+  await pressAsAPerson(page, 'Control+x');
   await expect(page.locator(`${EDITOR} hr`)).toHaveCount(0);
   await page.keyboard.type('Z');
   await expect.poll(() => blocks(page)).toEqual(['Title', 'startZ', 'after']);
