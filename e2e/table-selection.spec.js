@@ -117,3 +117,13 @@ test('Control+Backspace on an empty line after a table keeps the last cell', asy
   await press(page, 'Control+Backspace');
   await expect(cells(page)).toHaveText(['h1', 'h2', 'c1', 'c2']);
 });
+
+test('Delete at the end of a list in front of a table keeps its cells', async ({ page }) => {
+  await open(page, TABLE.replace('<p>a</p>', '<ul><li>one</li><li>two</li></ul>'));
+  await page.locator('.editor-input li').last().click();
+  await press(page, 'End');
+  await press(page, 'Delete');
+  await page.keyboard.type('X');
+  await expect(cells(page)).toHaveText(['h1', 'h2', 'c1', 'c2']);
+  await expect(page.locator('.editor-input li')).toHaveText(['one', 'twoX']);
+});
