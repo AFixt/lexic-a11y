@@ -60,3 +60,32 @@ test('Undo brings back a cleared heading that holds only a link', async ({ page 
   await page.keyboard.press('Control+z');
   await expect(page.locator(`${EDITOR} h2`)).toHaveCount(1);
 });
+
+// An empty quote is a line of its own: taking it away keeps the line.
+for (const name of ['Blockquote', 'Clear Formatting']) {
+  test(`${name} on an empty quote keeps its line`, async ({ page }) => {
+    const errors = [];
+    page.on('console', (message) => message.type() === 'error' && errors.push(message.text()));
+    await open(page, '<p>a</p><p><br></p><p>b</p>');
+    await page.locator(`${EDITOR} p`).nth(1).click();
+    await button(page, 'Blockquote').click();
+    await expect(page.locator(`${EDITOR} blockquote`)).toHaveCount(1);
+    await button(page, name).click();
+    await expect(page.locator(`${EDITOR} blockquote`)).toHaveCount(0);
+    await page.keyboard.type('Hi');
+    await expect(page.locator(`${EDITOR} p`)).toHaveText(['a', 'Hi', 'b']);
+    expect(errors).toEqual([]);
+  });
+}
+
+test('Blockquote off takes the quotes in the middle of a selection too', async ({ page }) => {
+  await open(
+    page,
+    '<blockquote>a</blockquote><blockquote>b</blockquote><blockquote>c</blockquote>',
+  );
+  await page.locator(EDITOR).click();
+  await page.keyboard.press('Control+a');
+  await button(page, 'Blockquote').click();
+  await expect(page.locator(`${EDITOR} blockquote`)).toHaveCount(0);
+  await expect(page.locator(`${EDITOR} p`)).toHaveText(['a', 'b', 'c']);
+});

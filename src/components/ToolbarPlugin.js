@@ -68,6 +68,11 @@ function $quotesAt(nodes) {
 // Take a quote away and keep what it holds: its blocks move out as they are, and
 // its own text goes into a paragraph.
 function $unwrapQuote(quote) {
+  // An empty quote is the line the caret is on: keep the line.
+  if (quote.isEmpty()) {
+    quote.replace($createParagraphNode());
+    return;
+  }
   let paragraph = null;
   for (const child of quote.getChildren()) {
     if (isBlockChild(child)) {
@@ -490,7 +495,8 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
         // Reset block-level formatting back to plain paragraphs. A quote that
         // holds blocks of its own has to be unwrapped first.
         $quotesAt(selection.getNodes().concat(selection.anchor.getNode())).forEach($unwrapQuote);
-        $setBlocksType(selection, () => $createParagraphNode());
+        // Read again: taking an empty quote away puts a new selection in place.
+        $setBlocksType($getSelection(), () => $createParagraphNode());
       } catch (error) {
         console.error('Error clearing formatting:', error);
       }
@@ -504,9 +510,10 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
       if (!$isRangeSelection(selection)) return;
 
       try {
-        const quotes = $quotesAt([selection.anchor.getNode(), selection.focus.getNode()]);
-        if (quotes.size) {
-          quotes.forEach($unwrapQuote);
+        const ends = [selection.anchor.getNode(), selection.focus.getNode()];
+        if ($quotesAt(ends).size) {
+          // The quotes in between as well.
+          $quotesAt(selection.getNodes().concat(ends)).forEach($unwrapQuote);
         } else {
           $setBlocksType(selection, () => $createQuoteNode());
         }
