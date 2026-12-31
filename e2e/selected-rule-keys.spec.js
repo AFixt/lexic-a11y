@@ -41,8 +41,10 @@ async function loadHtml(page) {
   await expect(page.locator(`${EDITOR} hr`)).toBeVisible();
 }
 
+// Presses of normal length: after a click of 0 ms the browser's caret can arrive
+// late, after the rule was selected.
 async function selectRule(page) {
-  await page.locator(`${EDITOR} hr`).click();
+  await page.locator(`${EDITOR} hr`).click({ delay: 100 });
   await expect
     .poll(() =>
       page
@@ -105,7 +107,7 @@ async function pastedHtml(page) {
 test('cut takes the selected rule, and typing goes where it was', async ({ page }) => {
   await loadHtml(page);
   // With the caret in the text first, Lexical's own cut types at the start.
-  await page.locator(`${EDITOR} p`).last().click();
+  await page.locator(`${EDITOR} p`).last().click({ delay: 100 });
   await selectRule(page);
   await pressAsAPerson(page, 'Control+x');
   await expect(page.locator(`${EDITOR} hr`)).toHaveCount(0);
