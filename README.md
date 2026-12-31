@@ -313,7 +313,7 @@ const {
 
 const engine = new AccessibilityEngine();
 const check = createAfixtEngineChecker(engine); // engine default: WCAG 2.2 AA
-// Or every rule the engine has, best practices included:
+// Or also report findings that are not level A or AA failures:
 // createAfixtEngineChecker(engine, { standards: '*' });
 
 app.post(
@@ -324,6 +324,16 @@ app.post(
   },
 );
 process.on('SIGTERM', () => engine.close());
+```
+
+**By default the engine runs only the free rules**, from `@afixt/honu-tests`,
+and they check little on their own. In 1.0.1, 23 of 125 rules have an automatic
+check, and none of those reports an image without alt text or a heading problem,
+so "no issues" says very little about the content. If you have the restricted
+`@afixt/afixt-tests` package, install it beside the engine and name it:
+
+```js
+const engine = new AccessibilityEngine({ corpus: { source: 'package' } });
 ```
 
 ```jsx
@@ -359,7 +369,7 @@ content.
 
 `npm start` runs the demo with a development-only endpoint (in `vite.config.js`)
 that runs the engine installed as a dev dependency, so you can try the whole
-flow locally. The demo turns on every rule (`standards: '*'`) so there is
+flow locally. The demo reports every level (`standards: '*'`) so there is
 something to see: the editor already prevents some common failures an author
 could type, such as an image without alt text.
 
