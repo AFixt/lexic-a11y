@@ -20,6 +20,18 @@ const DRAG_MARK = 'application/x-lexic-a11y-drag';
 // only when it is exactly what this editor last put on the clipboard (#282).
 const LEXICAL_TYPE = 'application/x-lexical-editor';
 
+// A code block holds text and line breaks alone, so only the plain text goes
+// into one (#287).
+function $inCodeBlock(selection) {
+  return (
+    $isRangeSelection(selection) &&
+    [selection.anchor, selection.focus].some((point) => {
+      const node = point.getNode();
+      return node.getType() === 'code' || node.getParent()?.getType() === 'code';
+    })
+  );
+}
+
 // Sanitize HTML and insert it at the selection. Falls back to the plain text, so
 // the content is never lost. Must run inside an editor update.
 function $insertSanitized(editor, html, text) {
@@ -58,7 +70,7 @@ function $insertTransferred(editor, event) {
   if (inputType === 'insertReplacementText') {
     // A correction keeps the formatting of the word it replaces.
     selection.insertText(text);
-  } else if (html) {
+  } else if (html && !$inCodeBlock(selection)) {
     $insertSanitized(editor, html, text);
   } else if (text) {
     selection.insertRawText(text);
@@ -213,13 +225,13 @@ export function PastePlugin() {
 
         const html = clipboardData.getData('text/html');
         const text = clipboardData.getData('text/plain');
-        const asPlainText = plainTextNextRef.current;
+        const asPlainText = plainTextNextRef.current || $inCodeBlock($getSelection());
         plainTextNextRef.current = false;
 
         const ownResult = asPlainText ? null : pasteOwnCopy(editor, event, ownCopyRef.current);
         if (ownResult !== null) return ownResult;
 
-        // Plain-text path: explicit Ctrl/Cmd+Shift+V, or no HTML available
+        // Plain-text path: explicit Ctrl/Cmd+Shift+V, a code block, or no HTML
         if (asPlainText || !html) {
           if (!text) {
             // With Lexical's JSON format alone, which another page can write,
