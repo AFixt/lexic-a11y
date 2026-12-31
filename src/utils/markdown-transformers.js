@@ -1,5 +1,6 @@
 // markdown-transformers.js
 import { $createCodeNode } from '@lexical/code';
+import { $isLinkNode } from '@lexical/link';
 import {
   BOLD_ITALIC_STAR,
   BOLD_ITALIC_UNDERSCORE,
@@ -18,6 +19,7 @@ import {
 } from '@lexical/markdown';
 
 import { registerCodeLanguage } from './code-language';
+import { isSafeUrl } from './sanitize-url';
 
 /**
  * The ``` shortcut, keeping any language name keepCodeLanguages accepts
@@ -35,6 +37,19 @@ export const CODE_BLOCK = {
     parentNode.replace(code);
     code.select(0, 0);
   },
+};
+
+/**
+ * LINK, but a URL that isSafeUrl refuses is left out of the Markdown and only
+ * the link's text is written. The editor shows such a link as about:blank; the
+ * Markdown would hand the URL itself to whoever renders it.
+ */
+export const SAFE_LINK = {
+  ...LINK,
+  export: (node, exportChildren, exportFormat) =>
+    $isLinkNode(node) && !isSafeUrl(node.getURL())
+      ? null
+      : LINK.export(node, exportChildren, exportFormat),
 };
 
 // Markdown shortcut transformers curated to the node types actually
@@ -61,5 +76,5 @@ export const EDITOR_TRANSFORMERS = [
   ITALIC_UNDERSCORE,
   STRIKETHROUGH,
   // Text-match transformers
-  LINK,
+  SAFE_LINK,
 ];
