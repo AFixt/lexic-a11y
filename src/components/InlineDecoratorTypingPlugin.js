@@ -1,6 +1,7 @@
 // InlineDecoratorTypingPlugin.js
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import {
+  $createNodeSelection,
   $createParagraphNode,
   $createRangeSelection,
   $getNearestNodeFromDOMNode,
@@ -12,6 +13,7 @@ import {
   $isRangeSelection,
   $isTextNode,
   $setSelection,
+  CLICK_COMMAND,
   COMMAND_PRIORITY_CRITICAL,
   COMMAND_PRIORITY_HIGH,
   COPY_COMMAND,
@@ -228,6 +230,20 @@ function $deleteSelectedRules() {
   return true;
 }
 
+// A second click on a selected rule keeps it selected. Lexical would select
+// nothing, and in Chromium the next key then acts at the start of the document.
+function $keepClickedRule({ target, shiftKey }) {
+  const rules = $getSelectedRules();
+  const node = $getNearestNodeFromDOMNode(target);
+  if (!rules.some((rule) => rule.is(node))) return false;
+  // Shift and a click take one rule out of several.
+  if (shiftKey && rules.length > 1) return false;
+  const only = $createNodeSelection();
+  only.add(node.getKey());
+  $setSelection(only);
+  return true;
+}
+
 const $deleteSelectedNodes = () => $deleteSelectedInlines() || $deleteSelectedRules();
 
 /**
@@ -295,7 +311,9 @@ function registerSelectedImageKeys(editor, leftwardRef) {
     },
     COMMAND_PRIORITY_HIGH,
   );
+  const offClick = editor.registerCommand(CLICK_COMMAND, $keepClickedRule, COMMAND_PRIORITY_HIGH);
   return () => {
+    offClick();
     offCut();
     offType();
     offEnter();
@@ -355,6 +373,19 @@ export function InlineDecoratorTypingPlugin() {
       );
     };
 
+    // Give up a selected image or rule when a press starts on text, before the
+    // browser places the caret. Otherwise Lexical keeps the old selection for a
+    // tap or an instant click, and the caret is lost (#286).
+    const handleMouseDown = ({ target, shiftKey }) => {
+      if (shiftKey || target.closest('[data-lexical-decorator]')) return;
+      editor.update(
+        () => {
+          if ($isNodeSelection($getSelection())) $setSelection(null);
+        },
+        { discrete: true },
+      );
+    };
+
     // Capture phase, so this runs before Lexical's own beforeinput handler,
     // which returns early on a NodeSelection and lets the browser insert.
     const handleBeforeInput = (event) => {
@@ -387,10 +418,12 @@ export function InlineDecoratorTypingPlugin() {
       if (prevRootElement) {
         prevRootElement.removeEventListener('beforeinput', handleBeforeInput, true);
         prevRootElement.removeEventListener('click', handleClick);
+        prevRootElement.removeEventListener('mousedown', handleMouseDown);
       }
       if (rootElement) {
         rootElement.addEventListener('beforeinput', handleBeforeInput, true);
         rootElement.addEventListener('click', handleClick);
+        rootElement.addEventListener('mousedown', handleMouseDown);
       }
     });
 
