@@ -16,6 +16,7 @@ import {
   CLICK_COMMAND,
   COMMAND_PRIORITY_CRITICAL,
   COMMAND_PRIORITY_HIGH,
+  COMMAND_PRIORITY_LOW,
   COPY_COMMAND,
   CUT_COMMAND,
   DELETE_LINE_COMMAND,
@@ -26,6 +27,7 @@ import {
   KEY_DELETE_COMMAND,
   KEY_DOWN_COMMAND,
   KEY_ENTER_COMMAND,
+  SELECTION_CHANGE_COMMAND,
 } from 'lexical';
 import { useEffect, useRef } from 'react';
 
@@ -323,6 +325,19 @@ function registerSelectedImageKeys(editor, leftwardRef) {
   };
 }
 
+// Firefox ends a double click on the word before a line break or an image after
+// that text, in the paragraph. Lexical then takes the position in the paragraph
+// for one in the text, and types or deletes at the wrong place.
+function $endSelectionInText() {
+  const selection = $getSelection();
+  if (!$isRangeSelection(selection) || selection.isCollapsed()) return false;
+  const end = selection.isBackward() ? selection.anchor : selection.focus;
+  if (end.type !== 'element' || end.offset === 0) return false;
+  const text = end.getNode().getChildAtIndex(end.offset - 1);
+  if ($isTextNode(text)) end.set(text.getKey(), text.getTextContentSize(), 'text');
+  return false;
+}
+
 // Keeps typing next to an inline image (a DecoratorNode such as ImageNode):
 // - A click on the image puts the caret on the side that was clicked. Lexical
 //   has no click handling for it, so the caret used to stay where it was —
@@ -434,6 +449,12 @@ export function InlineDecoratorTypingPlugin() {
       offRoot();
     };
   }, [editor]);
+
+  useEffect(
+    () =>
+      editor.registerCommand(SELECTION_CHANGE_COMMAND, $endSelectionInText, COMMAND_PRIORITY_LOW),
+    [editor],
+  );
 
   return null;
 }
