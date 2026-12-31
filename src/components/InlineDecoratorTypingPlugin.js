@@ -13,6 +13,8 @@ import {
   $setSelection,
   COMMAND_PRIORITY_CRITICAL,
   COMMAND_PRIORITY_HIGH,
+  DELETE_LINE_COMMAND,
+  DELETE_WORD_COMMAND,
   KEY_ARROW_LEFT_COMMAND,
   KEY_ARROW_RIGHT_COMMAND,
   KEY_BACKSPACE_COMMAND,
@@ -231,11 +233,25 @@ function registerSelectedImageKeys(editor, leftwardRef) {
     handleDelete($deleteSelectedInlines),
     COMMAND_PRIORITY_HIGH,
   );
+  // Option or Ctrl with Backspace or Delete deletes a word, and Cmd deletes a
+  // line. Rich text ignores both for a NodeSelection (#218).
+  const offWord = editor.registerCommand(
+    DELETE_WORD_COMMAND,
+    $deleteSelectedInlines,
+    COMMAND_PRIORITY_HIGH,
+  );
+  const offLine = editor.registerCommand(
+    DELETE_LINE_COMMAND,
+    $deleteSelectedInlines,
+    COMMAND_PRIORITY_HIGH,
+  );
   return () => {
     offType();
     offEnter();
     offBackspace();
     offDelete();
+    offWord();
+    offLine();
   };
 }
 
@@ -246,7 +262,8 @@ function registerSelectedImageKeys(editor, leftwardRef) {
 // - Typing while the image is selected as a node lands beside it: before it
 //   when the last move was ArrowLeft, otherwise after it. Enter splits on that
 //   same side.
-// - Backspace and Delete remove the selected image.
+// - Backspace and Delete remove the selected image, alone or with the word or
+//   line modifier.
 // - Typing, Shift+Enter, Enter and Backspace between a line break and the image
 //   act after the break.
 export function InlineDecoratorTypingPlugin() {
