@@ -17,7 +17,7 @@ import {
   $isQuoteNode,
 } from '@lexical/rich-text';
 import { $setBlocksType } from '@lexical/selection';
-import { INSERT_TABLE_COMMAND } from '@lexical/table';
+import { $isGridSelection, INSERT_TABLE_COMMAND } from '@lexical/table';
 import {
   $createParagraphNode,
   $createRangeSelection,
@@ -26,6 +26,7 @@ import {
   $insertNodes,
   $isDecoratorNode,
   $isElementNode,
+  $isParagraphNode,
   $isRangeSelection,
   $isTextNode,
   $setSelection,
@@ -89,6 +90,17 @@ function $unwrapQuote(quote) {
     }
   }
   quote.remove();
+}
+
+// Make a block a plain paragraph: no heading, alignment or indent.
+function $resetBlock(node) {
+  const block = $closest(node, (at) => $isParagraphNode(at) || $isHeadingNode(at));
+  if (!block) return;
+  if ($isHeadingNode(block)) {
+    block.replace($createParagraphNode(), true);
+  } else if (block.getFormatType() || block.getIndent()) {
+    block.setFormat('').setIndent(0);
+  }
 }
 
 export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFormats }) {
@@ -478,7 +490,7 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
 
     editor.update(() => {
       const selection = $getSelection();
-      if (!$isRangeSelection(selection)) return;
+      if (!$isRangeSelection(selection) && !$isGridSelection(selection)) return;
 
       try {
         // Clear inline text formats (bold/italic/underline/strikethrough/code)
@@ -496,7 +508,12 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
         // holds blocks of its own has to be unwrapped first.
         $quotesAt(selection.getNodes().concat(selection.anchor.getNode())).forEach($unwrapQuote);
         // Read again: taking an empty quote away puts a new selection in place.
-        $setBlocksType($getSelection(), () => $createParagraphNode());
+        // Selected cells are no line of text to turn into paragraphs.
+        if ($isRangeSelection($getSelection())) {
+          $setBlocksType($getSelection(), () => $createParagraphNode());
+        }
+        // $setBlocksType carries alignment and indent over.
+        $getSelection().getNodes().forEach($resetBlock);
       } catch (error) {
         console.error('Error clearing formatting:', error);
       }
