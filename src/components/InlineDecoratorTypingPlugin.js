@@ -1,6 +1,7 @@
 // InlineDecoratorTypingPlugin.js
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import {
+  $createParagraphNode,
   $createRangeSelection,
   $getNearestNodeFromDOMNode,
   $getSelection,
@@ -13,6 +14,8 @@ import {
   $setSelection,
   COMMAND_PRIORITY_CRITICAL,
   COMMAND_PRIORITY_HIGH,
+  COPY_COMMAND,
+  CUT_COMMAND,
   DELETE_LINE_COMMAND,
   DELETE_WORD_COMMAND,
   KEY_ARROW_LEFT_COMMAND,
@@ -190,6 +193,44 @@ export function $deleteSelectedInlines() {
 }
 
 /**
+ * The selected nodes when the selection is a NodeSelection made up only of
+ * block decorators, such as horizontal rules; otherwise an empty array.
+ * @returns {object[]} the selected block decorator nodes
+ */
+function $getSelectedRules() {
+  const selection = $getSelection();
+  const nodes = $isNodeSelection(selection) ? selection.getNodes() : [];
+  return nodes.every((node) => $isDecoratorNode(node) && !node.isInline()) ? nodes : [];
+}
+
+/**
+ * Delete the horizontal rules of a NodeSelection and put the caret at the end
+ * of the block above, or at the start of the one below. Left to Lexical, Chromium
+ * then deletes a second time, at the start of the document (#278). Must run
+ * inside an editor update.
+ * @returns {boolean} whether anything was deleted
+ */
+export function $deleteSelectedRules() {
+  const nodes = $getSelectedRules();
+  if (nodes.length === 0) return false;
+  const above = nodes[0].getPreviousSibling();
+  const below = nodes[nodes.length - 1].getNextSibling();
+  if ($isElementNode(above)) {
+    above.selectEnd();
+  } else if ($isElementNode(below)) {
+    below.selectStart();
+  } else {
+    const paragraph = $createParagraphNode();
+    nodes[0].insertBefore(paragraph);
+    paragraph.select();
+  }
+  nodes.forEach((node) => node.remove());
+  return true;
+}
+
+const $deleteSelectedNodes = () => $deleteSelectedInlines() || $deleteSelectedRules();
+
+/**
  * Handle typing, Enter, Backspace and Delete while inline decorators are selected.
  * @param {object} editor the Lexical editor
  * @param {{current: boolean}} leftwardRef whether the last move was ArrowLeft
@@ -225,20 +266,33 @@ function registerSelectedImageKeys(editor, leftwardRef) {
   };
   const offBackspace = editor.registerCommand(
     KEY_BACKSPACE_COMMAND,
-    handleDelete(() => $deleteSelectedInlines() || $deleteLineBreakBeforeCaret()),
+    handleDelete(() => $deleteSelectedNodes() || $deleteLineBreakBeforeCaret()),
     COMMAND_PRIORITY_HIGH,
   );
   const offDelete = editor.registerCommand(
     KEY_DELETE_COMMAND,
-    handleDelete($deleteSelectedInlines),
+    handleDelete($deleteSelectedNodes),
     COMMAND_PRIORITY_HIGH,
   );
   // Option or Ctrl with Backspace or Delete deletes a word, and Cmd deletes a
   // line. Rich text ignores both for a NodeSelection (#218).
   const offModified = [DELETE_WORD_COMMAND, DELETE_LINE_COMMAND].map((command) =>
-    editor.registerCommand(command, $deleteSelectedInlines, COMMAND_PRIORITY_HIGH),
+    editor.registerCommand(command, $deleteSelectedNodes, COMMAND_PRIORITY_HIGH),
+  );
+  // Lexical's cut leaves no caret beside a selected rule, so what is typed next
+  // lands at the start of the document (#278). Copy, then delete as above.
+  const offCut = editor.registerCommand(
+    CUT_COMMAND,
+    (event) => {
+      if ($getSelectedRules().length === 0) return false;
+      editor.dispatchCommand(COPY_COMMAND, event);
+      editor.update($deleteSelectedRules);
+      return true;
+    },
+    COMMAND_PRIORITY_HIGH,
   );
   return () => {
+    offCut();
     offType();
     offEnter();
     offBackspace();
@@ -254,8 +308,8 @@ function registerSelectedImageKeys(editor, leftwardRef) {
 // - Typing while the image is selected as a node lands beside it: before it
 //   when the last move was ArrowLeft, otherwise after it. Enter splits on that
 //   same side.
-// - Backspace and Delete remove the selected image, alone or with the word or
-//   line modifier.
+// - Backspace and Delete remove the selected image or rule, alone or with the
+//   word or line modifier. Typing while a rule is selected does nothing.
 // - Typing, Shift+Enter, Enter and Backspace between a line break and the image
 //   act after the break.
 export function InlineDecoratorTypingPlugin() {
@@ -307,9 +361,12 @@ export function InlineDecoratorTypingPlugin() {
       let handled = false;
       editor.update(
         () => {
+          // Typing while a rule is selected does nothing, as in Firefox and
+          // WebKit. Chromium would type at the start of the document (#278).
           handled = typed
             ? $insertTextBesideSelectedInline(data, leftwardRef.current) ||
-              $insertTextAfterLineBreak(data)
+              $insertTextAfterLineBreak(data) ||
+              $getSelectedRules().length > 0
             : afterBreak();
         },
         { discrete: true },
