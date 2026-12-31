@@ -78,25 +78,46 @@ export function $insertTextBesideSelectedInline(text, before = false) {
 }
 
 /**
+ * The selection when it is a caret between a line break and an inline
+ * decorator, as after Shift+Enter in front of an image. Chromium and WebKit
+ * put input there at the end of the line before the break.
+ * @returns {object|null} the range selection
+ */
+function $getCaretAfterLineBreak() {
+  const selection = $getSelection();
+  if (!$isRangeSelection(selection) || !selection.isCollapsed()) return null;
+  const { anchor } = selection;
+  const parent = anchor.getNode();
+  if (anchor.type !== 'element' || !$isElementNode(parent)) return null;
+  const next = parent.getChildAtIndex(anchor.offset);
+  if (!$isLineBreakNode(parent.getChildAtIndex(anchor.offset - 1))) return null;
+  return next && isInlineDecorator(next) ? selection : null;
+}
+
+/**
  * Insert the text when the caret is between a line break and an inline
- * decorator, as after Shift+Enter in front of an image. Lexical's caret is
- * right there and it leaves the typing to the browser, but Chromium and WebKit
- * type at the end of the line before the break (#217). Must run inside an
- * editor update.
+ * decorator. Lexical's caret is right there and it leaves the typing to the
+ * browser (#217). Must run inside an editor update.
  * @param {string} text the text to insert
  * @returns {boolean} whether the text was inserted
  */
 export function $insertTextAfterLineBreak(text) {
-  const selection = $getSelection();
-  if (!$isRangeSelection(selection) || !selection.isCollapsed()) return false;
-  const { anchor } = selection;
-  const parent = anchor.getNode();
-  if (anchor.type !== 'element' || !$isElementNode(parent)) return false;
-  const next = parent.getChildAtIndex(anchor.offset);
-  if (!$isLineBreakNode(parent.getChildAtIndex(anchor.offset - 1))) return false;
-  if (!next || !isInlineDecorator(next)) return false;
-  selection.insertText(text);
-  return true;
+  const selection = $getCaretAfterLineBreak();
+  selection?.insertText(text);
+  return selection !== null;
+}
+
+/**
+ * Insert a line break when the caret is between a line break and an inline
+ * decorator. WebKit reports the range before the first break, so Lexical would
+ * insert there and leave the caret where it was (#234). Must run inside an
+ * editor update.
+ * @returns {boolean} whether the break was inserted
+ */
+export function $insertLineBreakAfterLineBreak() {
+  const selection = $getCaretAfterLineBreak();
+  selection?.insertLineBreak();
+  return selection !== null;
 }
 
 // A key press that types a character, not a shortcut or a named key.
@@ -183,7 +204,7 @@ function registerSelectedImageKeys(editor, leftwardRef) {
 //   when the last move was ArrowLeft, otherwise after it. Enter splits on that
 //   same side.
 // - Backspace and Delete remove the selected image.
-// - Typing between a line break and the image lands after the break.
+// - Typing and Shift+Enter between a line break and the image act after the break.
 export function InlineDecoratorTypingPlugin() {
   const [editor] = useLexicalComposerContext();
   const leftwardRef = useRef(false);
@@ -226,15 +247,16 @@ export function InlineDecoratorTypingPlugin() {
     // Capture phase, so this runs before Lexical's own beforeinput handler,
     // which returns early on a NodeSelection and lets the browser insert.
     const handleBeforeInput = (event) => {
-      if (event.inputType !== 'insertText' || typeof event.data !== 'string' || !event.data) {
-        return;
-      }
+      const { inputType, data } = event;
+      const typed = inputType === 'insertText' && typeof data === 'string' && data !== '';
+      if (!typed && inputType !== 'insertLineBreak') return;
       let handled = false;
       editor.update(
         () => {
-          handled =
-            $insertTextBesideSelectedInline(event.data, leftwardRef.current) ||
-            $insertTextAfterLineBreak(event.data);
+          handled = typed
+            ? $insertTextBesideSelectedInline(data, leftwardRef.current) ||
+              $insertTextAfterLineBreak(data)
+            : $insertLineBreakAfterLineBreak();
         },
         { discrete: true },
       );
