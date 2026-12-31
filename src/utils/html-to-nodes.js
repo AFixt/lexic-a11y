@@ -7,7 +7,7 @@ import { markHostStyles } from './mark-host-styles';
 
 // Blocks Lexical has no node for: their text joins what is around it.
 const PLAIN_BLOCK =
-  'div,dl,dt,dd,section,article,header,footer,nav,aside,main,figure,figcaption,address,fieldset,form,details,summary';
+  'div,dl,dt,dd,section,article,header,footer,nav,aside,main,figure,figcaption,address,fieldset,form,details,summary,legend';
 const BLOCK = `${PLAIN_BLOCK},p,h1,h2,h3,h4,h5,h6,blockquote,ul,ol`;
 const INLINE = 'a,span,b,strong,i,em,u,s,code,sub,sup,mark,img';
 
@@ -37,6 +37,23 @@ function breakInItem(block) {
   const joins = (other) => other && !/^(BR|UL|OL)$/.test(other.nodeName);
   if (joins(before)) block.before(br());
   if (joins(after)) block.after(br());
+}
+
+// A link holds one run of text, so the blocks in a link around a whole card
+// become lines of it (#252). Left as blocks their words join, and a paste puts
+// paragraphs inside the link.
+function linesInLink(link) {
+  const blocks = link.querySelectorAll(`${PLAIN_BLOCK},p,h1,h2,h3,h4,h5,h6,blockquote`);
+  if (blocks.length === 0 || link.closest('pre')) return;
+  const br = () => link.ownerDocument.createElement('br');
+  // Text or another link beside it would meet its words; a block would not.
+  const joins = (other) => other && !other.matches?.(`${BLOCK},br,table,pre,hr`);
+  if (joins(neighbour(link, 'previousSibling'))) link.before(br());
+  if (joins(neighbour(link, 'nextSibling'))) link.after(br());
+  for (const block of blocks) {
+    breakInItem(block);
+    block.replaceWith(...block.childNodes);
+  }
 }
 
 // Elsewhere, an unknown block with only text in it becomes a paragraph.
@@ -70,8 +87,9 @@ function keepSpace(node, side) {
 
 // Keep apart what the HTML shows apart (#247).
 function keepApart(dom) {
-  for (const block of dom.body.querySelectorAll(BLOCK)) {
-    if (block.closest('pre')) continue;
+  for (const link of dom.body.querySelectorAll('a')) linesInLink(link);
+  for (const block of dom.body.querySelectorAll(`${BLOCK},pre`)) {
+    if (block.parentElement.closest('pre')) continue;
     if (block.parentElement.closest('li,td,th')?.localName === 'li') breakInItem(block);
     else if (block.matches(PLAIN_BLOCK)) toParagraph(block);
   }

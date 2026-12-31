@@ -6,6 +6,7 @@ import { I18nextProvider } from 'react-i18next';
 import Editor from '../components/Editor';
 import { parseHtml } from '../utils/html-to-nodes';
 import i18n from '../utils/i18n';
+import { sanitizePastedHtml } from '../utils/sanitize-html';
 
 // The output's text, with a `|` at every line break and block end.
 async function words(initialValue) {
@@ -32,6 +33,16 @@ describe('joined words', () => {
     ['a div in a div', '<div>one<div>two</div></div>', 'one|two'],
     ['divs in a cell', '<table><tr><td><div>one</div><div>two</div></td></tr></table>', 'one|two'],
     ['sibling divs', '<div>one</div>\n<div>two</div>', 'one|two'],
+    ['the blocks of a linked card', '<a href="/x"><div>one</div><div>two</div></a>', 'one|two'],
+    ['nested blocks in a link', '<a href="/x"><div><h3>T</h3><p>d</p></div></a>', 'T|d'],
+    [
+      'two linked cards',
+      '<a href="/x"><div>one</div></a><a href="/y"><div>two</div></a>',
+      'one|two',
+    ],
+    ['text beside a linked card', '<p>a<a href="/x"><div>one</div></a>b</p>', 'a|one|b'],
+    ['a legend', '<fieldset><legend>L</legend>text</fieldset>', 'L|text'],
+    ['a code block in a list item', '<ul><li>a<pre>c</pre>b</li></ul>', 'a|c|b'],
     ['spaces around an image', '<p>see <img src="/a.png" alt="x"> here</p>', 'see [image] here'],
     [
       'spaces around a linked image',
@@ -66,4 +77,18 @@ it('adds no empty line between two lists in one item', () => {
 
 it('takes an attribute name that setAttribute refuses', () => {
   expect(() => parseHtml('<div @click="x">one</div>')).not.toThrow();
+});
+
+it.each([
+  '<details><summary>S</summary>text</details>',
+  '<fieldset><legend>L</legend>x</fieldset>',
+])('keeps %s apart when pasted', (html) => {
+  const body = parseHtml(sanitizePastedHtml(html)).body;
+  expect(body.firstElementChild.textContent).toHaveLength(1);
+});
+
+it('puts no paragraph inside a pasted link', () => {
+  const html = '<a href="/x"><div>one</div><div>two</div></a>';
+  const link = parseHtml(sanitizePastedHtml(html)).body.querySelector('a');
+  expect(link.innerHTML).toBe('one<br>two');
 });
