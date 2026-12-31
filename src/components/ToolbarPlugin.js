@@ -25,6 +25,7 @@ import {
   $getSelection,
   $insertNodes,
   $isDecoratorNode,
+  $isElementNode,
   $isRangeSelection,
   $isTextNode,
   $setSelection,
@@ -47,6 +48,48 @@ import { isSafeUrl, sanitizeUrl } from '../utils/sanitize-url';
 
 import { $createImageNode } from './ImageNode';
 import { useTooltip } from './Tooltip';
+
+// The node of a kind that this node is, or sits in. A caret in a link, or in a
+// paragraph of a quote, is deeper than the block (#249).
+function $closest(node, isKind) {
+  let current = node;
+  while (current && !isKind(current)) current = current.getParent();
+  return current;
+}
+
+// Is it a block of its own, rather than part of a line of text?
+const isBlockChild = (node) => ($isElementNode(node) || $isDecoratorNode(node)) && !node.isInline();
+
+// The nearest quote of each node.
+function $quotesAt(nodes) {
+  return new Set(nodes.map((node) => $closest(node, $isQuoteNode)).filter(Boolean));
+}
+
+// Take a quote away and keep what it holds: its blocks move out as they are, and
+// its own text goes into a paragraph.
+function $unwrapQuote(quote) {
+  // An empty quote is the line the caret is on: keep the line.
+  if (quote.isEmpty()) {
+    quote.replace($createParagraphNode());
+    return;
+  }
+  let paragraph = null;
+  for (const child of quote.getChildren()) {
+    if (isBlockChild(child)) {
+      quote.insertBefore(child);
+      paragraph = null;
+    } else {
+      if (!paragraph) {
+        paragraph = $createParagraphNode();
+        paragraph.setFormat(quote.getFormatType());
+        paragraph.setIndent(quote.getIndent());
+        quote.insertBefore(paragraph);
+      }
+      paragraph.append(child);
+    }
+  }
+  quote.remove();
+}
 
 export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFormats }) {
   const [editor] = useLexicalComposerContext();
@@ -88,6 +131,8 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
   const savedLinkSelectionRef = useRef(null);
   const imageUrlInputRef = useRef(null);
   const imageFileInputRef = useRef(null);
+  // The newest upload. An older one, or one whose dialog is gone, changes nothing.
+  const uploadRef = useRef(0);
 
   // Alt text is required unless the image is explicitly marked decorative
   const canInsertImage = Boolean(imageUrl.trim() && (imageAlt.trim() !== '' || imageDecorative));
@@ -101,6 +146,7 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
   }, [editor]);
 
   const closeImageDialog = useCallback(() => {
+    uploadRef.current += 1;
     returnFocus();
     setShowImageDialog(false);
     setImageUrl('');
@@ -117,15 +163,20 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
   const handleImageFile = useCallback(
     async (file) => {
       if (!canUploadImage || !file) return;
+      uploadRef.current += 1;
+      const upload = uploadRef.current;
       if (!file.type || !file.type.startsWith('image/')) {
         setUploadStatus('error');
         setUploadMessage(t('imageUploadInvalidType'));
         return;
       }
+      // The address of an earlier image must not go in with this one's alt text.
+      setImageUrl('');
       setUploadStatus('uploading');
       setUploadMessage(t('imageUploading'));
       try {
         const url = await onImageUpload(file);
+        if (upload !== uploadRef.current) return;
         if (typeof url !== 'string' || url.trim() === '') {
           throw new Error('Upload handler did not return a URL');
         }
@@ -134,6 +185,7 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
         setUploadMessage(t('imageUploadComplete'));
       } catch (error) {
         console.error('Image upload failed:', error);
+        if (upload !== uploadRef.current) return;
         setUploadStatus('error');
         setUploadMessage(t('imageUploadError'));
       }
@@ -157,9 +209,12 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
         console.error('Error inserting image:', error);
       }
     });
+    uploadRef.current += 1;
     setImageUrl('');
     setImageAlt('');
     setImageDecorative(false);
+    setUploadStatus('idle');
+    setUploadMessage('');
   }, [canInsertImage, editor, imageUrl, imageAlt, imageDecorative]);
 
   const [showTableDialog, setShowTableDialog] = useState(false);
@@ -286,21 +341,9 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
         if (!$isRangeSelection(selection)) return;
 
         // Check if selection is already the same heading type
-        let isAlreadyHeadingType = false;
-        const anchorNode = selection.anchor.getNode();
-        const focusNode = selection.focus.getNode();
-
-        // Check the nearest block parent of selection
-        const anchorParent = anchorNode.getParent();
-        const focusParent = focusNode.getParent();
-
-        // Simple case: heading is direct parent
-        if (
-          ($isHeadingNode(anchorParent) && anchorParent.getTag() === tag) ||
-          ($isHeadingNode(focusParent) && focusParent.getTag() === tag)
-        ) {
-          isAlreadyHeadingType = true;
-        }
+        const isAlreadyHeadingType = [selection.anchor, selection.focus].some(
+          (point) => $closest(point.getNode(), $isHeadingNode)?.getTag() === tag,
+        );
 
         try {
           if (isAlreadyHeadingType) {
@@ -393,13 +436,9 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
       if (!$isRangeSelection(selection)) return;
 
       // Determine whether the selection is already inside a code block
-      const anchorNode = selection.anchor.getNode();
-      const focusNode = selection.focus.getNode();
-      const isAlreadyCode =
-        $isCodeNode(anchorNode) ||
-        $isCodeNode(anchorNode.getParent()) ||
-        $isCodeNode(focusNode) ||
-        $isCodeNode(focusNode.getParent());
+      const isAlreadyCode = [selection.anchor, selection.focus].some((point) =>
+        $closest(point.getNode(), $isCodeNode),
+      );
 
       try {
         if (isAlreadyCode) {
@@ -445,14 +484,19 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
         // Clear inline text formats (bold/italic/underline/strikethrough/code)
         // and any inline styles on the selected text nodes
         selection.getNodes().forEach((node) => {
-          if ($isTextNode(node)) {
+          // Text with nothing to clear is left untouched. Marked as changed but
+          // not changed, it made Lexical leave the whole step out of the history.
+          if ($isTextNode(node) && (node.getFormat() !== 0 || node.getStyle() !== '')) {
             node.setFormat(0);
             node.setStyle('');
           }
         });
 
-        // Reset block-level formatting back to plain paragraphs
-        $setBlocksType(selection, () => $createParagraphNode());
+        // Reset block-level formatting back to plain paragraphs. A quote that
+        // holds blocks of its own has to be unwrapped first.
+        $quotesAt(selection.getNodes().concat(selection.anchor.getNode())).forEach($unwrapQuote);
+        // Read again: taking an empty quote away puts a new selection in place.
+        $setBlocksType($getSelection(), () => $createParagraphNode());
       } catch (error) {
         console.error('Error clearing formatting:', error);
       }
@@ -465,19 +509,11 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
       const selection = $getSelection();
       if (!$isRangeSelection(selection)) return;
 
-      // Determine whether the selection is already inside a quote block
-      const anchorNode = selection.anchor.getNode();
-      const focusNode = selection.focus.getNode();
-      const isAlreadyQuote =
-        $isQuoteNode(anchorNode) ||
-        $isQuoteNode(anchorNode.getParent()) ||
-        $isQuoteNode(focusNode) ||
-        $isQuoteNode(focusNode.getParent());
-
       try {
-        if (isAlreadyQuote) {
-          // Toggle back to a paragraph when already a quote
-          $setBlocksType(selection, () => $createParagraphNode());
+        const ends = [selection.anchor.getNode(), selection.focus.getNode()];
+        if ($quotesAt(ends).size) {
+          // The quotes in between as well.
+          $quotesAt(selection.getNodes().concat(ends)).forEach($unwrapQuote);
         } else {
           $setBlocksType(selection, () => $createQuoteNode());
         }
@@ -703,6 +739,15 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
           // Remove the list if it's already active
           editor.dispatchCommand(REMOVE_LIST_COMMAND, undefined);
         } else {
+          // Lexical would put the paragraphs of a quote into one list item.
+          editor.update(() => {
+            const selection = $getSelection();
+            if (!$isRangeSelection(selection)) return;
+            for (const quote of $quotesAt(selection.getNodes())) {
+              if (quote.getChildren().some(isBlockChild)) $unwrapQuote(quote);
+            }
+          });
+
           // Apply the appropriate list type
           if (listType === 'bullet') {
             editor.dispatchCommand(INSERT_UNORDERED_LIST_COMMAND, undefined);
@@ -777,48 +822,20 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
               const anchorNode = selection.anchor.getNode();
               if (!anchorNode) return;
 
-              // Helper to check for headings
-              const findHeadingTag = (node) => {
-                if (!node) return null;
-
-                // Check if node is a heading
-                if ($isHeadingNode(node)) {
-                  return node.getTag();
-                }
-
-                // Check parent
-                try {
-                  const parent = node.getParent();
-                  if (parent && $isHeadingNode(parent)) {
-                    return parent.getTag();
-                  }
-                } catch (_e) {
-                  // Ignore errors when getting parent
-                }
-
-                return null;
-              };
-
               // Find headings
-              headingTag = findHeadingTag(anchorNode);
+              headingTag = $closest(anchorNode, $isHeadingNode)?.getTag() ?? null;
 
               // Detect whether the cursor/selection is inside a link
               linkActive = findLinkNode(anchorNode) !== null;
               // Detect whether the selection is inside a code block. Check both
               // anchor and focus so the active state matches toggleCodeBlock's logic.
               const focusNode = selection.focus.getNode();
-              codeBlockActive =
-                $isCodeNode(anchorNode) ||
-                $isCodeNode(anchorNode.getParent()) ||
-                $isCodeNode(focusNode) ||
-                $isCodeNode(focusNode.getParent());
-              // Detect whether the selection is inside a quote block. Check both
-              // anchor and focus so the active state matches toggleQuote's logic.
-              quoteActive =
-                $isQuoteNode(anchorNode) ||
-                $isQuoteNode(anchorNode.getParent()) ||
-                $isQuoteNode(focusNode) ||
-                $isQuoteNode(focusNode.getParent());
+              codeBlockActive = Boolean(
+                $closest(anchorNode, $isCodeNode) || $closest(focusNode, $isCodeNode),
+              );
+              // Detect whether the selection is inside a quote block, as
+              // toggleQuote does.
+              quoteActive = $quotesAt([anchorNode, focusNode]).size > 0;
 
               // Helper to safely get parent
               const getParentSafely = (node) => {
@@ -1927,7 +1944,12 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
                   type="text"
                   id="image-url"
                   value={imageUrl}
-                  onChange={(e) => setImageUrl(e.target.value)}
+                  onChange={(e) => {
+                    uploadRef.current += 1;
+                    setUploadStatus('idle');
+                    setUploadMessage('');
+                    setImageUrl(e.target.value);
+                  }}
                   placeholder="https://example.com/image.png"
                   aria-required="true"
                 />

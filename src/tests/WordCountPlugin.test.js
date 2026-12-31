@@ -8,6 +8,7 @@ import i18n from '../utils/i18n';
 let capturedListener = null;
 
 const mockEditor = {
+  getEditorState: () => ({ read: (fn) => fn() }),
   registerUpdateListener: jest.fn((listener) => {
     capturedListener = listener;
     return () => {
