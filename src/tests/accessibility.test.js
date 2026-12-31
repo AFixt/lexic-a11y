@@ -41,6 +41,7 @@ jest.mock('lexical', () => ({
   DecoratorNode: class {},
   $getSelection: jest.fn(() => null),
   $isRangeSelection: jest.fn(() => false),
+  $isElementNode: jest.fn((node) => typeof node?.getChildren === 'function'),
   $createParagraphNode: jest.fn(() => ({})),
   $getRoot: jest.fn(() => ({ getChildren: () => mockRootChildren, getTextContent: () => '' })),
   KEY_ESCAPE_COMMAND: 'escape',
