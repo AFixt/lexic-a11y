@@ -689,6 +689,13 @@
   padding: 20px;
   width: 400px;
   max-width: 90%;
+
+  /* Taller than the window when zoomed: scroll, or its buttons are out of reach (#263). */
+  max-height: calc(100% - 40px);
+  overflow-y: auto;
+
+  /* Text with no colour of its own, such as a hint, would take the host page's. */
+  color: var(--lexic-text-color);
   box-shadow: 0 4px 15px rgb(0 0 0 / 10%);
   cursor: default;
 }
