@@ -5,6 +5,87 @@ import { $generateNodesFromDOM } from '@lexical/html';
 import { keepCodeLanguages } from './code-language';
 import { markHostStyles } from './mark-host-styles';
 
+// Blocks Lexical has no node for: their text joins what is around it.
+const PLAIN_BLOCK =
+  'div,dl,dt,dd,section,article,header,footer,nav,aside,main,figure,figcaption,address,fieldset,form,details,summary';
+const BLOCK = `${PLAIN_BLOCK},p,h1,h2,h3,h4,h5,h6,blockquote,ul,ol`;
+const INLINE = 'a,span,b,strong,i,em,u,s,code,sub,sup,mark,img';
+
+// The node beside `node` that shows something: not a comment or plain white space.
+function neighbour(node, side) {
+  let other = node[side];
+  while (
+    other &&
+    (other.nodeType === 8 || (other.nodeType === 3 && !/[^ \t\r\n]/.test(other.data)))
+  ) {
+    other = other[side];
+  }
+  return other;
+}
+
+// A list item holds one run of text: break the line where two blocks would join.
+function breakInItem(block) {
+  const before = neighbour(block, 'previousSibling');
+  const after = neighbour(block, 'nextSibling');
+  const br = () => block.ownerDocument.createElement('br');
+  if (block.matches('ul,ol')) {
+    // The list moves to an item of its own, and the text around it would meet.
+    // A list after it needs no break: it moves too.
+    if (before && after && !/^(BR|UL|OL)$/.test(after.nodeName)) block.after(br());
+    return;
+  }
+  const joins = (other) => other && !/^(BR|UL|OL)$/.test(other.nodeName);
+  if (joins(before)) block.before(br());
+  if (joins(after)) block.after(br());
+}
+
+// Elsewhere, an unknown block with only text in it becomes a paragraph.
+function toParagraph(block) {
+  const holdsText = block.textContent.trim() !== '' || block.querySelector('img');
+  if (!holdsText || block.querySelector(`${BLOCK},li,table,pre,hr`)) return;
+  if (!block.parentElement.matches(`body,td,th,blockquote,${PLAIN_BLOCK}`)) return;
+  const paragraph = block.ownerDocument.createElement('p');
+  for (const attribute of block.attributes) paragraph.setAttributeNode(attribute.cloneNode());
+  paragraph.append(...block.childNodes);
+  block.replaceWith(paragraph);
+}
+
+// Lexical drops a space beside an image, taking the image for the end of a line.
+// It keeps one in an element with `white-space: pre`.
+function keepSpace(node, side) {
+  const text = node[side];
+  if (text?.nodeType !== 3) return;
+  const edge = side === 'previousSibling' ? /[ \t\r\n]+$/ : /^[ \t\r\n]+/;
+  // At the start or end of a line there is no space to keep.
+  if (!edge.test(text.data) || !(/[^ \t\r\n]/.test(text.data) || text[side]?.matches?.(INLINE))) {
+    return;
+  }
+  text.data = text.data.replace(edge, '');
+  const space = node.ownerDocument.createElement('span');
+  space.style.whiteSpace = 'pre';
+  space.textContent = ' ';
+  if (side === 'previousSibling') node.before(space);
+  else node.after(space);
+}
+
+// Keep apart what the HTML shows apart (#247).
+function keepApart(dom) {
+  for (const block of dom.body.querySelectorAll(BLOCK)) {
+    if (block.closest('pre')) continue;
+    if (block.parentElement.closest('li,td,th')?.localName === 'li') breakInItem(block);
+    else if (block.matches(PLAIN_BLOCK)) toParagraph(block);
+  }
+  for (const image of dom.body.querySelectorAll('img')) {
+    let node = image;
+    // A link around the image alone stands where the image would.
+    while (node.parentElement.matches(INLINE) && node.parentElement.childNodes.length === 1) {
+      node = node.parentElement;
+    }
+    keepSpace(node, 'previousSibling');
+    keepSpace(node, 'nextSibling');
+  }
+}
+
 /**
  * Parse an HTML string and prepare the document for Lexical's importer.
  *
@@ -20,6 +101,7 @@ export function parseHtml(html, keepFormatting = false) {
   const dom = new DOMParser().parseFromString(html, 'text/html');
   keepCodeLanguages(dom);
   if (keepFormatting) markHostStyles(dom);
+  keepApart(dom);
   return dom;
 }
 
