@@ -35,6 +35,9 @@ jest.mock('@lexical/react/LexicalComposerContext', () => ({
 }));
 
 const mockSelection = {
+  // A caret in a paragraph
+  anchor: { getNode: () => ({ getType: () => 'text', getParent: () => null }) },
+  focus: { getNode: () => ({ getType: () => 'text', getParent: () => null }) },
   insertText: jest.fn(),
   insertRawText: jest.fn(),
   insertNodes: jest.fn(),

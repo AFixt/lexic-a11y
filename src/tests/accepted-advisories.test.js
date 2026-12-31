@@ -9,9 +9,8 @@
  * stale because the accepted version has left the lockfile or reached the
  * production tree.
  *
- * Dependency-Check is the only gate here that needs an entry: `security:audit`
- * audits the production tree, which does not hold the package, and the NPM Audit
- * job in security.yml reports without failing (`continue-on-error`).
+ * Nothing is accepted now. An entry goes into both files: the XML one and
+ * `ACCEPTED` below.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -47,23 +46,20 @@ function parseSuppressions(xml) {
 }
 
 /** Each accepted advisory and exactly what it applies to. */
-const ACCEPTED = [
-  {
-    id: 'GHSA-vfj7-8cjw-p6xm',
-    purl: String.raw`^pkg:npm/braces@3\.0\.3$`,
-    lockKey: 'node_modules/braces',
-    version: '3.0.3',
-    until: '2026-12-02',
-  },
-];
+const ACCEPTED = [];
 
 const suppressions = parseSuppressions(read('.dependency-check-suppressions.xml'));
 const lock = JSON.parse(read('package-lock.json'));
 
 describe('Dependency-Check suppressions', () => {
-  it('has entries to check, and ignores the commented example', () => {
-    expect(suppressions.length).toBeGreaterThan(0);
-    expect(suppressions.map((s) => s.purl)).not.toContain(String.raw`^pkg:npm/example@.*$`);
+  // With nothing accepted, a parser that read nothing would pass every test.
+  it('reads an entry, and ignores a commented one', () => {
+    const xml = `<!-- <suppress until="2026-01-01Z"></suppress> -->
+      <suppress until="2026-02-03Z"><notes>why</notes>
+      <packageUrl regex="true">purl</packageUrl><cve>CVE-1</cve></suppress>`;
+    expect(parseSuppressions(xml)).toEqual([
+      { until: '2026-02-03', notes: 'why', purl: 'purl', names: ['CVE-1'] },
+    ]);
   });
 
   it('gives every entry a reason and an until date within the acceptance window', () => {
@@ -82,26 +78,29 @@ describe('Dependency-Check suppressions', () => {
   });
 });
 
-describe.each(ACCEPTED)('accepted advisory $id', ({ id, purl, lockKey, version, until }) => {
-  const entry = suppressions.find((s) => s.names.includes(id));
+// A loop, because `describe.each` fails on an empty list.
+for (const { id, purl, lockKey, version, until } of ACCEPTED) {
+  describe(`accepted advisory ${id}`, () => {
+    const entry = suppressions.find((s) => s.names.includes(id));
 
-  it('is suppressed for exactly that package version, until that date', () => {
-    expect(entry).toBeDefined();
-    expect(entry.purl).toBe(purl);
-    expect(entry.until).toBe(until);
-    expect(entry.notes).toContain(id);
-  });
+    it('is suppressed for exactly that package version, until that date', () => {
+      expect(entry).toBeDefined();
+      expect(entry.purl).toBe(purl);
+      expect(entry.until).toBe(until);
+      expect(entry.notes).toContain(id);
+    });
 
-  it('still applies: the accepted version is the one in the lockfile', () => {
-    const locked = lock.packages[lockKey];
-    expect({ lockKey, version: locked?.version }).toEqual({ lockKey, version });
-  });
+    it('still applies: the accepted version is the one in the lockfile', () => {
+      const locked = lock.packages[lockKey];
+      expect({ lockKey, version: locked?.version }).toEqual({ lockKey, version });
+    });
 
-  it('stays out of the production tree, where nothing is accepted', () => {
-    const copies = Object.entries(lock.packages).filter(
-      ([key]) => key === lockKey || key.endsWith(`/${lockKey}`),
-    );
-    expect(copies.length).toBeGreaterThan(0);
-    expect(copies.filter(([, pkg]) => pkg.dev !== true).map(([key]) => key)).toEqual([]);
+    it('stays out of the production tree, where nothing is accepted', () => {
+      const copies = Object.entries(lock.packages).filter(
+        ([key]) => key === lockKey || key.endsWith(`/${lockKey}`),
+      );
+      expect(copies.length).toBeGreaterThan(0);
+      expect(copies.filter(([, pkg]) => pkg.dev !== true).map(([key]) => key)).toEqual([]);
+    });
   });
-});
+}
