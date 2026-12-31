@@ -487,10 +487,11 @@ legible. If you redefine the variables, re-check those pairings for your values.
 ### Extending the Editor
 
 - **Keyboard Shortcuts**: The shortcuts are registered in
-  `src/components/ToolbarPlugin.js` with a document-level `keydown` listener.
-  You can modify the key combinations or add new ones as needed. (Bold, italic,
-  and underline are deliberately left to Lexical's `RichTextPlugin` — handling
-  them again there applies the format twice.)
+  `src/components/ToolbarPlugin.js`. They act only on keys pressed in the editor
+  (its toolbar, dialogs, text area and panels), so the rest of your page keeps
+  those keys. You can modify the key combinations or add new ones as needed.
+  (Bold, italic, and underline are deliberately left to Lexical's
+  `RichTextPlugin` — handling them again there applies the format twice.)
 - **Internationalization**: Update `src/utils/i18n.js` to add additional
   languages or modify existing translations. Use the `useTranslation` hook
   within any component to localize additional UI elements.

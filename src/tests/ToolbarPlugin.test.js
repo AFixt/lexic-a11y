@@ -17,6 +17,7 @@ const mockEditor = {
   registerCommand: jest.fn(() => () => {}),
   registerUpdateListener: jest.fn(() => () => {}),
   focus: jest.fn(),
+  getRootElement: jest.fn(() => null),
   getEditorState: jest.fn().mockReturnValue({
     read: jest.fn((cb) => cb()),
   }),
@@ -346,6 +347,11 @@ describe('ToolbarPlugin Component', () => {
   });
 
   describe('image insertion with required alt text', () => {
+    // `user.type` presses a key for each letter, and a URL then took over
+    // Jest's time limit on a busy machine (#260). No test here is about typing.
+    const fill = (label, value) =>
+      fireEvent.change(screen.getByLabelText(label), { target: { value } });
+
     const openImageDialog = async (user) => {
       await user.click(screen.getByLabelText('Insert Image'));
     };
@@ -366,12 +372,12 @@ describe('ToolbarPlugin Component', () => {
       renderWithI18n(<ToolbarPlugin showDocs={false} setShowDocs={setShowDocs} />);
 
       await openImageDialog(user);
-      await user.type(screen.getByLabelText(/URL/), 'https://example.com/cat.png');
+      fill(/URL/, 'https://example.com/cat.png');
 
       const insertButton = screen.getByRole('button', { name: 'Insert' });
       expect(insertButton).toBeDisabled();
 
-      await user.type(screen.getByLabelText(/Alt Text/), 'A cat');
+      fill(/Alt Text/, 'A cat');
       expect(insertButton).toBeEnabled();
     });
 
@@ -383,15 +389,15 @@ describe('ToolbarPlugin Component', () => {
       const insertButton = screen.getByRole('button', { name: 'Insert' });
 
       // Whitespace-only URL must not enable Insert
-      await user.type(screen.getByLabelText(/URL/), '   ');
-      await user.type(screen.getByLabelText(/Alt Text/), 'A cat');
+      fill(/URL/, '   ');
+      fill(/Alt Text/, 'A cat');
       expect(insertButton).toBeDisabled();
 
       // Real URL but whitespace-only alt (not decorative) also stays disabled
       await user.clear(screen.getByLabelText(/URL/));
-      await user.type(screen.getByLabelText(/URL/), 'https://example.com/cat.png');
+      fill(/URL/, 'https://example.com/cat.png');
       await user.clear(screen.getByLabelText(/Alt Text/));
-      await user.type(screen.getByLabelText(/Alt Text/), '   ');
+      fill(/Alt Text/, '   ');
       expect(insertButton).toBeDisabled();
     });
 
@@ -400,7 +406,7 @@ describe('ToolbarPlugin Component', () => {
       renderWithI18n(<ToolbarPlugin showDocs={false} setShowDocs={setShowDocs} />);
 
       await openImageDialog(user);
-      await user.type(screen.getByLabelText(/URL/), 'https://example.com/border.png');
+      fill(/URL/, 'https://example.com/border.png');
 
       const insertButton = screen.getByRole('button', { name: 'Insert' });
       expect(insertButton).toBeDisabled();
@@ -421,8 +427,8 @@ describe('ToolbarPlugin Component', () => {
       renderWithI18n(<ToolbarPlugin showDocs={false} setShowDocs={setShowDocs} />);
 
       await openImageDialog(user);
-      await user.type(screen.getByLabelText(/URL/), 'https://example.com/cat.png');
-      await user.type(screen.getByLabelText(/Alt Text/), 'A cat');
+      fill(/URL/, 'https://example.com/cat.png');
+      fill(/Alt Text/, 'A cat');
       await user.click(screen.getByRole('button', { name: 'Insert' }));
 
       expect($createImageNode).toHaveBeenCalledWith({
@@ -442,7 +448,7 @@ describe('ToolbarPlugin Component', () => {
       renderWithI18n(<ToolbarPlugin showDocs={false} setShowDocs={setShowDocs} />);
 
       await openImageDialog(user);
-      await user.type(screen.getByLabelText(/URL/), 'https://example.com/border.png');
+      fill(/URL/, 'https://example.com/border.png');
       await user.click(screen.getByLabelText(/decorative/i));
       await user.click(screen.getByRole('button', { name: 'Insert' }));
 
@@ -863,7 +869,7 @@ describe('ToolbarPlugin Component', () => {
   it('toggles blockquote with the Ctrl+Shift+Q keyboard shortcut', () => {
     renderWithI18n(<ToolbarPlugin showDocs={false} setShowDocs={setShowDocs} />);
 
-    fireEvent.keyDown(document, { key: 'Q', ctrlKey: true, shiftKey: true });
+    fireEvent.keyDown(screen.getByRole('toolbar'), { key: 'Q', ctrlKey: true, shiftKey: true });
 
     expect(mockEditor.update).toHaveBeenCalled();
   });
@@ -871,7 +877,7 @@ describe('ToolbarPlugin Component', () => {
   it('toggles strikethrough with the Ctrl+Shift+X keyboard shortcut', () => {
     renderWithI18n(<ToolbarPlugin showDocs={false} setShowDocs={setShowDocs} />);
 
-    fireEvent.keyDown(document, { key: 'X', ctrlKey: true, shiftKey: true });
+    fireEvent.keyDown(screen.getByRole('toolbar'), { key: 'X', ctrlKey: true, shiftKey: true });
 
     expect(mockEditor.dispatchCommand).toHaveBeenCalledWith('format-text', 'strikethrough');
   });
@@ -879,7 +885,7 @@ describe('ToolbarPlugin Component', () => {
   it('toggles inline code with the Ctrl+E keyboard shortcut', () => {
     renderWithI18n(<ToolbarPlugin showDocs={false} setShowDocs={setShowDocs} />);
 
-    fireEvent.keyDown(document, { key: 'e', ctrlKey: true });
+    fireEvent.keyDown(screen.getByRole('toolbar'), { key: 'e', ctrlKey: true });
 
     expect(mockEditor.dispatchCommand).toHaveBeenCalledWith('format-text', 'code');
   });
@@ -888,7 +894,7 @@ describe('ToolbarPlugin Component', () => {
     mockEditor.update.mockClear();
     renderWithI18n(<ToolbarPlugin showDocs={false} setShowDocs={setShowDocs} />);
 
-    fireEvent.keyDown(document, { key: 'E', ctrlKey: true, shiftKey: true });
+    fireEvent.keyDown(screen.getByRole('toolbar'), { key: 'E', ctrlKey: true, shiftKey: true });
 
     expect(mockEditor.update).toHaveBeenCalled();
   });
@@ -897,7 +903,7 @@ describe('ToolbarPlugin Component', () => {
     mockEditor.update.mockClear();
     renderWithI18n(<ToolbarPlugin showDocs={false} setShowDocs={setShowDocs} />);
 
-    fireEvent.keyDown(document, { key: '\\', ctrlKey: true });
+    fireEvent.keyDown(screen.getByRole('toolbar'), { key: '\\', ctrlKey: true });
 
     expect(mockEditor.update).toHaveBeenCalled();
   });
@@ -906,7 +912,7 @@ describe('ToolbarPlugin Component', () => {
     mockEditor.dispatchCommand.mockClear();
     renderWithI18n(<ToolbarPlugin showDocs={false} setShowDocs={setShowDocs} />);
 
-    fireEvent.keyDown(document, { key: '_', ctrlKey: true, shiftKey: true });
+    fireEvent.keyDown(screen.getByRole('toolbar'), { key: '_', ctrlKey: true, shiftKey: true });
 
     expect(mockEditor.dispatchCommand).toHaveBeenCalledWith('insert-horizontal-rule', undefined);
   });
@@ -914,7 +920,7 @@ describe('ToolbarPlugin Component', () => {
   it('opens the image dialog with the Ctrl+Shift+M keyboard shortcut', () => {
     renderWithI18n(<ToolbarPlugin showDocs={false} setShowDocs={setShowDocs} />);
 
-    fireEvent.keyDown(document, { key: 'M', ctrlKey: true, shiftKey: true });
+    fireEvent.keyDown(screen.getByRole('toolbar'), { key: 'M', ctrlKey: true, shiftKey: true });
 
     expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
@@ -922,7 +928,7 @@ describe('ToolbarPlugin Component', () => {
   it('opens the table dialog with the Ctrl+Shift+L keyboard shortcut', () => {
     renderWithI18n(<ToolbarPlugin showDocs={false} setShowDocs={setShowDocs} />);
 
-    fireEvent.keyDown(document, { key: 'L', ctrlKey: true, shiftKey: true });
+    fireEvent.keyDown(screen.getByRole('toolbar'), { key: 'L', ctrlKey: true, shiftKey: true });
 
     expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
@@ -978,7 +984,7 @@ describe('ToolbarPlugin Component', () => {
 
     renderWithI18n(<ToolbarPlugin showDocs={false} setShowDocs={setShowDocs} />);
 
-    fireEvent.keyDown(document, { key: 'k', ctrlKey: true });
+    fireEvent.keyDown(screen.getByRole('toolbar'), { key: 'k', ctrlKey: true });
 
     expect(promptSpy).not.toHaveBeenCalled();
     expect(screen.getByRole('dialog')).toBeInTheDocument();
@@ -1229,8 +1235,8 @@ describe('ToolbarPlugin allowedFormats', () => {
   it('ignores Ctrl+Shift+M and Ctrl+Shift+L when images and tables are not allowed', () => {
     renderToolbar(TEXT_LISTS_LINKS);
 
-    fireEvent.keyDown(document, { key: 'M', ctrlKey: true, shiftKey: true });
-    fireEvent.keyDown(document, { key: 'L', ctrlKey: true, shiftKey: true });
+    fireEvent.keyDown(screen.getByRole('toolbar'), { key: 'M', ctrlKey: true, shiftKey: true });
+    fireEvent.keyDown(screen.getByRole('toolbar'), { key: 'L', ctrlKey: true, shiftKey: true });
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
@@ -1238,11 +1244,11 @@ describe('ToolbarPlugin allowedFormats', () => {
   it('ignores block, heading, code and rule shortcuts that are not allowed', () => {
     renderToolbar(TEXT_LISTS_LINKS);
 
-    fireEvent.keyDown(document, { key: '1', ctrlKey: true, altKey: true });
-    fireEvent.keyDown(document, { key: 'Q', ctrlKey: true, shiftKey: true });
-    fireEvent.keyDown(document, { key: 'E', ctrlKey: true, shiftKey: true });
-    fireEvent.keyDown(document, { key: 'e', ctrlKey: true });
-    fireEvent.keyDown(document, { key: '_', ctrlKey: true, shiftKey: true });
+    fireEvent.keyDown(screen.getByRole('toolbar'), { key: '1', ctrlKey: true, altKey: true });
+    fireEvent.keyDown(screen.getByRole('toolbar'), { key: 'Q', ctrlKey: true, shiftKey: true });
+    fireEvent.keyDown(screen.getByRole('toolbar'), { key: 'E', ctrlKey: true, shiftKey: true });
+    fireEvent.keyDown(screen.getByRole('toolbar'), { key: 'e', ctrlKey: true });
+    fireEvent.keyDown(screen.getByRole('toolbar'), { key: '_', ctrlKey: true, shiftKey: true });
 
     expect(mockEditor.update).not.toHaveBeenCalled();
     expect(mockEditor.dispatchCommand).not.toHaveBeenCalled();
@@ -1260,9 +1266,9 @@ describe('ToolbarPlugin allowedFormats', () => {
   it('keeps the shortcuts of allowed formats working', () => {
     renderToolbar(TEXT_LISTS_LINKS);
 
-    fireEvent.keyDown(document, { key: '8', ctrlKey: true, shiftKey: true });
-    fireEvent.keyDown(document, { key: 'X', ctrlKey: true, shiftKey: true });
-    fireEvent.keyDown(document, { key: 'k', ctrlKey: true });
+    fireEvent.keyDown(screen.getByRole('toolbar'), { key: '8', ctrlKey: true, shiftKey: true });
+    fireEvent.keyDown(screen.getByRole('toolbar'), { key: 'X', ctrlKey: true, shiftKey: true });
+    fireEvent.keyDown(screen.getByRole('toolbar'), { key: 'k', ctrlKey: true });
 
     expect(mockEditor.dispatchCommand).toHaveBeenCalledWith('insert-unordered-list', undefined);
     expect(mockEditor.dispatchCommand).toHaveBeenCalledWith('format-text', 'strikethrough');
@@ -1287,10 +1293,10 @@ describe('ToolbarPlugin allowedFormats', () => {
     expect(screen.getByLabelText('H3')).toBeInTheDocument();
     expect(screen.queryByLabelText('H4')).not.toBeInTheDocument();
 
-    fireEvent.keyDown(document, { key: '1', ctrlKey: true, altKey: true });
+    fireEvent.keyDown(screen.getByRole('toolbar'), { key: '1', ctrlKey: true, altKey: true });
     expect(mockEditor.update).not.toHaveBeenCalled();
 
-    fireEvent.keyDown(document, { key: '2', ctrlKey: true, altKey: true });
+    fireEvent.keyDown(screen.getByRole('toolbar'), { key: '2', ctrlKey: true, altKey: true });
     expect(mockEditor.update).toHaveBeenCalled();
   });
 
