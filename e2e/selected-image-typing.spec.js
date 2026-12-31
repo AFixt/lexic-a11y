@@ -148,3 +148,57 @@ for (const breaks of [2, 3]) {
       .toBe(`several${'[br]'.repeat(breaks)}XY[img]paragraphs`);
   });
 }
+
+// The editor's paragraphs as it holds them, with images and breaks spelled out.
+const paragraphs = (editor) =>
+  editor.evaluate((root) =>
+    root.__lexicalEditor
+      .getEditorState()
+      .toJSON()
+      .root.children.map((paragraph) =>
+        paragraph.children
+          .map((node) => ({ image: '[img]', linebreak: '[br]' })[node.type] ?? node.text)
+          .join(''),
+      ),
+  );
+
+// Backspace (Chromium, WebKit) and Enter (WebKit) acted a line too early (#239).
+for (const [key, expected] of [
+  ['Backspace', ['several[br]XY[img]paragraphs']],
+  ['Enter', ['several[br][br]', 'XY[img]paragraphs']],
+]) {
+  test(`${key} acts in front of the image after two line breaks`, async ({ page }) => {
+    const editor = await load(page, STATE);
+    const box = await page.locator(CHIP).boundingBox();
+    await page.locator(CHIP).click({ position: { x: 3, y: box.height / 2 } });
+    for (let pressed = 1; pressed <= 2; pressed += 1) {
+      await page.keyboard.press('Shift+Enter');
+      await expect(editor.locator('br')).toHaveCount(pressed);
+    }
+
+    await page.keyboard.press(key);
+    await page.keyboard.type('XY');
+
+    await expect.poll(() => paragraphs(editor)).toEqual(expected);
+  });
+}
+
+// After the break was removed, Firefox duplicated text on the next one (#239).
+for (const breaks of [1, 2]) {
+  test(`Backspace goes on deleting text after ${breaks} line breaks are gone`, async ({ page }) => {
+    const editor = await load(page, STATE);
+    const box = await page.locator(CHIP).boundingBox();
+    await page.locator(CHIP).click({ position: { x: 3, y: box.height / 2 } });
+    for (let pressed = 1; pressed <= breaks; pressed += 1) {
+      await page.keyboard.press('Shift+Enter');
+      await expect(editor.locator('br')).toHaveCount(pressed);
+    }
+
+    for (let pressed = 0; pressed <= breaks; pressed += 1) {
+      await page.keyboard.press('Backspace');
+    }
+    await page.keyboard.type('XY');
+
+    await expect.poll(() => paragraphs(editor)).toEqual(['severaXY[img]paragraphs']);
+  });
+}
