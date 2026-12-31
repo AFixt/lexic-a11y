@@ -51,9 +51,14 @@ const escapeUrl = (url) =>
     .replace(ENTITY_START, '&amp;')
     // encodeURIComponent leaves brackets alone.
     .replace(/[()<>\\\s]/g, (c) => (c === '(' ? '%28' : c === ')' ? '%29' : encodeURIComponent(c)));
-// A blank line in a title would end the link too.
+// A blank line in a title would end the link too. A `]` or a backtick in the
+// visible text can break the link, and then the title is read as Markdown, so
+// it may not hold a link of its own either.
 const escapeTitle = (title) =>
-  title.replace(/\s+/g, ' ').replace(/["\\]/g, '\\$&').replace(ENTITY_START, '&amp;');
+  title
+    .replace(/\s+/g, ' ')
+    .replace(/["\\[\]<]/g, '\\$&')
+    .replace(ENTITY_START, '&amp;');
 
 /**
  * LINK, but a URL that isSafeUrl refuses is left out of the Markdown and only

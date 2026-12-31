@@ -73,7 +73,7 @@ describe('EDITOR_TRANSFORMERS', () => {
 });
 
 describe('links in the Markdown output', () => {
-  function markdownFor(url, attributes) {
+  function markdownFor(url, attributes, text = 'js') {
     const editor = createEditor({
       nodes: REGISTERED_NODES,
       onError: (e) => {
@@ -84,7 +84,7 @@ describe('links in the Markdown output', () => {
     editor.update(
       () => {
         const link = $createLinkNode(url, attributes).append(
-          $createTextNode('js').toggleFormat('bold'),
+          $createTextNode(text).toggleFormat('bold'),
         );
         $getRoot().append($createParagraphNode().append($createTextNode('a '), link));
         markdown = $convertToMarkdownString(EDITOR_TRANSFORMERS);
@@ -126,7 +126,17 @@ describe('links in the Markdown output', () => {
     const title = 'say "hi")\n\n[y](javascript:alert(1))';
 
     expect(markdownFor('https://example.com/', { title })).toBe(
-      'a **[js](https://example.com/ "say \\"hi\\") [y](javascript:alert(1))")**',
+      'a **[js](https://example.com/ "say \\"hi\\") \\[y\\](javascript:alert(1))")**',
+    );
+  });
+
+  // A `]` in the text breaks the link, so the title may not hold one itself.
+  it.each([
+    ['[y](javascript:alert(1))', '\\[y\\](javascript:alert(1))'],
+    ['<javascript:alert(1)>', '\\<javascript:alert(1)>'],
+  ])('keeps the title %s from becoming a link', (title, written) => {
+    expect(markdownFor('https://example.com/', { title }, 'a]')).toBe(
+      `a **[a]](https://example.com/ "${written}")**`,
     );
   });
 });
