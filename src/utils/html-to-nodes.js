@@ -30,7 +30,8 @@ function breakInItem(block) {
   const br = () => block.ownerDocument.createElement('br');
   if (block.matches('ul,ol')) {
     // The list moves to an item of its own, and the text around it would meet.
-    if (before && after && after.nodeName !== 'BR') block.after(br());
+    // A list after it needs no break: it moves too.
+    if (before && after && !/^(BR|UL|OL)$/.test(after.nodeName)) block.after(br());
     return;
   }
   const joins = (other) => other && !/^(BR|UL|OL)$/.test(other.nodeName);

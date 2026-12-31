@@ -58,6 +58,11 @@ describe('joined words', () => {
   });
 });
 
+it('adds no empty line between two lists in one item', () => {
+  const html = '<ul><li>a<ul><li>b</li></ul><ol><li>c</li></ol></li></ul>';
+  expect(parseHtml(html).body.querySelector('br')).toBeNull();
+});
+
 it('takes an attribute name that setAttribute refuses', () => {
   expect(() => parseHtml('<div @click="x">one</div>')).not.toThrow();
 });
