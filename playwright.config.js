@@ -19,12 +19,22 @@ export default defineConfig({
     // Only the specs whose behaviour differs by engine.
     {
       name: 'firefox',
-      testMatch: ['selected-image-typing.spec.js', 'drop.spec.js', 'dialog-focus.spec.js'],
+      testMatch: [
+        'selected-image-typing.spec.js',
+        'drop.spec.js',
+        'dialog-focus.spec.js',
+        'table-selection.spec.js',
+      ],
       use: { ...devices['Desktop Firefox'] },
     },
     {
       name: 'webkit',
-      testMatch: ['selected-image-typing.spec.js', 'drop.spec.js', 'dialog-focus.spec.js'],
+      testMatch: [
+        'selected-image-typing.spec.js',
+        'drop.spec.js',
+        'dialog-focus.spec.js',
+        'table-selection.spec.js',
+      ],
       use: { ...devices['Desktop Safari'] },
     },
   ],
