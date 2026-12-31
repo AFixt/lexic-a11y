@@ -73,7 +73,7 @@ describe('EDITOR_TRANSFORMERS', () => {
 });
 
 describe('links in the Markdown output', () => {
-  function markdownFor(url) {
+  function markdownFor(url, attributes) {
     const editor = createEditor({
       nodes: REGISTERED_NODES,
       onError: (e) => {
@@ -83,7 +83,9 @@ describe('links in the Markdown output', () => {
     let markdown;
     editor.update(
       () => {
-        const link = $createLinkNode(url).append($createTextNode('js').toggleFormat('bold'));
+        const link = $createLinkNode(url, attributes).append(
+          $createTextNode('js').toggleFormat('bold'),
+        );
         $getRoot().append($createParagraphNode().append($createTextNode('a '), link));
         markdown = $convertToMarkdownString(EDITOR_TRANSFORMERS);
       },
@@ -101,5 +103,30 @@ describe('links in the Markdown output', () => {
 
   it('keeps a safe link', () => {
     expect(markdownFor('https://example.com/')).toBe('a **[js](https://example.com/)**');
+  });
+
+  // Neither is seen in the editor, so neither may become a second link or be
+  // decoded into a javascript: one by whoever renders the Markdown (#240).
+  it.each([
+    [
+      'https://x.example/)[y](javascript:alert(1)',
+      'https://x.example/%29[y]%28javascript:alert%281%29',
+    ],
+    ['#)[y](javascript:alert(1)', '#%29[y]%28javascript:alert%281%29'],
+    ['javascript&colon;alert', 'javascript&amp;colon;alert'],
+    ['javascript&#58;alert', 'javascript&amp;#58;alert'],
+    ['javascript\\:alert', 'javascript%5C:alert'],
+    ['https://example.com/a <b>', 'https://example.com/a%20%3Cb%3E'],
+    ['https://example.com/?a=1&b=2', 'https://example.com/?a=1&b=2'],
+  ])('escapes the URL %s', (url, written) => {
+    expect(markdownFor(url)).toBe(`a **[js](${written})**`);
+  });
+
+  it('keeps a title from ending the link', () => {
+    const title = 'say "hi")\n\n[y](javascript:alert(1))';
+
+    expect(markdownFor('https://example.com/', { title })).toBe(
+      'a **[js](https://example.com/ "say \\"hi\\") [y](javascript:alert(1))")**',
+    );
   });
 });
