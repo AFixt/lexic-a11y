@@ -21,15 +21,18 @@ export function WordCountPlugin() {
     // the polite live region with announcements; counts settle ~400ms after the
     // user pauses.
     let timeoutId;
+    const count = (editorState) => {
+      editorState.read(() => {
+        const text = $getRoot().getTextContent();
+        setWordCount(countWords(text));
+        setCharCount(text.length);
+      });
+    };
+    // Content that was there first (`initialValue`) fires no update here.
+    count(editor.getEditorState());
     const unregister = editor.registerUpdateListener(({ editorState }) => {
       clearTimeout(timeoutId);
-      timeoutId = setTimeout(() => {
-        editorState.read(() => {
-          const text = $getRoot().getTextContent();
-          setWordCount(countWords(text));
-          setCharCount(text.length);
-        });
-      }, 400);
+      timeoutId = setTimeout(() => count(editorState), 400);
     });
     return () => {
       clearTimeout(timeoutId);
