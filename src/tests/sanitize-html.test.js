@@ -77,7 +77,34 @@ describe('sanitizePastedHtml', () => {
 
   it('unwraps table fragments while keeping their text', () => {
     const html = '<table><tbody><tr><td>Cell text</td></tr></tbody></table>';
-    expect(sanitizePastedHtml(html)).toBe('Cell text');
+    expect(sanitizePastedHtml(html)).toBe('<p>Cell text</p>');
+  });
+
+  it('keeps the words of cells and of a description list apart (#247)', () => {
+    const table = '<table><tbody><tr><td>one</td><td>two</td></tr></tbody></table>';
+    expect(sanitizePastedHtml(table)).toBe('<p>one</p><p>two</p>');
+    expect(sanitizePastedHtml('<dl><dt>Term</dt><dd>Text</dd></dl>')).toBe(
+      '<p>Term</p><p>Text</p>',
+    );
+  });
+});
+
+describe('sanitizePastedHtml: a container that holds blocks (#247)', () => {
+  it('leaves the paragraph of a table cell as it is', () => {
+    const html = '<table><tbody><tr><td><p>a</p></td><td> <p>b</p> </td></tr></tbody></table>';
+    expect(sanitizePastedHtml(html).replace(/\s+(?=<)|(?<=>)\s+/g, '')).toBe('<p>a</p><p>b</p>');
+  });
+
+  it('adds nothing around blocks in a list item', () => {
+    expect(sanitizePastedHtml('<ul><li><div><p>one</p><p>two</p></div></li></ul>')).toBe(
+      '<ul><li><p>one</p><p>two</p></li></ul>',
+    );
+  });
+
+  it('wraps only the text beside a block', () => {
+    expect(sanitizePastedHtml('<div>intro<p>para</p>outro</div>')).toBe(
+      '<p>intro</p><p>para</p><p>outro</p>',
+    );
   });
 });
 
