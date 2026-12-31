@@ -123,6 +123,24 @@ function isRowHeader(cell) {
 }
 
 /**
+ * Lexical puts a nested list in a list item of its own, which assistive
+ * technology announces as one more item, with no text, and unrelated to the item
+ * above. Move such a list into that item. An item with none above it stays.
+ *
+ * @param {HTMLElement} body parsed content
+ */
+function nestLists(body) {
+  for (const item of body.querySelectorAll('li')) {
+    const above = item.previousElementSibling;
+    const onlyLists = [...item.childNodes].every(({ nodeName }) => /^[OU]L$/.test(nodeName));
+    if (above && item.hasChildNodes() && onlyLists) {
+      above.append(...item.childNodes);
+      item.remove();
+    }
+  }
+}
+
+/**
  * Drop every class attribute and mark the row header cells. Done on parsed
  * elements, never by pattern over the string: `class="..."` in the text is the
  * author's content.
@@ -136,6 +154,7 @@ function withoutClasses(html) {
   for (const cell of body.querySelectorAll('th:not([scope])')) {
     if (isRowHeader(cell)) cell.setAttribute('scope', 'row');
   }
+  nestLists(body);
   return body.innerHTML;
 }
 
