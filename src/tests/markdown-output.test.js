@@ -39,6 +39,29 @@ describe('Markdown output', () => {
     ['inline code that starts with one', '<p><code>`b</code></p>', '`` `b ``'],
     ['bold around such code', '<p><b><code>a`b</code></b></p>', '**``a`b``**'],
     [
+      'a link that is all code, as a link',
+      '<p><a href="https://example.com/"><code>ab</code></a></p>',
+      '[`ab`](https://example.com/)',
+    ],
+    [
+      'bold that italic overlaps',
+      '<p><b>one <i>two</i></b><i> three</i></p>',
+      '**one *two*** *three*',
+    ],
+    [
+      'italic that bold overlaps',
+      '<p><i>one <b>two</b></i><b> three</b></p>',
+      '*one **two*** **three**',
+    ],
+    [
+      'bold after a link that holds only a space',
+      '<p><a href="https://example.com/"> </a><b>ab</b> cd</p>',
+      '**ab** cd',
+    ],
+    ['italic around strikethrough', '<p><i><s>ab</s></i></p>', '~~*ab*~~'],
+    ['bold that starts and ends with punctuation', '<p>say<b>"hi"</b>now</p>', 'say"**hi**"now'],
+    ['punctuation that can stay bold', '<p>say <b>"hi"</b> now</p>', 'say **"hi"** now'],
+    [
       "an image link by the image's alt text",
       `<p><a href="https://example.com/">${image}</a></p>`,
       '[Home \\[1\\]](https://example.com/)',
