@@ -155,7 +155,8 @@ const $formats = (node) => Object.keys(MARKS).filter((format) => $styled(node).h
 function $neighbour(node, backward) {
   const step = (from) => (backward ? from.getPreviousSibling() : from.getNextSibling());
   let other = step(node);
-  while (other && $isTextNode(other) && !other.getTextContent().trim()) other = step(other);
+  // Spaces, and a link that holds only a space, are passed over.
+  while (other && $styled(other) && !other.getTextContent().trim()) other = step(other);
   return other && $styled(other) ? other : null;
 }
 
@@ -166,31 +167,40 @@ function $lasting(node, format) {
   return count;
 }
 
+// The marks of each node of the line that is being written.
+const marksInLine = new Map();
+
 /**
  * The marks a node opens and closes. A mark stays open while the next node has
  * its style, and the one that lasts longest opens outermost, so that
  * overlapping bold and italic nest.
  */
 function $marks(node) {
-  let at = node;
-  while ($neighbour(at, true)) at = $neighbour(at, true);
+  // The export goes through a line in order: read it once, at its first node.
+  // From the start for every node, the time grew with the square of the line.
+  if (!$neighbour(node, true)) $readLine(node);
+  return marksInLine.get(node.getKey());
+}
+
+function $readLine(first) {
+  marksInLine.clear();
   let open = [];
   let closedBefore = false;
-  for (;;) {
-    const here = at;
-    const next = $neighbour(here, false);
-    const opens = $formats(here)
+  for (let here = first; here; ) {
+    const at = here;
+    const next = $neighbour(at, false);
+    const opens = $formats(at)
       .filter((format) => !open.includes(format))
-      .sort((a, b) => $lasting(here, b) - $lasting(here, a));
+      .sort((a, b) => $lasting(at, b) - $lasting(at, a));
     const all = [...open, ...opens];
     const wanted = next ? $formats(next) : [];
     const end = all.findIndex((format) => !wanted.includes(format));
     const kept = end < 0 ? all.length : end;
     const closes = all.slice(kept).reverse();
-    if (here.is(node) || !next) return { opens, closes, closedBefore };
+    marksInLine.set(at.getKey(), { opens, closes, closedBefore });
     open = all.slice(0, kept);
     closedBefore = closes.length > 0;
-    at = next;
+    here = next;
   }
 }
 

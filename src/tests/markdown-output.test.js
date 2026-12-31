@@ -53,6 +53,11 @@ describe('Markdown output', () => {
       '<p><i>one <b>two</b></i><b> three</b></p>',
       '*one **two*** **three**',
     ],
+    [
+      'bold after a link that holds only a space',
+      '<p><a href="https://example.com/"> </a><b>ab</b> cd</p>',
+      '**ab** cd',
+    ],
     ['italic around strikethrough', '<p><i><s>ab</s></i></p>', '~~*ab*~~'],
     ['bold that starts and ends with punctuation', '<p>say<b>"hi"</b>now</p>', 'say"**hi**"now'],
     ['punctuation that can stay bold', '<p>say <b>"hi"</b> now</p>', 'say **"hi"** now'],
