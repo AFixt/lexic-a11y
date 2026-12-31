@@ -346,6 +346,11 @@ describe('ToolbarPlugin Component', () => {
   });
 
   describe('image insertion with required alt text', () => {
+    // `user.type` presses a key for each letter, and a URL then took over
+    // Jest's time limit on a busy machine (#260). No test here is about typing.
+    const fill = (label, value) =>
+      fireEvent.change(screen.getByLabelText(label), { target: { value } });
+
     const openImageDialog = async (user) => {
       await user.click(screen.getByLabelText('Insert Image'));
     };
@@ -366,12 +371,12 @@ describe('ToolbarPlugin Component', () => {
       renderWithI18n(<ToolbarPlugin showDocs={false} setShowDocs={setShowDocs} />);
 
       await openImageDialog(user);
-      await user.type(screen.getByLabelText(/URL/), 'https://example.com/cat.png');
+      fill(/URL/, 'https://example.com/cat.png');
 
       const insertButton = screen.getByRole('button', { name: 'Insert' });
       expect(insertButton).toBeDisabled();
 
-      await user.type(screen.getByLabelText(/Alt Text/), 'A cat');
+      fill(/Alt Text/, 'A cat');
       expect(insertButton).toBeEnabled();
     });
 
@@ -383,15 +388,15 @@ describe('ToolbarPlugin Component', () => {
       const insertButton = screen.getByRole('button', { name: 'Insert' });
 
       // Whitespace-only URL must not enable Insert
-      await user.type(screen.getByLabelText(/URL/), '   ');
-      await user.type(screen.getByLabelText(/Alt Text/), 'A cat');
+      fill(/URL/, '   ');
+      fill(/Alt Text/, 'A cat');
       expect(insertButton).toBeDisabled();
 
       // Real URL but whitespace-only alt (not decorative) also stays disabled
       await user.clear(screen.getByLabelText(/URL/));
-      await user.type(screen.getByLabelText(/URL/), 'https://example.com/cat.png');
+      fill(/URL/, 'https://example.com/cat.png');
       await user.clear(screen.getByLabelText(/Alt Text/));
-      await user.type(screen.getByLabelText(/Alt Text/), '   ');
+      fill(/Alt Text/, '   ');
       expect(insertButton).toBeDisabled();
     });
 
@@ -400,7 +405,7 @@ describe('ToolbarPlugin Component', () => {
       renderWithI18n(<ToolbarPlugin showDocs={false} setShowDocs={setShowDocs} />);
 
       await openImageDialog(user);
-      await user.type(screen.getByLabelText(/URL/), 'https://example.com/border.png');
+      fill(/URL/, 'https://example.com/border.png');
 
       const insertButton = screen.getByRole('button', { name: 'Insert' });
       expect(insertButton).toBeDisabled();
@@ -421,8 +426,8 @@ describe('ToolbarPlugin Component', () => {
       renderWithI18n(<ToolbarPlugin showDocs={false} setShowDocs={setShowDocs} />);
 
       await openImageDialog(user);
-      await user.type(screen.getByLabelText(/URL/), 'https://example.com/cat.png');
-      await user.type(screen.getByLabelText(/Alt Text/), 'A cat');
+      fill(/URL/, 'https://example.com/cat.png');
+      fill(/Alt Text/, 'A cat');
       await user.click(screen.getByRole('button', { name: 'Insert' }));
 
       expect($createImageNode).toHaveBeenCalledWith({
@@ -442,7 +447,7 @@ describe('ToolbarPlugin Component', () => {
       renderWithI18n(<ToolbarPlugin showDocs={false} setShowDocs={setShowDocs} />);
 
       await openImageDialog(user);
-      await user.type(screen.getByLabelText(/URL/), 'https://example.com/border.png');
+      fill(/URL/, 'https://example.com/border.png');
       await user.click(screen.getByLabelText(/decorative/i));
       await user.click(screen.getByRole('button', { name: 'Insert' }));
 
