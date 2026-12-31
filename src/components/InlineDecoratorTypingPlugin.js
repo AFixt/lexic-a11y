@@ -235,23 +235,15 @@ function registerSelectedImageKeys(editor, leftwardRef) {
   );
   // Option or Ctrl with Backspace or Delete deletes a word, and Cmd deletes a
   // line. Rich text ignores both for a NodeSelection (#218).
-  const offWord = editor.registerCommand(
-    DELETE_WORD_COMMAND,
-    $deleteSelectedInlines,
-    COMMAND_PRIORITY_HIGH,
-  );
-  const offLine = editor.registerCommand(
-    DELETE_LINE_COMMAND,
-    $deleteSelectedInlines,
-    COMMAND_PRIORITY_HIGH,
+  const offModified = [DELETE_WORD_COMMAND, DELETE_LINE_COMMAND].map((command) =>
+    editor.registerCommand(command, $deleteSelectedInlines, COMMAND_PRIORITY_HIGH),
   );
   return () => {
     offType();
     offEnter();
     offBackspace();
     offDelete();
-    offWord();
-    offLine();
+    offModified.forEach((off) => off());
   };
 }
 
