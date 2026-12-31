@@ -26,7 +26,7 @@ const selectedCount = (editor) =>
 const paragraphText = (editor) =>
   editor.evaluate((root) => {
     const copy = root.querySelector('p').cloneNode(true);
-    copy.querySelector('img').closest('[data-lexical-decorator]').replaceWith('[img]');
+    copy.querySelector('img')?.closest('[data-lexical-decorator]').replaceWith('[img]');
     copy.querySelectorAll('br').forEach((br) => br.replaceWith('[br]'));
     return copy.textContent;
   });
@@ -101,3 +101,31 @@ test('a copy shortcut keeps the image selected', async ({ page }) => {
 
   expect(await selectedCount(editor)).toBe(1);
 });
+
+// Deleting by word or by line removes a selected image too (#218). Lexical
+// picks the shortcuts from navigator.platform, so the Mac ones need it set.
+for (const [keys, platform, undo] of [
+  ['Alt+Backspace', 'MacIntel', 'Meta+z'],
+  ['Meta+Backspace', 'MacIntel', 'Meta+z'],
+  ['Alt+Delete', 'MacIntel', 'Meta+z'],
+  ['Control+Backspace', 'Linux x86_64', 'Control+z'],
+  ['Control+Delete', 'Linux x86_64', 'Control+z'],
+]) {
+  test(`${keys} on ${platform} removes a selected image, and undo restores it`, async ({
+    page,
+  }) => {
+    await page.addInitScript((value) => {
+      Object.defineProperty(navigator, 'platform', { get: () => value });
+    }, platform);
+    const editor = await selectImage(page, 'ArrowRight');
+
+    await page.keyboard.press(keys);
+
+    await expect(page.locator(CHIP)).toHaveCount(0);
+    await expect.poll(() => paragraphText(editor)).toBe('severalparagraphs');
+
+    await page.keyboard.press(undo);
+
+    await expect.poll(() => paragraphText(editor)).toBe('several[img]paragraphs');
+  });
+}
