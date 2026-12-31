@@ -694,6 +694,9 @@
   max-height: calc(100% - 40px);
   overflow-y: auto;
 
+  /* Firefox leaves a control that shows one pixel where it is. */
+  scroll-padding: 20px;
+
   /* Text with no colour of its own, such as a hint, would take the host page's. */
   color: var(--lexic-text-color);
   box-shadow: 0 4px 15px rgb(0 0 0 / 10%);

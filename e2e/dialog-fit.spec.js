@@ -35,6 +35,28 @@ for (const [width, height] of [
   });
 }
 
+// Firefox and WebKit do not scroll to a control that already shows in part.
+test.describe('with the keyboard in a 320x256 window', () => {
+  test.use({ viewport: { width: 320, height: 256 } });
+
+  for (const name of ['Insert Link', 'Insert Image', 'Insert Table']) {
+    test(`${name}: the control with the focus is fully in view`, async ({ page }) => {
+      await openDialog(page, name);
+      // Text so that "Insert" is enabled and a stop as well.
+      await page.locator('.link-dialog input:focus').fill('3');
+      const stops = await page.locator('.link-dialog :is(input, button):enabled:visible').count();
+
+      // Past the last control and back: Tab goes round inside the dialog.
+      for (const key of ['Tab', 'Shift+Tab']) {
+        for (let press = 0; press < stops; press += 1) {
+          await page.keyboard.press(key);
+          await expect(page.locator(':focus')).toBeInViewport({ ratio: 0.99 });
+        }
+      }
+    });
+  }
+});
+
 test.describe('in dark mode', () => {
   test.use({ colorScheme: 'dark' });
 
