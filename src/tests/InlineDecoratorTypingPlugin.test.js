@@ -12,6 +12,7 @@ import {
 import { $createImageNode, ImageNode } from '../components/ImageNode';
 import {
   $deleteSelectedInlines,
+  $insertLineBreakAfterLineBreak,
   $insertTextAfterLineBreak,
   $insertTextBesideSelectedInline,
 } from '../components/InlineDecoratorTypingPlugin';
@@ -91,7 +92,10 @@ describe('$insertTextBesideSelectedInline', () => {
 
 describe('$insertTextAfterLineBreak', () => {
   // "ab", a line break, an image, "cd", with the caret at a child offset.
-  function insertAt(offset, { withBreak = true } = {}) {
+  function insertAt(
+    offset,
+    { withBreak = true, insert = () => $insertTextAfterLineBreak('X') } = {},
+  ) {
     const editor = setUp();
     let handled;
     let result;
@@ -105,7 +109,7 @@ describe('$insertTextAfterLineBreak', () => {
         );
         $getRoot().clear().append(paragraph);
         paragraph.select(offset, offset);
-        handled = $insertTextAfterLineBreak('X');
+        handled = insert();
         result = paragraph
           .getChildren()
           .map((n) => ({ image: '[img]', linebreak: '[br]' })[n.getType()] ?? n.getTextContent())
@@ -118,6 +122,20 @@ describe('$insertTextAfterLineBreak', () => {
 
   it('inserts between the line break and the image', () => {
     expect(insertAt(2)).toEqual([true, 'ab[br]X[img]cd']);
+  });
+
+  it('inserts a second line break after the first one (#234)', () => {
+    expect(insertAt(2, { insert: $insertLineBreakAfterLineBreak })).toEqual([
+      true,
+      'ab[br][br][img]cd',
+    ]);
+  });
+
+  it('leaves a line break elsewhere to Lexical', () => {
+    expect(insertAt(1, { insert: $insertLineBreakAfterLineBreak })).toEqual([
+      false,
+      'ab[br][img]cd',
+    ]);
   });
 
   it('leaves a caret with no line break before it to the browser', () => {
