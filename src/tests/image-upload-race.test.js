@@ -51,6 +51,17 @@ describe('image uploads that end late', () => {
     expect(urlField()).toHaveValue('https://example.com/b.png');
   });
 
+  it('a second file takes the first address away until its own is there', async () => {
+    const user = await setup();
+    await choose(user, 'a.png');
+    await end(0, 'https://example.com/a.png');
+    await choose(user, 'b.png');
+    expect(urlField()).toHaveValue('');
+    expect(screen.getByRole('button', { name: 'Insert' })).toBeDisabled();
+    await end(1, 'https://example.com/b.png');
+    expect(urlField()).toHaveValue('https://example.com/b.png');
+  });
+
   it('a URL typed by hand is not replaced', async () => {
     const user = await setup();
     await choose(user, 'a.png');

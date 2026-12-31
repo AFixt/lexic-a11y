@@ -127,6 +127,8 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
         setUploadMessage(t('imageUploadInvalidType'));
         return;
       }
+      // The address of an earlier image must not go in with this one's alt text.
+      setImageUrl('');
       setUploadStatus('uploading');
       setUploadMessage(t('imageUploading'));
       try {
