@@ -458,7 +458,9 @@ export default function Editor({
             {initialValue ? (
               <InitialContentPlugin html={initialValue} keepFormatting={keeps} />
             ) : null}
+            {/* A moved caret is no edit: it must not mark a host's form as changed (#268). */}
             <OnChangePlugin
+              ignoreSelectionChange
               onChange={(editorState, editor) => {
                 editorState.read(() => {
                   const serialized = serializeContent(editor, outputFormat, keeps);
