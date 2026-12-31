@@ -1,6 +1,7 @@
 // InlineDecoratorTypingPlugin.js
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import {
+  $createNodeSelection,
   $createParagraphNode,
   $createRangeSelection,
   $getNearestNodeFromDOMNode,
@@ -12,6 +13,7 @@ import {
   $isRangeSelection,
   $isTextNode,
   $setSelection,
+  CLICK_COMMAND,
   COMMAND_PRIORITY_CRITICAL,
   COMMAND_PRIORITY_HIGH,
   COPY_COMMAND,
@@ -228,6 +230,20 @@ function $deleteSelectedRules() {
   return true;
 }
 
+// A second click on a selected rule keeps it selected. Lexical would select
+// nothing, and in Chromium the next key then acts at the start of the document.
+function $keepClickedRule({ target, shiftKey }) {
+  const rules = $getSelectedRules();
+  const node = $getNearestNodeFromDOMNode(target);
+  if (!rules.some((rule) => rule.is(node))) return false;
+  // Shift and a click take one rule out of several.
+  if (shiftKey && rules.length > 1) return false;
+  const only = $createNodeSelection();
+  only.add(node.getKey());
+  $setSelection(only);
+  return true;
+}
+
 const $deleteSelectedNodes = () => $deleteSelectedInlines() || $deleteSelectedRules();
 
 /**
@@ -295,7 +311,9 @@ function registerSelectedImageKeys(editor, leftwardRef) {
     },
     COMMAND_PRIORITY_HIGH,
   );
+  const offClick = editor.registerCommand(CLICK_COMMAND, $keepClickedRule, COMMAND_PRIORITY_HIGH);
   return () => {
+    offClick();
     offCut();
     offType();
     offEnter();

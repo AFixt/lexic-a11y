@@ -7,7 +7,12 @@ test.use({ hasTouch: true });
 const EDITOR = '.editor-input';
 const text = (value) => ({ type: 'text', version: 1, text: value });
 const paragraph = (...children) => ({ type: 'paragraph', version: 1, children });
-const IMAGE = { type: 'image', version: 1, src: '/missing.png', alt: 'Chart', decorative: false };
+const IMAGE = { type: 'image', version: 1, src: '/chart.png', alt: 'Chart', decorative: false };
+// A one-pixel PNG.
+/* eslint-disable no-secrets/no-secrets */
+const PIXEL =
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+/* eslint-enable no-secrets/no-secrets */
 const STATE = {
   root: {
     type: 'root',
@@ -22,6 +27,10 @@ const STATE = {
 
 // Loaded as editor state: WebKit cannot load an image from initial HTML (#219).
 async function load(page) {
+  // A picture that loads: a missing one is at times drawn with no size.
+  await page.route('**/chart.png', (route) =>
+    route.fulfill({ contentType: 'image/png', body: Buffer.from(PIXEL, 'base64') }),
+  );
   await page.goto('/');
   const editor = page.locator(EDITOR);
   await expect(editor).toBeVisible();
@@ -29,6 +38,8 @@ async function load(page) {
     const lexical = root.__lexicalEditor;
     lexical.setEditorState(lexical.parseEditorState(value));
   }, STATE);
+  await page.addStyleTag({ content: `${EDITOR} img { width: 40px; height: 20px; }` });
+  await expect(page.locator(`${EDITOR} img`)).toBeVisible();
 }
 
 const selectedNodes = (page) =>
@@ -39,9 +50,9 @@ const selectedNodes = (page) =>
 // A click selects a rule. An image is reached with the arrow keys.
 async function select(page, element) {
   const target = page.locator(`${EDITOR} ${element}`);
-  if (element === 'hr') return target.click();
+  if (element === 'hr') return target.click({ delay: 100 });
   const box = await target.boundingBox();
-  await target.click({ position: { x: box.width - 3, y: box.height / 2 } });
+  await target.click({ position: { x: box.width - 3, y: box.height / 2 }, delay: 100 });
   await page.keyboard.press('ArrowLeft');
 }
 
