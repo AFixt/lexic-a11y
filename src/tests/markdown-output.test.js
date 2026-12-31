@@ -44,6 +44,22 @@ describe('Markdown output', () => {
       '[Home \\[1\\]](https://example.com/)',
     ],
     [
+      'an alt text of two lines on one',
+      '<p><a href="https://example.com/"><img src="/a.png" alt="a&#10;- b"></a></p>',
+      '[a - b](https://example.com/)',
+    ],
+    [
+      'an alt text with a backtick',
+      '<p><a href="https://example.com/"><img src="/a.png" alt="a ` b"></a></p>',
+      '[a \\` b](https://example.com/)',
+    ],
+    [
+      'no HTML from an alt text',
+      '<p><a href="https://example.com/"><img src="/a.png" alt="&lt;img src=x&gt;"></a></p>',
+      '[\\<img src=x>](https://example.com/)',
+    ],
+    ['the space of a link with no name', '<p>a<a href="https://example.com/"> </a>b</p>', 'a b'],
+    [
       'no link when it would have no name',
       '<p>a<a href="https://example.com/"><img src="/a.png" alt=""></a></p>',
       'a',

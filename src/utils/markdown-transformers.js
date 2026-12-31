@@ -65,14 +65,17 @@ const escapeTitle = (title) =>
     .replace(/["\\[\]<]/g, '\\$&')
     .replace(ENTITY_START, '&amp;');
 
+// Not seen in the editor either, so escaped like a title: it may hold no HTML.
 const altText = (link) =>
-  link
-    .getChildren()
-    .filter($isImageNode)
-    .map((image) => image.getAltText())
-    .join(' ')
+  escapeTitle(
+    link
+      .getChildren()
+      .filter($isImageNode)
+      .map((image) => image.getAltText())
+      .join(' '),
+  )
     .trim()
-    .replace(/[[\]\\]/g, '\\$&');
+    .replace(/`/g, '\\`');
 
 /**
  * LINK, but a URL that isSafeUrl refuses is left out of the Markdown and only
@@ -87,7 +90,8 @@ export const SAFE_LINK = {
     const title = node.getTitle();
     // A link needs a name: an image's alt text when it holds no other text.
     const text = node.getTextContent().trim() ? node.getTextContent() : altText(node);
-    if (!text) return '';
+    // With no name it is no link, but a space in it still keeps words apart.
+    if (!text) return node.getTextContent();
     const link = `[${text}](${escapeUrl(node.getURL())}${title ? ` "${escapeTitle(title)}"` : ''})`;
     // As LINK does: text styles only when the link holds a single text node.
     const child = node.getFirstChild();
