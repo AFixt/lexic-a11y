@@ -1,0 +1,68 @@
+// Loading HTML keeps apart the words that the HTML shows apart (#247), with the
+// real Lexical nodes.
+import { render, waitFor } from '@testing-library/react';
+import { I18nextProvider } from 'react-i18next';
+
+import Editor from '../components/Editor';
+import { parseHtml } from '../utils/html-to-nodes';
+import i18n from '../utils/i18n';
+
+// The output's text, with a `|` at every line break and block end.
+async function words(initialValue) {
+  const onContentChange = jest.fn();
+  render(
+    <I18nextProvider i18n={i18n}>
+      <Editor initialValue={`${initialValue}<p>END</p>`} onContentChange={onContentChange} />
+    </I18nextProvider>,
+  );
+  await waitFor(() => expect(onContentChange.mock.lastCall?.[0]).toContain('END'));
+  const html = onContentChange.mock.lastCall[0]
+    .replace(/<br>|<\/(p|li|td|th|h\d|div)>/g, '|')
+    .replace(/<img[^>]*>/g, '[image]')
+    .replace(/<[^>]+>/g, '');
+  return html.replace(/\|+/g, '|').replace(/\|?END\|?$/, '');
+}
+
+describe('joined words', () => {
+  it.each([
+    ['paragraphs in a list item', '<ul><li><p>one</p><p>two</p></li></ul>', 'one|two'],
+    ['text around a nested list', '<ul><li>one<ul><li>in</li></ul>two</li></ul>', 'one|two|in'],
+    ['a description list', '<dl><dt>Term</dt><dd>Text</dd></dl>', 'Term|Text'],
+    ['a div in a div', '<div>one<div>two</div></div>', 'one|two'],
+    ['divs in a cell', '<table><tr><td><div>one</div><div>two</div></td></tr></table>', 'one|two'],
+    ['sibling divs', '<div>one</div>\n<div>two</div>', 'one|two'],
+    ['spaces around an image', '<p>see <img src="/a.png" alt="x"> here</p>', 'see [image] here'],
+    [
+      'spaces around a linked image',
+      '<p>see <a href="https://example.com"><img src="/a.png" alt="x"></a> here</p>',
+      'see [image] here',
+    ],
+    [
+      'a space between bold text and an image',
+      '<p><b>see</b> <img src="/a.png" alt="x"></p>',
+      'see [image]',
+    ],
+  ])('keeps %s', async (_what, html, expected) => {
+    expect(await words(html)).toBe(expected);
+  });
+
+  it.each([
+    '<p>one</p>\n<p>two</p>',
+    '<div><p>one</p></div>',
+    '<ul><li><p>one</p></li></ul>',
+    '<ul>\n<li>one</li>\n<li><p>two</p></li>\n</ul>',
+    '<ul><li>one<ul><li>in</li></ul></li></ul>',
+    '<pre><div>one</div>two</pre>',
+  ])('adds no line break to %j', (html) => {
+    expect(parseHtml(html).body.querySelector('br')).toBeNull();
+  });
+});
+
+it('adds no empty line between two lists in one item', () => {
+  const html = '<ul><li>a<ul><li>b</li></ul><ol><li>c</li></ol></li></ul>';
+  expect(parseHtml(html).body.querySelector('br')).toBeNull();
+});
+
+it('takes an attribute name that setAttribute refuses', () => {
+  expect(() => parseHtml('<div @click="x">one</div>')).not.toThrow();
+});

@@ -52,7 +52,26 @@ const DROPPED_TAGS = new Set([
 ]);
 
 // Block-ish containers mapped to <p> so their text keeps block structure
-const BLOCK_TO_PARAGRAPH = new Set(['DIV', 'SECTION', 'ARTICLE', 'ASIDE', 'HEADER', 'FOOTER']);
+const BLOCK_TO_PARAGRAPH = new Set([
+  'DIV',
+  'SECTION',
+  'ARTICLE',
+  'ASIDE',
+  'HEADER',
+  'FOOTER',
+  'NAV',
+  'MAIN',
+  'ADDRESS',
+  'FIGCAPTION',
+  // Unwrapped, their words would join: description lists and table cells (#247).
+  'DT',
+  'DD',
+  'CAPTION',
+  'TD',
+  'TH',
+]);
+
+const HOLDS_BLOCK = 'p,h1,h2,h3,h4,h5,h6,ul,ol,li,blockquote,pre,hr';
 
 const SAFE_HREF = /^(https?:|mailto:|tel:|\/|#)/i;
 
@@ -116,11 +135,24 @@ function sanitizeElement(element, doc) {
   }
 
   if (BLOCK_TO_PARAGRAPH.has(tag)) {
-    const p = doc.createElement('p');
-    while (element.firstChild) {
-      p.appendChild(element.firstChild);
-    }
-    element.replaceWith(p);
+    // A paragraph cannot hold a block: wrap only the runs of text beside one.
+    let p = null;
+    Array.from(element.childNodes).forEach((child) => {
+      if (
+        child.nodeType === 1 &&
+        (child.matches(HOLDS_BLOCK) || child.querySelector(HOLDS_BLOCK))
+      ) {
+        p = null;
+        return;
+      }
+      if (!p) {
+        if (child.nodeType === 3 && child.data.trim() === '') return;
+        p = doc.createElement('p');
+        child.before(p);
+      }
+      p.appendChild(child);
+    });
+    unwrap(element);
     return;
   }
 
