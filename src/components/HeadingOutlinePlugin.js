@@ -1,7 +1,7 @@
 // HeadingOutlinePlugin.js
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import { $isHeadingNode } from '@lexical/rich-text';
-import { $getNodeByKey, $getRoot } from 'lexical';
+import { $getNodeByKey, $getRoot, $isElementNode } from 'lexical';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -27,17 +27,15 @@ export function HeadingOutlinePlugin() {
     const readHeadings = (editorState) => {
       editorState.read(() => {
         const found = [];
-        $getRoot()
-          .getChildren()
-          .forEach((node) => {
-            if ($isHeadingNode(node)) {
-              found.push({
-                key: node.getKey(),
-                tag: node.getTag(),
-                text: node.getTextContent(),
-              });
-            }
-          });
+        // A heading can also sit in a list item, a quote or a table cell.
+        const visit = (node) => {
+          if ($isHeadingNode(node)) {
+            found.push({ key: node.getKey(), tag: node.getTag(), text: node.getTextContent() });
+          } else if ($isElementNode(node)) {
+            node.getChildren().forEach(visit);
+          }
+        };
+        visit($getRoot());
         setHeadings(found);
       });
     };
