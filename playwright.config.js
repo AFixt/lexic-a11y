@@ -22,6 +22,7 @@ export default defineConfig({
       testMatch: [
         'selected-image-typing.spec.js',
         'drop.spec.js',
+        'pasted-rule.spec.js',
         'dialog-focus.spec.js',
         'block-buttons.spec.js',
         'table-selection.spec.js',
@@ -35,6 +36,7 @@ export default defineConfig({
       testMatch: [
         'selected-image-typing.spec.js',
         'drop.spec.js',
+        'pasted-rule.spec.js',
         'dialog-focus.spec.js',
         'block-buttons.spec.js',
         'table-selection.spec.js',
