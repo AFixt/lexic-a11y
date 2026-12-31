@@ -22,6 +22,12 @@ describe('sanitizePastedHtml', () => {
     expect(sanitizePastedHtml(html)).toBe('<p>Safe</p>');
   });
 
+  // The editor supports rules, so a pasted one must arrive (#281).
+  it('keeps horizontal rules, without their attributes', () => {
+    const html = '<p>One</p><hr class="x" style="color: red"><p>Two</p>';
+    expect(sanitizePastedHtml(html)).toBe('<p>One</p><hr><p>Two</p>');
+  });
+
   it('removes images and embeds', () => {
     const html = '<p>Text</p><img src="x.png" alt="x"><iframe src="https://evil.example"></iframe>';
     expect(sanitizePastedHtml(html)).toBe('<p>Text</p>');
