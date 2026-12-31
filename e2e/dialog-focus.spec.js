@@ -192,3 +192,26 @@ test('shortcuts do nothing from inside a dialog', async ({ page }) => {
   await page.keyboard.press('Control+d');
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
+
+test('keys in the help leave the text behind it alone', async ({ page }) => {
+  await open(page);
+  const help = page.getByRole('dialog', { name: 'Editor Shortcuts' });
+  const close = help.getByRole('button', { name: 'Close documentation' });
+
+  await selectFirstWord(page);
+  const text = await page.locator(EDITOR).innerText();
+  await page.keyboard.press('Control+d');
+  await expect(close).toBeFocused();
+  for (const key of ['Control+x', 'Control+b', 'Backspace', 'z', 'Control+a']) {
+    await page.keyboard.press(key);
+  }
+  await expect(page.locator(EDITOR)).toHaveText(text, { useInnerText: true });
+  await expect(close).toBeFocused();
+
+  // The selection comes back: typing replaces the word that was selected.
+  await page.keyboard.press('Escape');
+  await expect(page.locator(EDITOR)).toBeFocused();
+  await page.keyboard.type('omega');
+  await expect(page.locator(EDITOR)).toContainText('omega');
+  await expect(page.locator(EDITOR)).not.toContainText('alpha');
+});

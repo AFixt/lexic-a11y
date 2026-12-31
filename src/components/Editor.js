@@ -223,13 +223,23 @@ function DocsDialog({ onClose, children }) {
   // The text area or the help button: whichever opened it. Read at the first
   // render, because StrictMode runs the effect again with the focus moved.
   const [opener] = useState(() => document.activeElement);
+  const [selected] = useState(() => {
+    const { anchorNode, anchorOffset, focusNode, focusOffset } = getSelection();
+    return anchorNode && [anchorNode, anchorOffset, focusNode, focusOffset];
+  });
   useEffect(() => {
     ref.current.querySelector('button').focus();
+    // The selection moves too: left in the text, Ctrl+X and typing would change it.
+    getSelection().collapse(ref.current, 0);
     return () => {
       // The focus is on the body once the overlay is gone, unless the user put it elsewhere.
-      if (document.activeElement === document.body) opener.focus();
+      if (document.activeElement === document.body) {
+        // In this order: a selection in the text takes the focus with it.
+        if (selected) getSelection().setBaseAndExtent(...selected);
+        opener.focus();
+      }
     };
-  }, [opener]);
+  }, [opener, selected]);
   return (
     <div
       className="editor-docs-overlay"
