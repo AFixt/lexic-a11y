@@ -17,10 +17,11 @@ async function words(initialValue) {
   );
   await waitFor(() => expect(onContentChange.mock.lastCall?.[0]).toContain('END'));
   const html = onContentChange.mock.lastCall[0]
-    .replace(/<br>|<\/(p|li|td|th|h\d|div)>/g, '|')
+    // A nested list sits inside its item, so its start ends the item's text.
+    .replace(/<br>|<\/(p|li|td|th|h\d|div)>|(?=<[ou]l)/g, '|')
     .replace(/<img[^>]*>/g, '[image]')
     .replace(/<[^>]+>/g, '');
-  return html.replace(/\|+/g, '|').replace(/\|?END\|?$/, '');
+  return html.replace(/\|+/g, '|').replace(/^\||\|?END\|?$/g, '');
 }
 
 describe('joined words', () => {
