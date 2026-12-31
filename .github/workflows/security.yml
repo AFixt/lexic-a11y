@@ -182,8 +182,7 @@ jobs:
       # into that image; the step prints its age and warns past DC_MAX_AGE_DAYS.
       # To bump: take the current digest
       # (`docker buildx imagetools inspect owasp/dependency-check-action:latest`),
-      # then verify locally that the repo still exits 0, and that it exits 15
-      # with an empty suppression file (braces must fire).
+      # then verify locally that the repo still exits 0.
       #
       # The gate: exit 15 on any finding with CVSS >= 7. Reviewed findings go in
       # .dependency-check-suppressions.xml, each with a reason, the reviewer
