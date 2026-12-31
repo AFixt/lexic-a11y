@@ -20,12 +20,16 @@ export default defineConfig({
     {
       name: 'firefox',
       testMatch: [
+        'own-clipboard.spec.js',
         'selected-image-typing.spec.js',
+        'tap-after-selection.spec.js',
         'drop.spec.js',
+        'pasted-rule.spec.js',
         'dialog-focus.spec.js',
         'block-buttons.spec.js',
         'table-selection.spec.js',
         'dialog-fit.spec.js',
+        'selected-rule-keys.spec.js',
         'visible-focus.spec.js',
       ],
       use: { ...devices['Desktop Firefox'] },
@@ -33,12 +37,16 @@ export default defineConfig({
     {
       name: 'webkit',
       testMatch: [
+        'own-clipboard.spec.js',
         'selected-image-typing.spec.js',
+        'tap-after-selection.spec.js',
         'drop.spec.js',
+        'pasted-rule.spec.js',
         'dialog-focus.spec.js',
         'block-buttons.spec.js',
         'table-selection.spec.js',
         'dialog-fit.spec.js',
+        'selected-rule-keys.spec.js',
         'visible-focus.spec.js',
       ],
       use: { ...devices['Desktop Safari'] },
