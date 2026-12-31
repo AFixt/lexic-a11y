@@ -100,7 +100,7 @@
       "@afixt/afixt-tests": "1.28.4"
     },
     "markdownlint-cli2": {
-      "js-yaml": "4.3.2",
+      "js-yaml": "4.3.3",
       "markdown-it": "14.3.4"
     },
     "rollup-plugin-terser": {
