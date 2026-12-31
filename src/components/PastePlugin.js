@@ -16,6 +16,10 @@ import { sanitizePastedHtml } from '../utils/sanitize-html';
 // Lexical. The value is new for each drag, so another page cannot supply it.
 const DRAG_MARK = 'application/x-lexic-a11y-drag';
 
+// Lexical's own clipboard format. Another page can write it, so it is taken
+// only when it is exactly what this editor last put on the clipboard (#282).
+const LEXICAL_TYPE = 'application/x-lexical-editor';
+
 // Sanitize HTML and insert it at the selection. Falls back to the plain text, so
 // the content is never lost. Must run inside an editor update.
 function $insertSanitized(editor, html, text) {
@@ -62,11 +66,72 @@ function $insertTransferred(editor, event) {
   return true;
 }
 
+/**
+ * Paste what the editor itself copied or cut, with its images and tables. Must
+ * be called from the paste command.
+ * @param {object} editor the Lexical editor
+ * @param {ClipboardEvent} event the paste
+ * @param {{json: string, html: string}|null} own what was copied
+ * @returns {boolean|null} what the command returns, or null for other content
+ */
+function pasteOwnCopy(editor, event, own) {
+  if (!own) return null;
+  const json = event.clipboardData.getData(LEXICAL_TYPE);
+  // Unhandled, so that Lexical takes it.
+  if (json === own.json) return false;
+  // Firefox keeps only the HTML and the text: compare those, and hand Lexical
+  // the JSON kept here.
+  // Some systems wrap clipboard HTML, with comments around the copied part.
+  const html = event.clipboardData.getData('text/html');
+  const part = /<!--StartFragment-->([\s\S]*)<!--EndFragment-->/.exec(html)?.[1] ?? html;
+  if (json || part !== own.html) return null;
+  event.preventDefault();
+  const clipboardData = { getData: (type) => (type === LEXICAL_TYPE ? own.json : '') };
+  editor.dispatchCommand(PASTE_COMMAND, { clipboardData, preventDefault() {} });
+  return true;
+}
+
+// What this editor last copied or cut, or null. Listens above the editor, so
+// that Lexical has written the clipboard by then.
+function useOwnCopy(editor) {
+  const ownRef = useRef(null);
+
+  useEffect(() => {
+    const remember = (event) => {
+      const root = editor.getRootElement();
+      // The path, not the target: a cut has removed the target by now.
+      if (root && event.composedPath().includes(root)) {
+        const json = event.clipboardData?.getData(LEXICAL_TYPE);
+        ownRef.current = json ? { json, html: event.clipboardData.getData('text/html') } : null;
+      }
+    };
+    let host = null;
+    const listen = (method) => {
+      host?.[method]('copy', remember);
+      host?.[method]('cut', remember);
+    };
+    const offRoot = editor.registerRootListener((rootElement) => {
+      listen('removeEventListener');
+      // The document, or the shadow root that holds the editor
+      host = rootElement ? rootElement.getRootNode() : null;
+      listen('addEventListener');
+    });
+    return () => {
+      listen('removeEventListener');
+      offRoot();
+    };
+  }, [editor]);
+
+  return ownRef;
+}
+
 // Sanitizes pasted, dropped and yanked HTML to the editor's supported node set,
-// and provides a paste-as-plain-text path via Ctrl/Cmd+Shift+V.
+// and provides a paste-as-plain-text path via Ctrl/Cmd+Shift+V. Content copied
+// or cut in this editor is pasted whole.
 export function PastePlugin() {
   const [editor] = useLexicalComposerContext();
   const plainTextNextRef = useRef(false);
+  const ownCopyRef = useOwnCopy(editor);
 
   // Track Ctrl/Cmd+Shift+V so the next paste is treated as plain text.
   // Scope the listener to the editor root so the shortcut only arms this editor.
@@ -151,12 +216,15 @@ export function PastePlugin() {
         const asPlainText = plainTextNextRef.current;
         plainTextNextRef.current = false;
 
+        const ownResult = asPlainText ? null : pasteOwnCopy(editor, event, ownCopyRef.current);
+        if (ownResult !== null) return ownResult;
+
         // Plain-text path: explicit Ctrl/Cmd+Shift+V, or no HTML available
         if (asPlainText || !html) {
           if (!text) {
             // With Lexical's JSON format alone, which another page can write,
             // nothing is pasted: Lexical would import it unfiltered.
-            const onlyLexical = Boolean(clipboardData.getData('application/x-lexical-editor'));
+            const onlyLexical = Boolean(clipboardData.getData(LEXICAL_TYPE));
             if (onlyLexical) event.preventDefault();
             return onlyLexical;
           }
@@ -177,7 +245,7 @@ export function PastePlugin() {
       },
       COMMAND_PRIORITY_HIGH,
     );
-  }, [editor]);
+  }, [editor, ownCopyRef]);
 
   return null;
 }
