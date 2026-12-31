@@ -9,6 +9,10 @@ import Editor from '../components/Editor';
 import { EDITOR_FORMATS, OPT_IN_FORMATS } from '../utils/allowed-formats';
 import i18n from '../utils/i18n';
 
+// These tests type into real dialogs and took up to 5 s on a busy machine,
+// which is Jest's default limit (#235).
+jest.setTimeout(30000);
+
 // jsdom has no layout; Lexical measures the selection to scroll it into view.
 Range.prototype.getBoundingClientRect ??= () => ({ top: 0, bottom: 0, left: 0, right: 0 });
 

@@ -1,4 +1,5 @@
 import {
+  $createLineBreakNode,
   $createNodeSelection,
   $createParagraphNode,
   $createTextNode,
@@ -11,6 +12,8 @@ import {
 import { $createImageNode, ImageNode } from '../components/ImageNode';
 import {
   $deleteSelectedInlines,
+  $insertLineBreakAfterLineBreak,
+  $insertTextAfterLineBreak,
   $insertTextBesideSelectedInline,
 } from '../components/InlineDecoratorTypingPlugin';
 
@@ -83,6 +86,76 @@ describe('$insertTextBesideSelectedInline', () => {
     const editor = setUp();
     editor.update(() => $getRoot().getFirstChild().selectEnd(), { discrete: true });
     expect(insert(editor, 'Z', false)).toBe(false);
+    expect(secondParagraph(editor)).toBe('several[img]paragraphs');
+  });
+});
+
+describe('$insertTextAfterLineBreak', () => {
+  // "ab", a line break, an image, "cd", with the caret at a child offset.
+  function insertAt(
+    offset,
+    { withBreak = true, insert = () => $insertTextAfterLineBreak('X') } = {},
+  ) {
+    const editor = setUp();
+    let handled;
+    let result;
+    editor.update(
+      () => {
+        const paragraph = $createParagraphNode().append(
+          $createTextNode('ab'),
+          ...(withBreak ? [$createLineBreakNode()] : []),
+          $createImageNode({ src: 'data:,', alt: 'Paragraph break' }),
+          $createTextNode('cd'),
+        );
+        $getRoot().clear().append(paragraph);
+        paragraph.select(offset, offset);
+        handled = insert();
+        result = paragraph
+          .getChildren()
+          .map((n) => ({ image: '[img]', linebreak: '[br]' })[n.getType()] ?? n.getTextContent())
+          .join('');
+      },
+      { discrete: true },
+    );
+    return [handled, result];
+  }
+
+  it('inserts between the line break and the image', () => {
+    expect(insertAt(2)).toEqual([true, 'ab[br]X[img]cd']);
+  });
+
+  it('inserts a second line break after the first one (#234)', () => {
+    expect(insertAt(2, { insert: $insertLineBreakAfterLineBreak })).toEqual([
+      true,
+      'ab[br][br][img]cd',
+    ]);
+  });
+
+  it('leaves a line break elsewhere to Lexical', () => {
+    expect(insertAt(1, { insert: $insertLineBreakAfterLineBreak })).toEqual([
+      false,
+      'ab[br][img]cd',
+    ]);
+  });
+
+  it('leaves a caret with no line break before it to the browser', () => {
+    expect(insertAt(1, { withBreak: false })).toEqual([false, 'ab[img]cd']);
+  });
+
+  it('leaves a caret before the line break to the browser', () => {
+    expect(insertAt(1)).toEqual([false, 'ab[br][img]cd']);
+  });
+
+  it('leaves a selected image alone', () => {
+    const editor = setUp();
+    let handled;
+    editor.update(
+      () => {
+        handled = $insertTextAfterLineBreak('X');
+      },
+      { discrete: true },
+    );
+    expect(handled).toBe(false);
     expect(secondParagraph(editor)).toBe('several[img]paragraphs');
   });
 });
