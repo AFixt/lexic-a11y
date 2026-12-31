@@ -8,6 +8,7 @@ import {
   $getNodeByKey,
   $getSelection,
   $isRangeSelection,
+  $isTextNode,
   COMMAND_PRIORITY_CRITICAL,
   DELETE_CHARACTER_COMMAND,
   DELETE_LINE_COMMAND,
@@ -62,6 +63,42 @@ function $stopAtTable(selection) {
   return true;
 }
 
+// Is the caret at the very end of a block that a table follows? Deleting
+// forwards from there would take the table's first cell (#259).
+function $atEndBeforeTable(selection) {
+  if (!selection.isCollapsed()) return false;
+  let node = selection.anchor.getNode();
+  const block = node.getTopLevelElement();
+  if (!block || !$isTableNode(block.getNextSibling())) return false;
+  const end = $isTextNode(node) ? node.getTextContentSize() : node.getChildrenSize();
+  if (selection.anchor.offset !== end) return false;
+  for (; !node.is(block); node = node.getParent()) {
+    if (node.getNextSibling()) return false;
+  }
+  return true;
+}
+
+// Only spaces between the caret and the end of a block that a table follows? In
+// WebKit the word behind them is the first cell's, so remove just the spaces.
+function $dropSpacesBeforeTable({ anchor }) {
+  const node = anchor.getNode();
+  if (!$isTextNode(node) || !$isTableNode(node.getTopLevelElement()?.getNextSibling())) return;
+  const rest = node.getTextContent().slice(anchor.offset);
+  if (rest && !rest.trim() && !node.getNextSibling()) {
+    node.spliceText(anchor.offset, rest.length, '', true);
+  }
+}
+
+// Is the caret on an empty line that follows a table?
+function $onEmptyLineAfterTable(selection) {
+  const block = selection.anchor.getNode().getTopLevelElement();
+  return (
+    selection.isCollapsed() &&
+    block?.getTextContentSize() === 0 &&
+    $isTableNode(block.getPreviousSibling())
+  );
+}
+
 /**
  * Keys that Lexical's table selection handles badly. It must be mounted before
  * the table plugins, so that its commands run first.
@@ -77,9 +114,21 @@ export function TableKeysPlugin() {
       return handled;
     };
 
-    const onDeleteBackward = (isBackward) => {
+    const onDeleteCharacter = (isBackward) => {
       const selection = $getSelection();
-      return isBackward && $isRangeSelection(selection) && $stopAtTable(selection);
+      if (!$isRangeSelection(selection)) return false;
+      return isBackward ? $stopAtTable(selection) : $atEndBeforeTable(selection);
+    };
+
+    // A word or a line. On an empty line it would delete from the last cell, so
+    // it does what Backspace alone does there.
+    const onDeleteMore = (isBackward) => {
+      const selection = $getSelection();
+      if (isBackward && $isRangeSelection(selection) && $onEmptyLineAfterTable(selection)) {
+        return editor.dispatchCommand(DELETE_CHARACTER_COMMAND, true);
+      }
+      if (!isBackward && $isRangeSelection(selection)) $dropSpacesBeforeTable(selection);
+      return onDeleteCharacter(isBackward);
     };
 
     // A typed character goes to the end of the cell that the selection reached.
@@ -96,9 +145,9 @@ export function TableKeysPlugin() {
       [KEY_BACKSPACE_COMMAND, onDelete],
       [KEY_DELETE_COMMAND, onDelete],
       [KEY_DOWN_COMMAND, onKeyDown],
-      [DELETE_CHARACTER_COMMAND, onDeleteBackward],
-      [DELETE_WORD_COMMAND, onDeleteBackward],
-      [DELETE_LINE_COMMAND, onDeleteBackward],
+      [DELETE_CHARACTER_COMMAND, onDeleteCharacter],
+      [DELETE_WORD_COMMAND, onDeleteMore],
+      [DELETE_LINE_COMMAND, onDeleteMore],
     ].map(([command, handler]) =>
       editor.registerCommand(command, handler, COMMAND_PRIORITY_CRITICAL),
     );
