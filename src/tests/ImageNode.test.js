@@ -1,3 +1,6 @@
+import { useLexicalNodeSelection } from '@lexical/react/useLexicalNodeSelection';
+import { render } from '@testing-library/react';
+
 import { $createImageNode, $isImageNode, ImageNode } from '../components/ImageNode';
 
 // DecoratorNode needs an active editor in real Lexical; a plain class is
@@ -8,6 +11,10 @@ jest.mock('lexical', () => ({
       this.__key = key;
     }
   },
+}));
+
+jest.mock('@lexical/react/useLexicalNodeSelection', () => ({
+  useLexicalNodeSelection: jest.fn(() => [false]),
 }));
 
 describe('ImageNode', () => {
@@ -49,18 +56,26 @@ describe('ImageNode', () => {
 
   it('renders decorative images with alt="" and role="presentation"', () => {
     const node = $createImageNode({ src: 'x.png', alt: '', decorative: true });
-    const rendered = node.decorate();
+    const img = render(node.decorate()).container.querySelector('img');
 
-    expect(rendered.props.alt).toBe('');
-    expect(rendered.props.role).toBe('presentation');
+    expect(img.getAttribute('alt')).toBe('');
+    expect(img.getAttribute('role')).toBe('presentation');
+  });
+
+  it('marks a selected image', () => {
+    useLexicalNodeSelection.mockReturnValueOnce([true]);
+    const node = $createImageNode({ src: 'x.png', alt: 'Chart' });
+
+    expect(render(node.decorate()).container.querySelector('img').className).toBe('selected');
   });
 
   it('renders meaningful images with their alt text', () => {
     const node = $createImageNode({ src: 'x.png', alt: 'Chart of Q3 sales' });
-    const rendered = node.decorate();
+    const img = render(node.decorate()).container.querySelector('img');
 
-    expect(rendered.props.alt).toBe('Chart of Q3 sales');
-    expect(rendered.props.role).toBeUndefined();
+    expect(img.getAttribute('alt')).toBe('Chart of Q3 sales');
+    expect(img.hasAttribute('role')).toBe(false);
+    expect(img.hasAttribute('class')).toBe(false);
   });
 
   it('imports <img> elements, treating missing alt as decorative', () => {
