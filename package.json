@@ -195,7 +195,7 @@
     {
       "name": "CJS bundle (no stylesheet; Node cannot require CSS)",
       "path": "dist/index.js",
-      "limit": "112 KB"
+      "limit": "113 KB"
     }
   ],
   "browserslist": {

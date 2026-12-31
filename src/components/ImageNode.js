@@ -1,4 +1,5 @@
 // ImageNode.js
+import { useLexicalNodeSelection } from '@lexical/react/useLexicalNodeSelection';
 import { DecoratorNode } from 'lexical';
 
 // Convert a pasted/imported <img> element into an ImageNode. Images without
@@ -100,11 +101,28 @@ export class ImageNode extends DecoratorNode {
   }
 
   decorate() {
-    if (this.__decorative) {
-      return <img src={this.__src} alt="" role="presentation" />;
-    }
-    return <img src={this.__src} alt={this.__alt} />;
+    return (
+      <EditorImage
+        nodeKey={this.__key}
+        src={this.__src}
+        alt={this.getAltText()}
+        decorative={this.__decorative}
+      />
+    );
   }
+}
+
+// A selected image has no caret: the class outlines it (#276).
+function EditorImage({ nodeKey, src, alt, decorative }) {
+  const [selected] = useLexicalNodeSelection(nodeKey);
+  return (
+    <img
+      src={src}
+      alt={alt}
+      role={decorative ? 'presentation' : undefined}
+      className={selected ? 'selected' : undefined}
+    />
+  );
 }
 
 export function $createImageNode({ src, alt = '', decorative = false }) {
