@@ -16,11 +16,11 @@ beforeAll(() => {
 
 const HTML = '<p>s</p><hr><table><tbody><tr><td>c</td></tr></tbody></table><p>e</p>';
 
-it('puts only text and line breaks in the code block', async () => {
+const open = async (initialValue) => {
   const onContentChange = jest.fn();
   const { container } = render(
     <I18nextProvider i18n={i18n}>
-      <Editor initialValue="<pre>dst</pre>" onContentChange={onContentChange} />
+      <Editor initialValue={initialValue} onContentChange={onContentChange} />
     </I18nextProvider>,
   );
   await waitFor(() => expect(onContentChange.mock.lastCall?.[0]).toContain('dst'));
@@ -28,13 +28,20 @@ it('puts only text and line breaks in the code block', async () => {
   await act(async () => {
     root.__lexicalEditor.update(() => $getRoot().getFirstChild().selectEnd(), { discrete: true });
   });
+  return { onContentChange, root };
+};
+
+// `shift` is Ctrl+Shift+V, which pastes as plain text.
+const paste = async (root, data, shift) => {
+  if (shift) fireEvent.keyDown(root, { key: 'V', code: 'KeyV', ctrlKey: true, shiftKey: true });
   await act(async () => {
-    fireEvent.paste(root, {
-      clipboardData: {
-        getData: (type) => ({ 'text/html': HTML, 'text/plain': 's\nc\ne' })[type] ?? '',
-      },
-    });
+    fireEvent.paste(root, { clipboardData: { getData: (type) => data[type] ?? '' } });
   });
+};
+
+it('puts only text and line breaks in the code block', async () => {
+  const { onContentChange, root } = await open('<pre>dst</pre>');
+  await paste(root, { 'text/html': HTML, 'text/plain': 's\nc\ne' });
 
   await waitFor(() => expect(onContentChange.mock.lastCall[0]).toContain('e</'));
   const { body } = new DOMParser().parseFromString(onContentChange.mock.lastCall[0], 'text/html');
@@ -43,4 +50,20 @@ it('puts only text and line breaks in the code block', async () => {
   expect(code.querySelectorAll('p, hr, table')).toHaveLength(0);
   expect(code.querySelectorAll('br')).toHaveLength(2);
   expect(code.textContent).toBe('dstsce');
+});
+
+// A copied image has HTML and no text: Lexical would import it unfiltered.
+it.each([
+  ['into a code block', '<pre>dst</pre>', false],
+  ['as plain text into a paragraph', '<p>dst</p>', true],
+])('pastes nothing from HTML without text %s', async (_where, initialValue, shift) => {
+  const { onContentChange, root } = await open(initialValue);
+  await paste(root, { 'text/html': '<img src="https://example.com/a.png" alt="a">' }, shift);
+  // Typing shows the content after the paste.
+  await act(async () => {
+    root.__lexicalEditor.update(() => $getRoot().selectEnd().insertText('Z'), { discrete: true });
+  });
+
+  await waitFor(() => expect(onContentChange.mock.lastCall[0]).toContain('dstZ'));
+  expect(onContentChange.mock.lastCall[0]).not.toContain('img');
 });

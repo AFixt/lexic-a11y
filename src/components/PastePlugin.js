@@ -234,11 +234,11 @@ export function PastePlugin() {
         // Plain-text path: explicit Ctrl/Cmd+Shift+V, a code block, or no HTML
         if (asPlainText || !html) {
           if (!text) {
-            // With Lexical's JSON format alone, which another page can write,
-            // nothing is pasted: Lexical would import it unfiltered.
-            const onlyLexical = Boolean(clipboardData.getData(LEXICAL_TYPE));
-            if (onlyLexical) event.preventDefault();
-            return onlyLexical;
+            // With HTML or Lexical's JSON format alone, which another page can
+            // write, nothing is pasted: Lexical would import it unfiltered.
+            const unfiltered = Boolean(html || clipboardData.getData(LEXICAL_TYPE));
+            if (unfiltered) event.preventDefault();
+            return unfiltered;
           }
           event.preventDefault();
           editor.update(() => {
