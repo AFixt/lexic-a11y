@@ -84,6 +84,20 @@ for (const [name, block] of [
   }
 }
 
+test('typing after the help closes stays in the selected cells', async ({ page }) => {
+  await open(page);
+  await press(page, 'Shift+ArrowDown');
+  await expect.poll(() => highlighted(page)).toEqual(['h1']);
+  await press(page, 'Shift+ArrowDown');
+  await expect.poll(() => highlighted(page)).toEqual(['h1', 'c1']);
+  await press(page, 'Control+d');
+  await expect(page.getByRole('button', { name: 'Close documentation' })).toBeFocused();
+  await press(page, 'Escape');
+  await page.keyboard.type('X');
+  await expect(outside(page)).toHaveText(['a', 'zz']);
+  await expect(cells(page).filter({ hasText: 'X' })).toHaveCount(1);
+});
+
 test('Control+Delete in front of a table keeps its cells', async ({ page }) => {
   await open(page);
   await outside(page).first().click();

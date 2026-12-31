@@ -1,6 +1,6 @@
 // ToolbarPlugin.js
 import { $createCodeNode, $isCodeNode } from '@lexical/code';
-import { $isLinkNode, TOGGLE_LINK_COMMAND } from '@lexical/link';
+import { $createLinkNode, $isLinkNode, TOGGLE_LINK_COMMAND } from '@lexical/link';
 import {
   $isListItemNode,
   $isListNode,
@@ -21,8 +21,10 @@ import { INSERT_TABLE_COMMAND } from '@lexical/table';
 import {
   $createParagraphNode,
   $createRangeSelection,
+  $createTextNode,
   $getSelection,
   $insertNodes,
+  $isDecoratorNode,
   $isRangeSelection,
   $isTextNode,
   $setSelection,
@@ -40,16 +42,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { HEADING_FORMATS, TEXT_FORMATS, useAllowedFormats } from '../utils/allowed-formats';
+import { onDialogKeyDown } from '../utils/dialog-keys';
 import { isSafeUrl, sanitizeUrl } from '../utils/sanitize-url';
 
 import { $createImageNode } from './ImageNode';
 import { useTooltip } from './Tooltip';
-
-// The dialogs render inside whatever <form> hosts the editor, where Enter in a
-// field would submit that form. Buttons keep Enter, which clicks them.
-function blockImplicitSubmit(event) {
-  if (event.key === 'Enter' && event.target.tagName === 'INPUT') event.preventDefault();
-}
 
 export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFormats }) {
   const [editor] = useLexicalComposerContext();
@@ -95,7 +92,16 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
   // Alt text is required unless the image is explicitly marked decorative
   const canInsertImage = Boolean(imageUrl.trim() && (imageAlt.trim() !== '' || imageDecorative));
 
+  const toolbarRef = useRef(null);
+  // What had the focus when a dialog opened: a toolbar button or the text area.
+  const openerRef = useRef(null);
+  const returnFocus = useCallback(() => {
+    if (toolbarRef.current?.contains(openerRef.current)) openerRef.current.focus();
+    else editor.focus();
+  }, [editor]);
+
   const closeImageDialog = useCallback(() => {
+    returnFocus();
     setShowImageDialog(false);
     setImageUrl('');
     setImageAlt('');
@@ -103,7 +109,7 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
     setIsDraggingImage(false);
     setUploadStatus('idle');
     setUploadMessage('');
-  }, []);
+  }, [returnFocus]);
 
   // Run a dropped/selected file through the configured upload handler and use
   // the returned URL. The handler owns where the bytes actually go (S3, API,
@@ -163,11 +169,25 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
   const tableRowsInputRef = useRef(null);
 
   const closeTableDialog = useCallback(() => {
+    returnFocus();
     setShowTableDialog(false);
     setTableRows('3');
     setTableColumns('3');
     setTableHeaders(true);
-  }, []);
+  }, [returnFocus]);
+
+  const closeLinkDialog = useCallback(() => {
+    returnFocus();
+    setShowLinkDialog(false);
+    setLinkUrl('');
+    setLinkText('');
+  }, [returnFocus]);
+
+  // Runs before the dialog takes the focus, which it does after a delay.
+  const dialogOpen = showLinkDialog || showImageDialog || showTableDialog;
+  useEffect(() => {
+    if (dialogOpen) openerRef.current = document.activeElement;
+  }, [dialogOpen]);
 
   // Rows/columns must be positive integers within a sane bound
   const isValidTableSize = (value) => {
@@ -195,7 +215,6 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
   const [canUndo, setCanUndo] = useState(false);
   const [canRedo, setCanRedo] = useState(false);
   const [isQuoteActive, setIsQuoteActive] = useState(false);
-  const toolbarRef = useRef(null);
   const rovingIndexRef = useRef(0);
 
   // All focusable toolbar controls, in DOM order (excludes dialog controls)
@@ -474,7 +493,21 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
       const isMac = navigator.platform.toUpperCase().includes('MAC');
       const mod = isMac ? e.metaKey : e.ctrlKey;
 
-      if (!mod && e.key !== 'Escape') return;
+      if (!mod) return;
+
+      // Only keys pressed in this editor. The rest of the page keeps its own.
+      const toolbar = toolbarRef.current;
+      const from = e.composedPath()[0];
+      const inside = [
+        toolbar,
+        editor.getRootElement(),
+        toolbar?.closest('.lexical-accessible-editor'),
+      ];
+      if (!inside.some((element) => element?.contains(from))) return;
+      // Behind an open dialog the document stays as it is. In the help, its own
+      // key still closes it.
+      if (from.closest?.('.link-dialog')) return;
+      if (from.closest?.('.editor-docs-content') && e.key.toLowerCase() !== 'd') return;
 
       // Basic formatting shortcuts.
       // NOTE: Ctrl/Cmd+B, +I, and +U are intentionally NOT handled here —
@@ -608,7 +641,7 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
       KEY_ESCAPE_COMMAND,
       () => {
         if (showLinkDialog) {
-          setShowLinkDialog(false);
+          closeLinkDialog();
           return true;
         }
         if (showImageDialog) {
@@ -626,6 +659,7 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
   }, [
     editor,
     showLinkDialog,
+    closeLinkDialog,
     showImageDialog,
     closeImageDialog,
     showTableDialog,
@@ -1634,7 +1668,8 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
           onClick={() => setShowDocs((prevState) => !prevState)}
           aria-label={t('showHelp')}
           {...getTriggerProps('showHelp', `${t('showHelp')} (${modKey}+D)`)}
-          aria-pressed={showDocs}
+          aria-haspopup="dialog"
+          aria-expanded={showDocs}
           className={`docs-button ${showDocs ? 'active' : ''}`}
         >
           <svg
@@ -1665,15 +1700,10 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
             // Close only on a genuine backdrop click, not on clicks that
             // bubble up from the dialog contents (e.g. focusing the URL field).
             if (e.target === e.currentTarget) {
-              setShowLinkDialog(false);
+              closeLinkDialog();
             }
           }}
-          onKeyDown={(e) => {
-            blockImplicitSubmit(e);
-            if (e.key === 'Escape') {
-              setShowLinkDialog(false);
-            }
-          }}
+          onKeyDown={(e) => onDialogKeyDown(e, closeLinkDialog)}
           role="presentation"
         >
           <div
@@ -1727,19 +1757,7 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
                     {t('removeLink')}
                   </button>
                 ) : null}
-                <button
-                  type="button"
-                  className="cancel-button"
-                  onClick={() => {
-                    setShowLinkDialog(false);
-                    // Return focus to the editor when the dialog closes
-                    editor.focus();
-                    setTimeout(() => {
-                      setLinkUrl('');
-                      setLinkText('');
-                    }, 50);
-                  }}
-                >
+                <button type="button" className="cancel-button" onClick={closeLinkDialog}>
                   {t('cancel')}
                 </button>
                 <button
@@ -1779,45 +1797,43 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
                             }
                           }
                           const selection = $getSelection();
-                          if ($isRangeSelection(selection)) {
-                            const existingLink = findLinkNode(selection.anchor.getNode());
-                            if (existingLink) {
-                              // Editing in place: select the existing link's contents so
-                              // TOGGLE_LINK updates its URL rather than duplicating text.
-                              existingLink.select(0, existingLink.getChildrenSize());
-                              editor.dispatchCommand(TOGGLE_LINK_COMMAND, {
-                                url: safeUrl,
-                                target: '_blank',
-                              });
-                            } else if (linkText && selection.isCollapsed()) {
-                              // If there's link text but no selection, insert the text with the link
-                              selection.insertText(linkText);
-                              // Need to get selection again after text insertion
-                              const updatedSelection = $getSelection();
-                              if ($isRangeSelection(updatedSelection)) {
-                                updatedSelection.modify('backward', linkText.length, 'character');
-                                editor.dispatchCommand(TOGGLE_LINK_COMMAND, {
-                                  url: safeUrl,
-                                  target: '_blank',
-                                });
+                          if (!$isRangeSelection(selection)) return;
+                          const link = { url: safeUrl, target: '_blank' };
+                          const existingLink = findLinkNode(selection.anchor.getNode());
+                          const shown = (existingLink ?? selection).getTextContent();
+                          // The Text field, when it says something else than the document.
+                          const text =
+                            linkText && linkText !== shown ? $createTextNode(linkText) : null;
+                          if (existingLink) {
+                            // Edit in place. Toggling the whole link changes its URL.
+                            if (text) {
+                              text.setFormat(existingLink.getFirstDescendant()?.getFormat?.() ?? 0);
+                              // Append first: an emptied link removes itself.
+                              // An image in the link is no text: it stays.
+                              const old = existingLink.getChildren();
+                              old[0].insertBefore(text);
+                              for (const child of old) {
+                                if (!$isDecoratorNode(child)) child.remove();
                               }
-                            } else {
-                              // Apply link to the current selection
-                              editor.dispatchCommand(TOGGLE_LINK_COMMAND, {
-                                url: safeUrl,
-                                target: '_blank',
-                              });
                             }
+                            existingLink.select(0, existingLink.getChildrenSize());
+                          } else if (text) {
+                            text.setFormat(selection.format);
+                            const node = $createLinkNode(safeUrl, {
+                              target: '_blank',
+                              rel: 'noreferrer',
+                            }).append(text);
+                            selection.insertNodes([node]);
+                            return;
                           }
+                          editor.dispatchCommand(TOGGLE_LINK_COMMAND, link);
                         });
                         savedLinkSelectionRef.current = null;
                         setLinkUrl('');
                         setLinkText('');
                       }, 50);
                     } else {
-                      setShowLinkDialog(false);
-                      setLinkUrl('');
-                      setLinkText('');
+                      closeLinkDialog();
                     }
                   }}
                   disabled={!isSafeUrl(linkUrl)}
@@ -1839,12 +1855,7 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
               closeImageDialog();
             }
           }}
-          onKeyDown={(e) => {
-            blockImplicitSubmit(e);
-            if (e.key === 'Escape') {
-              closeImageDialog();
-            }
-          }}
+          onKeyDown={(e) => onDialogKeyDown(e, closeImageDialog)}
           role="presentation"
         >
           <div
@@ -1978,12 +1989,7 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
               closeTableDialog();
             }
           }}
-          onKeyDown={(e) => {
-            blockImplicitSubmit(e);
-            if (e.key === 'Escape') {
-              closeTableDialog();
-            }
-          }}
+          onKeyDown={(e) => onDialogKeyDown(e, closeTableDialog)}
           role="presentation"
         >
           <div
