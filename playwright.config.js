@@ -22,6 +22,7 @@ export default defineConfig({
       testMatch: [
         'own-clipboard.spec.js',
         'selected-image-typing.spec.js',
+        'tap-after-selection.spec.js',
         'drop.spec.js',
         'pasted-rule.spec.js',
         'dialog-focus.spec.js',
@@ -38,6 +39,7 @@ export default defineConfig({
       testMatch: [
         'own-clipboard.spec.js',
         'selected-image-typing.spec.js',
+        'tap-after-selection.spec.js',
         'drop.spec.js',
         'pasted-rule.spec.js',
         'dialog-focus.spec.js',

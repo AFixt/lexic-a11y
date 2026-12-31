@@ -104,6 +104,27 @@ async function pastedHtml(page) {
   return page.evaluate(() => window.pastedHtml);
 }
 
+// A second click selected nothing, and the next key then acted at the start of
+// the text (#293).
+for (const [way, secondClick] of [
+  ['a double click', (rule) => rule.dblclick({ delay: 100 })],
+  [
+    'a second click',
+    async (rule) => {
+      await rule.click({ delay: 100 });
+      await rule.page().waitForTimeout(700);
+      await rule.click({ delay: 100 });
+    },
+  ],
+]) {
+  test(`Delete after ${way} on a rule removes the rule and no text`, async ({ page }) => {
+    await loadHtml(page);
+    await secondClick(page.locator(`${EDITOR} hr`));
+    await page.keyboard.press('Delete');
+    await expect.poll(() => blocks(page)).toEqual(['Title', 'start', 'after']);
+  });
+}
+
 test('cut takes the selected rule, and typing goes where it was', async ({ page }) => {
   await loadHtml(page);
   // With the caret in the text first, Lexical's own cut types at the start.
