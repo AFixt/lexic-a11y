@@ -28,6 +28,7 @@ import {
   markdownShortcutTransformers,
   useAllowedFormats,
 } from '../utils/allowed-formats';
+import { onDialogKeyDown } from '../utils/dialog-keys';
 import { HostStyleImport, keptAttributes } from '../utils/host-formatting';
 import { keptCellStyle } from '../utils/mark-host-styles';
 import { EDITOR_TRANSFORMERS } from '../utils/markdown-transformers';
@@ -212,6 +213,47 @@ function hintSeparator(index, count) {
 }
 
 /**
+ * The help overlay as a modal dialog (#245): it takes the focus, keeps it,
+ * closes on Escape and gives the focus back.
+ *
+ * @param {{ onClose: () => void, children: import('react').ReactNode }} props
+ */
+function DocsDialog({ onClose, children }) {
+  const ref = useRef(null);
+  // The text area or the help button: whichever opened it. Read at the first
+  // render, because StrictMode runs the effect again with the focus moved.
+  const [opener] = useState(() => document.activeElement);
+  useEffect(() => {
+    ref.current.querySelector('button').focus();
+    return () => {
+      // The focus is on the body once the overlay is gone, unless the user put it elsewhere.
+      if (document.activeElement === document.body) opener.focus();
+    };
+  }, [opener]);
+  return (
+    <div
+      className="editor-docs-overlay"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+      onKeyDown={(e) => onDialogKeyDown(e, onClose)}
+      role="presentation"
+    >
+      <div
+        ref={ref}
+        className="editor-docs-content"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="editor-docs-title"
+        tabIndex={-1}
+      >
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/**
  * Accessible rich-text editor.
  *
  * @param {object} props
@@ -346,61 +388,64 @@ export default function Editor({
 
   return (
     <LexicalComposer initialConfig={editorConfig}>
-      <ToolbarPlugin
-        showDocs={showDocs}
-        setShowDocs={setShowDocs}
-        onImageUpload={onImageUpload}
-        allowedFormats={allowedFormats}
-      />
-      {hasFormatControls ? <FormatControls can={can} /> : null}
+      {/* The toolbar's shortcuts act on keys pressed in here. No box of its own. */}
+      <div className="lexical-accessible-editor" style={{ display: 'contents' }}>
+        <ToolbarPlugin
+          showDocs={showDocs}
+          setShowDocs={setShowDocs}
+          onImageUpload={onImageUpload}
+          allowedFormats={allowedFormats}
+        />
+        {hasFormatControls ? <FormatControls can={can} /> : null}
 
-      <div className="editor-container">
-        <div className="editor-content-area">
-          <RichTextPlugin
-            contentEditable={
-              <ContentEditable className="editor-input" ariaLabel={t('editorContent')} />
-            }
-            placeholder={<div className="editor-placeholder">Start writing...</div>}
-            ErrorBoundary={LexicalErrorBoundary}
-          />
-          <HistoryPlugin />
-          <HorizontalRulePlugin />
-          <LinkPlugin validateUrl={isSafeUrl} />
-          <ListPlugin />
-          <MarkdownShortcutPlugin transformers={shortcutTransformers} />
-          <PastePlugin />
-          <InlineDecoratorTypingPlugin />
-          <CodeBlockExitPlugin />
-          <TablePlugin />
-          <CaptionedTablePlugin />
-          {initialValue ? (
-            <InitialContentPlugin html={initialValue} keepFormatting={keeps} />
+        <div className="editor-container">
+          <div className="editor-content-area">
+            <RichTextPlugin
+              contentEditable={
+                <ContentEditable className="editor-input" ariaLabel={t('editorContent')} />
+              }
+              placeholder={<div className="editor-placeholder">Start writing...</div>}
+              ErrorBoundary={LexicalErrorBoundary}
+            />
+            <HistoryPlugin />
+            <HorizontalRulePlugin />
+            <LinkPlugin validateUrl={isSafeUrl} />
+            <ListPlugin />
+            <MarkdownShortcutPlugin transformers={shortcutTransformers} />
+            <PastePlugin />
+            <InlineDecoratorTypingPlugin />
+            <CodeBlockExitPlugin />
+            <TablePlugin />
+            <CaptionedTablePlugin />
+            {initialValue ? (
+              <InitialContentPlugin html={initialValue} keepFormatting={keeps} />
+            ) : null}
+            <OnChangePlugin
+              onChange={(editorState, editor) => {
+                editorState.read(() => {
+                  const serialized = serializeContent(editor, outputFormat, keeps);
+                  setHtmlOutput(serialized);
+                  onContentChange(serialized);
+                });
+              }}
+            />
+            <OutputFormatSync
+              outputFormat={outputFormat}
+              keepFormatting={keeps}
+              onContentChange={onContentChange}
+            />
+          </div>
+          {accessibilityChecker ? (
+            <AccessibilityCheckPlugin checker={accessibilityChecker} />
           ) : null}
-          <OnChangePlugin
-            onChange={(editorState, editor) => {
-              editorState.read(() => {
-                const serialized = serializeContent(editor, outputFormat, keeps);
-                setHtmlOutput(serialized);
-                onContentChange(serialized);
-              });
-            }}
-          />
-          <OutputFormatSync
-            outputFormat={outputFormat}
-            keepFormatting={keeps}
-            onContentChange={onContentChange}
-          />
+          {showOutline ? <HeadingOutlinePlugin /> : null}
+          <WordCountPlugin />
         </div>
-        {accessibilityChecker ? <AccessibilityCheckPlugin checker={accessibilityChecker} /> : null}
-        {showOutline ? <HeadingOutlinePlugin /> : null}
-        <WordCountPlugin />
-      </div>
 
-      {showDocs ? (
-        <div className="editor-docs-overlay" aria-label="Editor documentation">
-          <div className="editor-docs-content">
+        {showDocs ? (
+          <DocsDialog onClose={() => setShowDocs(false)}>
             <div className="editor-docs-header">
-              <h2>Editor Shortcuts</h2>
+              <h2 id="editor-docs-title">Editor Shortcuts</h2>
               <button
                 type="button"
                 onClick={() => setShowDocs(false)}
@@ -655,9 +700,9 @@ export default function Editor({
                 </>
               ) : null}
             </div>
-          </div>
-        </div>
-      ) : null}
+          </DocsDialog>
+        ) : null}
+      </div>
     </LexicalComposer>
   );
 }
