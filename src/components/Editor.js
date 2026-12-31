@@ -42,6 +42,7 @@ import { ImageNode } from './ImageNode';
 import { InitialContentPlugin } from './InitialContentPlugin';
 import { InlineDecoratorTypingPlugin } from './InlineDecoratorTypingPlugin';
 import { PastePlugin } from './PastePlugin';
+import { TableKeysPlugin } from './TableKeysPlugin';
 import { ToolbarPlugin } from './ToolbarPlugin';
 import { WordCountPlugin } from './WordCountPlugin';
 // Temporarily comment out missing imports
@@ -371,6 +372,7 @@ export default function Editor({
           <PastePlugin />
           <InlineDecoratorTypingPlugin />
           <CodeBlockExitPlugin />
+          <TableKeysPlugin />
           <TablePlugin />
           <CaptionedTablePlugin />
           {initialValue ? (
