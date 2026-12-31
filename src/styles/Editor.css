@@ -260,9 +260,9 @@
   user-select: none;
 }
 
-/* A selected image or rule has no caret: the outline shows where the user is (#276). */
-.editor-input img.selected,
-.editor-input hr.selected {
+/* A selected image or rule has no caret: the outline shows where the user is
+   (#276). :where() keeps the accessibility checker's mark on a rule stronger. */
+.editor-input :where(img.selected, hr.selected) {
   outline: 2px solid var(--lexic-focus-color);
   outline-offset: 2px;
 }

@@ -64,6 +64,19 @@ for (const forcedColors of ['none', 'active']) {
   });
 }
 
+// The checker's mark on a rule is its outline too, and stays when selected.
+test("a selected rule keeps the accessibility checker's mark", async ({ page }) => {
+  await page.route('**/__a11y-check', (route) =>
+    route.fulfill({ json: [{ id: 'one', title: 'Finding', selector: 'hr' }] }),
+  );
+  await load(page);
+  await page.getByRole('button', { name: 'Check accessibility' }).click();
+  await page.getByRole('button', { name: 'Show in content' }).click();
+  const rule = page.locator(`${EDITOR} hr`);
+  await expect(rule).toHaveClass(/selected/);
+  await expect.poll(() => rule.evaluate((hr) => getComputedStyle(hr).outlineWidth)).toBe('3px');
+});
+
 test.describe('keyboard focus in a contrast theme', () => {
   test.use({ contextOptions: { forcedColors: 'active' } });
   // WebKit does not emulate forced colors.
