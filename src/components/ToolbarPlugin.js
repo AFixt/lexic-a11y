@@ -91,6 +91,12 @@ function $unwrapQuote(quote) {
   quote.remove();
 }
 
+// The first field of a dialog that has just opened. Not when the user has already
+// moved inside it; a field of the host page does not count.
+function focusField(field) {
+  if (!field?.closest('[role="dialog"]').contains(document.activeElement)) field?.focus();
+}
+
 export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFormats }) {
   const [editor] = useLexicalComposerContext();
   const { t } = useTranslation();
@@ -942,10 +948,7 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
     // Slight delay to ensure the dialog is fully rendered; guard the ref in
     // case the dialog was closed before the timeout fires
     const timeoutId = setTimeout(() => {
-      // Don't steal focus if the user has already moved into a dialog field.
-      if (urlInputRef.current && document.activeElement?.tagName !== 'INPUT') {
-        urlInputRef.current.focus();
-      }
+      focusField(urlInputRef.current);
     }, 50);
 
     return () => clearTimeout(timeoutId);
@@ -955,10 +958,7 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
   useEffect(() => {
     if (!showImageDialog) return undefined;
     const timeoutId = setTimeout(() => {
-      // Don't steal focus if the user has already moved into a dialog field.
-      if (imageUrlInputRef.current && document.activeElement?.tagName !== 'INPUT') {
-        imageUrlInputRef.current.focus();
-      }
+      focusField(imageUrlInputRef.current);
     }, 50);
     return () => clearTimeout(timeoutId);
   }, [showImageDialog]);
@@ -967,9 +967,7 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
   useEffect(() => {
     if (!showTableDialog) return undefined;
     const timeoutId = setTimeout(() => {
-      if (tableRowsInputRef.current && document.activeElement?.tagName !== 'INPUT') {
-        tableRowsInputRef.current.focus();
-      }
+      focusField(tableRowsInputRef.current);
     }, 50);
     return () => clearTimeout(timeoutId);
   }, [showTableDialog]);

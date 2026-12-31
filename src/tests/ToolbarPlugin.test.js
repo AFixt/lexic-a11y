@@ -1117,6 +1117,30 @@ describe('ToolbarPlugin Component', () => {
     jest.useRealTimers();
   });
 
+  it.each([
+    ['Insert Link', 'link-url'],
+    ['Insert Image', 'image-url'],
+    ['Insert Table', 'table-rows'],
+  ])('%s takes the focus from a field of the host page', (button, field) => {
+    jest.useFakeTimers();
+    renderWithI18n(
+      <>
+        <input aria-label="host field" />
+        <ToolbarPlugin showDocs={false} setShowDocs={setShowDocs} />
+      </>,
+    );
+    screen.getByLabelText('host field').focus();
+    // A click that moves no focus, as from a script.
+    fireEvent.click(screen.getByLabelText(button));
+
+    act(() => {
+      jest.advanceTimersByTime(60);
+    });
+
+    expect(document.getElementById(field)).toHaveFocus();
+    jest.useRealTimers();
+  });
+
   it('edits an existing link in place without duplicating its text', async () => {
     jest.useFakeTimers();
     const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
