@@ -22,15 +22,29 @@ const STATE = {
 const selectedCount = (editor) =>
   editor.evaluate((root) => root.__lexicalEditor.getEditorState()._selection?._nodes?.size);
 
-async function selectImage(page, arrow) {
+// The first paragraph, with the image and any line break spelled out.
+const paragraphText = (editor) =>
+  editor.evaluate((root) => {
+    const copy = root.querySelector('p').cloneNode(true);
+    copy.querySelector('img')?.closest('[data-lexical-decorator]').replaceWith('[img]');
+    copy.querySelectorAll('br').forEach((br) => br.replaceWith('[br]'));
+    return copy.textContent;
+  });
+
+async function load(page, state) {
   await page.goto('/');
   const editor = page.locator(EDITOR);
   await expect(editor).toBeVisible();
-  await editor.evaluate((root, state) => {
+  await editor.evaluate((root, value) => {
     const lexical = root.__lexicalEditor;
-    lexical.setEditorState(lexical.parseEditorState(state));
-  }, STATE);
+    lexical.setEditorState(lexical.parseEditorState(value));
+  }, state);
   await page.addStyleTag({ content: `${CHIP} { display: inline-block; padding: 2px 8px; }` });
+  return editor;
+}
+
+async function selectImage(page, arrow) {
+  const editor = await load(page, STATE);
 
   // Click near one edge of the image, then arrow across it to select it.
   const box = await page.locator(CHIP).boundingBox();
@@ -50,16 +64,32 @@ for (const [arrow, expected] of [
 
     await page.keyboard.type('E');
 
-    await expect
-      .poll(() =>
-        editor.evaluate((root) => {
-          const copy = root.querySelector('p').cloneNode(true);
-          copy.querySelector('img').replaceWith('[img]');
-          return copy.textContent;
-        }),
-      )
-      .toBe(expected);
+    await expect.poll(() => paragraphText(editor)).toBe(expected);
     await expect(page.locator(CHIP)).toHaveCount(1);
+  });
+}
+
+// Chromium and WebKit put text typed there on the line before the break (#217).
+for (const [name, start, expected] of [
+  ['mid-line', 'several', 'several[br]XY[img]paragraphs'],
+  ['at the start of a paragraph', '', '[br]XY[img]paragraphs'],
+]) {
+  test(`text typed after Shift+Enter in front of an image ${name} follows the break`, async ({
+    page,
+  }) => {
+    const paragraph = STATE.root.children[0];
+    const children = start ? paragraph.children : paragraph.children.slice(1);
+    const editor = await load(page, {
+      root: block('root', [block('paragraph', children)]),
+    });
+    const box = await page.locator(CHIP).boundingBox();
+    await page.locator(CHIP).click({ position: { x: 3, y: box.height / 2 } });
+
+    await page.keyboard.press('Shift+Enter');
+    await expect(editor.locator('br').first()).toBeAttached();
+    await page.keyboard.type('XY');
+
+    await expect.poll(() => paragraphText(editor)).toBe(expected);
   });
 }
 
@@ -71,3 +101,104 @@ test('a copy shortcut keeps the image selected', async ({ page }) => {
 
   expect(await selectedCount(editor)).toBe(1);
 });
+
+// Deleting by word or by line removes a selected image too (#218). Lexical
+// picks the shortcuts from navigator.platform, so the Mac ones need it set.
+for (const [keys, platform, undo] of [
+  ['Alt+Backspace', 'MacIntel', 'Meta+z'],
+  ['Meta+Backspace', 'MacIntel', 'Meta+z'],
+  ['Alt+Delete', 'MacIntel', 'Meta+z'],
+  ['Control+Backspace', 'Linux x86_64', 'Control+z'],
+  ['Control+Delete', 'Linux x86_64', 'Control+z'],
+]) {
+  test(`${keys} on ${platform} removes a selected image, and undo restores it`, async ({
+    page,
+  }) => {
+    await page.addInitScript((value) => {
+      Object.defineProperty(navigator, 'platform', { get: () => value });
+    }, platform);
+    const editor = await selectImage(page, 'ArrowRight');
+
+    await page.keyboard.press(keys);
+
+    await expect(page.locator(CHIP)).toHaveCount(0);
+    await expect.poll(() => paragraphText(editor)).toBe('severalparagraphs');
+
+    await page.keyboard.press(undo);
+
+    await expect.poll(() => paragraphText(editor)).toBe('several[img]paragraphs');
+  });
+}
+
+// WebKit put the second break before the first, so the caret stayed put (#234).
+for (const breaks of [2, 3]) {
+  test(`the caret stays in front of an image after ${breaks} line breaks`, async ({ page }) => {
+    const editor = await load(page, STATE);
+    const box = await page.locator(CHIP).boundingBox();
+    await page.locator(CHIP).click({ position: { x: 3, y: box.height / 2 } });
+
+    for (let pressed = 1; pressed <= breaks; pressed += 1) {
+      await page.keyboard.press('Shift+Enter');
+      await expect(editor.locator('br')).toHaveCount(pressed);
+    }
+    await page.keyboard.type('XY');
+
+    await expect
+      .poll(() => paragraphText(editor))
+      .toBe(`several${'[br]'.repeat(breaks)}XY[img]paragraphs`);
+  });
+}
+
+// The editor's paragraphs as it holds them, with images and breaks spelled out.
+const paragraphs = (editor) =>
+  editor.evaluate((root) =>
+    root.__lexicalEditor
+      .getEditorState()
+      .toJSON()
+      .root.children.map((paragraph) =>
+        paragraph.children
+          .map((node) => ({ image: '[img]', linebreak: '[br]' })[node.type] ?? node.text)
+          .join(''),
+      ),
+  );
+
+// Backspace (Chromium, WebKit) and Enter (WebKit) acted a line too early (#239).
+for (const [key, expected] of [
+  ['Backspace', ['several[br]XY[img]paragraphs']],
+  ['Enter', ['several[br][br]', 'XY[img]paragraphs']],
+]) {
+  test(`${key} acts in front of the image after two line breaks`, async ({ page }) => {
+    const editor = await load(page, STATE);
+    const box = await page.locator(CHIP).boundingBox();
+    await page.locator(CHIP).click({ position: { x: 3, y: box.height / 2 } });
+    for (let pressed = 1; pressed <= 2; pressed += 1) {
+      await page.keyboard.press('Shift+Enter');
+      await expect(editor.locator('br')).toHaveCount(pressed);
+    }
+
+    await page.keyboard.press(key);
+    await page.keyboard.type('XY');
+
+    await expect.poll(() => paragraphs(editor)).toEqual(expected);
+  });
+}
+
+// After the break was removed, Firefox duplicated text on the next one (#239).
+for (const breaks of [1, 2]) {
+  test(`Backspace goes on deleting text after ${breaks} line breaks are gone`, async ({ page }) => {
+    const editor = await load(page, STATE);
+    const box = await page.locator(CHIP).boundingBox();
+    await page.locator(CHIP).click({ position: { x: 3, y: box.height / 2 } });
+    for (let pressed = 1; pressed <= breaks; pressed += 1) {
+      await page.keyboard.press('Shift+Enter');
+      await expect(editor.locator('br')).toHaveCount(pressed);
+    }
+
+    for (let pressed = 0; pressed <= breaks; pressed += 1) {
+      await page.keyboard.press('Backspace');
+    }
+    await page.keyboard.type('XY');
+
+    await expect.poll(() => paragraphs(editor)).toEqual(['severaXY[img]paragraphs']);
+  });
+}

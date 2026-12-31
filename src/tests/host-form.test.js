@@ -9,6 +9,10 @@ import Editor from '../components/Editor';
 import { EDITOR_FORMATS, OPT_IN_FORMATS } from '../utils/allowed-formats';
 import i18n from '../utils/i18n';
 
+// These tests type into real dialogs and took up to 5 s on a busy machine,
+// which is Jest's default limit (#235).
+jest.setTimeout(30000);
+
 // jsdom has no layout; Lexical measures the selection to scroll it into view.
 Range.prototype.getBoundingClientRect ??= () => ({ top: 0, bottom: 0, left: 0, right: 0 });
 
@@ -31,6 +35,8 @@ async function mount() {
     </I18nextProvider>,
   );
   await waitFor(() => expect(onContentChange.mock.lastCall?.[0]).toContain('word'));
+  // The outline renders after the content is reported; on a busy machine, later.
+  await waitFor(() => expect(view.container.querySelector('.editor-outline-link')).not.toBeNull());
 
   // Every action that submitted the form, by name.
   const submitted = [];

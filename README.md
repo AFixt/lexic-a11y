@@ -213,16 +213,16 @@ export default function App() {
 
 #### Editor props
 
-| Prop                   | Type                                                           | Default  | Description                                                                                                                                                                                                                                                                                 |
-| ---------------------- | -------------------------------------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `onContentChange`      | `(content: string) => void`                                    | —        | Called on every edit with the serialized content, in the format chosen by `outputFormat`.                                                                                                                                                                                                   |
-| `outputFormat`         | `'html' \| 'markdown'`                                         | `'html'` | Format passed to `onContentChange`: cleaned HTML or Markdown. Nodes without a Markdown form (tables, images, horizontal rules) are omitted from Markdown output.                                                                                                                            |
-| `onImageUpload`        | `(file: File) => Promise<string>`                              | —        | Optional. When provided, the Insert Image dialog gains a drag-and-drop zone and file picker; the handler receives the chosen `File` and must resolve to the URL to embed.                                                                                                                   |
-| `initialValue`         | `string`                                                       | —        | Optional trusted HTML used to seed the editor once, on mount (e.g. a saved draft or template). Images, tables, and code blocks are preserved. Later changes to this prop are ignored so user edits are never clobbered.                                                                     |
-| `showOutline`          | `boolean`                                                      | `false`  | Whether to render the Document Outline panel below the editing surface. Off by default, which suits short-form embedded fields (a reply box, a ticket description). Pass `true` for long-form authoring.                                                                                    |
-| `accessibilityChecker` | `(request: { html: string }) => Promise<AccessibilityIssue[]>` | —        | Optional. Adds an Accessibility check panel that sends the content to this function and shows the issues in context. See [Accessibility checking](#accessibility-checking-with-honu-engine).                                                                                                |
-| `allowedFormats`       | `EditorFormat[]`                                               | all      | Optional. Limits the toolbar, keyboard shortcuts and Markdown shortcuts to these formats. Omit it for every format. See [Limiting the formatting](#limiting-the-formatting).                                                                                                                |
-| `keepFormatting`       | `boolean`                                                      | `false`  | Optional. Keeps what `initialValue` arrives with and the editor has no control for: text and background colour, a table cell's own colour, alignment, indent and an ordered list's first number (a header cell's default colour is not its own). HTML output only; contrast is not checked. |
+| Prop                   | Type                                                           | Default  | Description                                                                                                                                                                                                                                                                                          |
+| ---------------------- | -------------------------------------------------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `onContentChange`      | `(content: string) => void`                                    | —        | Called on every edit with the serialized content, in the format chosen by `outputFormat`; not when only the caret or the selection moves. The first call comes when `initialValue` is loaded, before any edit. React 18's StrictMode, in development only, adds a call with `<p><br></p>` before it. |
+| `outputFormat`         | `'html' \| 'markdown'`                                         | `'html'` | Format passed to `onContentChange`: cleaned HTML or Markdown. Images and horizontal rules are omitted from Markdown output; the text of table cells is written cell by cell.                                                                                                                         |
+| `onImageUpload`        | `(file: File) => Promise<string>`                              | —        | Optional. When provided, the Insert Image dialog gains a drag-and-drop zone and file picker; the handler receives the chosen `File` and must resolve to the URL to embed.                                                                                                                            |
+| `initialValue`         | `string`                                                       | —        | Optional trusted HTML used to seed the editor once, on mount (e.g. a saved draft or template). Images, tables, and code blocks are preserved. Later changes to this prop are ignored so user edits are never clobbered.                                                                              |
+| `showOutline`          | `boolean`                                                      | `false`  | Whether to render the Document Outline panel below the editing surface. Off by default, which suits short-form embedded fields (a reply box, a ticket description). Pass `true` for long-form authoring.                                                                                             |
+| `accessibilityChecker` | `(request: { html: string }) => Promise<AccessibilityIssue[]>` | —        | Optional. Adds an Accessibility check panel that sends the content to this function and shows the issues in context. See [Accessibility checking](#accessibility-checking-with-honu-engine).                                                                                                         |
+| `allowedFormats`       | `EditorFormat[]`                                               | all      | Optional. Limits the toolbar, keyboard shortcuts and Markdown shortcuts to these formats. Omit it for every format. See [Limiting the formatting](#limiting-the-formatting).                                                                                                                         |
+| `keepFormatting`       | `boolean`                                                      | `false`  | Optional. Keeps what `initialValue` arrives with and the editor has no control for: text and background colour, a table cell's own colour, alignment, indent and an ordered list's first number (a header cell's default colour is not its own). HTML output only; contrast is not checked.          |
 
 #### Limiting the formatting
 
@@ -276,6 +276,15 @@ what the colour is for, so the content has to say it in words too.
 hold. Pasted content and `initialValue` are not filtered, so sanitize the output
 wherever the restriction matters.
 
+#### Clean the output before you render it
+
+Pasted, dropped and yanked HTML is filtered (what was copied or cut in the same
+editor is pasted as it was), and Markdown output leaves out a link whose URL is
+not safe. The Markdown is still not safe to render as it is: text is not
+escaped, so what an author types, such as `<img onerror=...>` or
+`[x](javascript:...)` as plain text, reaches the Markdown as written. Sanitize
+what you render from `onContentChange`.
+
 #### Accessibility checking with honu-engine
 
 Pass `accessibilityChecker` and an **Accessibility check** panel appears below
@@ -313,7 +322,7 @@ const {
 
 const engine = new AccessibilityEngine();
 const check = createAfixtEngineChecker(engine); // engine default: WCAG 2.2 AA
-// Or every rule the engine has, best practices included:
+// Or also report findings that are not level A or AA failures:
 // createAfixtEngineChecker(engine, { standards: '*' });
 
 app.post(
@@ -324,6 +333,16 @@ app.post(
   },
 );
 process.on('SIGTERM', () => engine.close());
+```
+
+**By default the engine runs only the free rules**, from `@afixt/honu-tests`,
+and they check little on their own. In 1.0.1, 23 of 125 rules have an automatic
+check, and none of those reports an image without alt text or a heading problem,
+so "no issues" says very little about the content. If you have the restricted
+`@afixt/afixt-tests` package, install it beside the engine and name it:
+
+```js
+const engine = new AccessibilityEngine({ corpus: { source: 'package' } });
 ```
 
 ```jsx
@@ -359,7 +378,7 @@ content.
 
 `npm start` runs the demo with a development-only endpoint (in `vite.config.js`)
 that runs the engine installed as a dev dependency, so you can try the whole
-flow locally. The demo turns on every rule (`standards: '*'`) so there is
+flow locally. The demo reports every level (`standards: '*'`) so there is
 something to see: the editor already prevents some common failures an author
 could type, such as an image without alt text.
 
@@ -469,10 +488,11 @@ legible. If you redefine the variables, re-check those pairings for your values.
 ### Extending the Editor
 
 - **Keyboard Shortcuts**: The shortcuts are registered in
-  `src/components/ToolbarPlugin.js` with a document-level `keydown` listener.
-  You can modify the key combinations or add new ones as needed. (Bold, italic,
-  and underline are deliberately left to Lexical's `RichTextPlugin` — handling
-  them again there applies the format twice.)
+  `src/components/ToolbarPlugin.js`. They act only on keys pressed in the editor
+  (its toolbar, dialogs, text area and panels), so the rest of your page keeps
+  those keys. You can modify the key combinations or add new ones as needed.
+  (Bold, italic, and underline are deliberately left to Lexical's
+  `RichTextPlugin` — handling them again there applies the format twice.)
 - **Internationalization**: Update `src/utils/i18n.js` to add additional
   languages or modify existing translations. Use the `useTranslation` hook
   within any component to localize additional UI elements.

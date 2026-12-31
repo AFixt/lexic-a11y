@@ -1,6 +1,6 @@
 // ToolbarPlugin.js
 import { $createCodeNode, $isCodeNode } from '@lexical/code';
-import { $isLinkNode, TOGGLE_LINK_COMMAND } from '@lexical/link';
+import { $createLinkNode, $isLinkNode, TOGGLE_LINK_COMMAND } from '@lexical/link';
 import {
   $isListItemNode,
   $isListNode,
@@ -21,8 +21,11 @@ import { INSERT_TABLE_COMMAND } from '@lexical/table';
 import {
   $createParagraphNode,
   $createRangeSelection,
+  $createTextNode,
   $getSelection,
   $insertNodes,
+  $isDecoratorNode,
+  $isElementNode,
   $isRangeSelection,
   $isTextNode,
   $setSelection,
@@ -40,15 +43,52 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { HEADING_FORMATS, TEXT_FORMATS, useAllowedFormats } from '../utils/allowed-formats';
+import { onDialogKeyDown } from '../utils/dialog-keys';
 import { isSafeUrl, sanitizeUrl } from '../utils/sanitize-url';
 
 import { $createImageNode } from './ImageNode';
 import { useTooltip } from './Tooltip';
 
-// The dialogs render inside whatever <form> hosts the editor, where Enter in a
-// field would submit that form. Buttons keep Enter, which clicks them.
-function blockImplicitSubmit(event) {
-  if (event.key === 'Enter' && event.target.tagName === 'INPUT') event.preventDefault();
+// The node of a kind that this node is, or sits in. A caret in a link, or in a
+// paragraph of a quote, is deeper than the block (#249).
+function $closest(node, isKind) {
+  let current = node;
+  while (current && !isKind(current)) current = current.getParent();
+  return current;
+}
+
+// Is it a block of its own, rather than part of a line of text?
+const isBlockChild = (node) => ($isElementNode(node) || $isDecoratorNode(node)) && !node.isInline();
+
+// The nearest quote of each node.
+function $quotesAt(nodes) {
+  return new Set(nodes.map((node) => $closest(node, $isQuoteNode)).filter(Boolean));
+}
+
+// Take a quote away and keep what it holds: its blocks move out as they are, and
+// its own text goes into a paragraph.
+function $unwrapQuote(quote) {
+  // An empty quote is the line the caret is on: keep the line.
+  if (quote.isEmpty()) {
+    quote.replace($createParagraphNode());
+    return;
+  }
+  let paragraph = null;
+  for (const child of quote.getChildren()) {
+    if (isBlockChild(child)) {
+      quote.insertBefore(child);
+      paragraph = null;
+    } else {
+      if (!paragraph) {
+        paragraph = $createParagraphNode();
+        paragraph.setFormat(quote.getFormatType());
+        paragraph.setIndent(quote.getIndent());
+        quote.insertBefore(paragraph);
+      }
+      paragraph.append(child);
+    }
+  }
+  quote.remove();
 }
 
 export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFormats }) {
@@ -91,11 +131,23 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
   const savedLinkSelectionRef = useRef(null);
   const imageUrlInputRef = useRef(null);
   const imageFileInputRef = useRef(null);
+  // The newest upload. An older one, or one whose dialog is gone, changes nothing.
+  const uploadRef = useRef(0);
 
   // Alt text is required unless the image is explicitly marked decorative
   const canInsertImage = Boolean(imageUrl.trim() && (imageAlt.trim() !== '' || imageDecorative));
 
+  const toolbarRef = useRef(null);
+  // What had the focus when a dialog opened: a toolbar button or the text area.
+  const openerRef = useRef(null);
+  const returnFocus = useCallback(() => {
+    if (toolbarRef.current?.contains(openerRef.current)) openerRef.current.focus();
+    else editor.focus();
+  }, [editor]);
+
   const closeImageDialog = useCallback(() => {
+    uploadRef.current += 1;
+    returnFocus();
     setShowImageDialog(false);
     setImageUrl('');
     setImageAlt('');
@@ -103,7 +155,7 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
     setIsDraggingImage(false);
     setUploadStatus('idle');
     setUploadMessage('');
-  }, []);
+  }, [returnFocus]);
 
   // Run a dropped/selected file through the configured upload handler and use
   // the returned URL. The handler owns where the bytes actually go (S3, API,
@@ -111,15 +163,20 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
   const handleImageFile = useCallback(
     async (file) => {
       if (!canUploadImage || !file) return;
+      uploadRef.current += 1;
+      const upload = uploadRef.current;
       if (!file.type || !file.type.startsWith('image/')) {
         setUploadStatus('error');
         setUploadMessage(t('imageUploadInvalidType'));
         return;
       }
+      // The address of an earlier image must not go in with this one's alt text.
+      setImageUrl('');
       setUploadStatus('uploading');
       setUploadMessage(t('imageUploading'));
       try {
         const url = await onImageUpload(file);
+        if (upload !== uploadRef.current) return;
         if (typeof url !== 'string' || url.trim() === '') {
           throw new Error('Upload handler did not return a URL');
         }
@@ -128,6 +185,7 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
         setUploadMessage(t('imageUploadComplete'));
       } catch (error) {
         console.error('Image upload failed:', error);
+        if (upload !== uploadRef.current) return;
         setUploadStatus('error');
         setUploadMessage(t('imageUploadError'));
       }
@@ -151,9 +209,12 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
         console.error('Error inserting image:', error);
       }
     });
+    uploadRef.current += 1;
     setImageUrl('');
     setImageAlt('');
     setImageDecorative(false);
+    setUploadStatus('idle');
+    setUploadMessage('');
   }, [canInsertImage, editor, imageUrl, imageAlt, imageDecorative]);
 
   const [showTableDialog, setShowTableDialog] = useState(false);
@@ -163,11 +224,25 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
   const tableRowsInputRef = useRef(null);
 
   const closeTableDialog = useCallback(() => {
+    returnFocus();
     setShowTableDialog(false);
     setTableRows('3');
     setTableColumns('3');
     setTableHeaders(true);
-  }, []);
+  }, [returnFocus]);
+
+  const closeLinkDialog = useCallback(() => {
+    returnFocus();
+    setShowLinkDialog(false);
+    setLinkUrl('');
+    setLinkText('');
+  }, [returnFocus]);
+
+  // Runs before the dialog takes the focus, which it does after a delay.
+  const dialogOpen = showLinkDialog || showImageDialog || showTableDialog;
+  useEffect(() => {
+    if (dialogOpen) openerRef.current = document.activeElement;
+  }, [dialogOpen]);
 
   // Rows/columns must be positive integers within a sane bound
   const isValidTableSize = (value) => {
@@ -195,7 +270,6 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
   const [canUndo, setCanUndo] = useState(false);
   const [canRedo, setCanRedo] = useState(false);
   const [isQuoteActive, setIsQuoteActive] = useState(false);
-  const toolbarRef = useRef(null);
   const rovingIndexRef = useRef(0);
 
   // All focusable toolbar controls, in DOM order (excludes dialog controls)
@@ -267,21 +341,9 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
         if (!$isRangeSelection(selection)) return;
 
         // Check if selection is already the same heading type
-        let isAlreadyHeadingType = false;
-        const anchorNode = selection.anchor.getNode();
-        const focusNode = selection.focus.getNode();
-
-        // Check the nearest block parent of selection
-        const anchorParent = anchorNode.getParent();
-        const focusParent = focusNode.getParent();
-
-        // Simple case: heading is direct parent
-        if (
-          ($isHeadingNode(anchorParent) && anchorParent.getTag() === tag) ||
-          ($isHeadingNode(focusParent) && focusParent.getTag() === tag)
-        ) {
-          isAlreadyHeadingType = true;
-        }
+        const isAlreadyHeadingType = [selection.anchor, selection.focus].some(
+          (point) => $closest(point.getNode(), $isHeadingNode)?.getTag() === tag,
+        );
 
         try {
           if (isAlreadyHeadingType) {
@@ -374,13 +436,9 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
       if (!$isRangeSelection(selection)) return;
 
       // Determine whether the selection is already inside a code block
-      const anchorNode = selection.anchor.getNode();
-      const focusNode = selection.focus.getNode();
-      const isAlreadyCode =
-        $isCodeNode(anchorNode) ||
-        $isCodeNode(anchorNode.getParent()) ||
-        $isCodeNode(focusNode) ||
-        $isCodeNode(focusNode.getParent());
+      const isAlreadyCode = [selection.anchor, selection.focus].some((point) =>
+        $closest(point.getNode(), $isCodeNode),
+      );
 
       try {
         if (isAlreadyCode) {
@@ -426,14 +484,19 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
         // Clear inline text formats (bold/italic/underline/strikethrough/code)
         // and any inline styles on the selected text nodes
         selection.getNodes().forEach((node) => {
-          if ($isTextNode(node)) {
+          // Text with nothing to clear is left untouched. Marked as changed but
+          // not changed, it made Lexical leave the whole step out of the history.
+          if ($isTextNode(node) && (node.getFormat() !== 0 || node.getStyle() !== '')) {
             node.setFormat(0);
             node.setStyle('');
           }
         });
 
-        // Reset block-level formatting back to plain paragraphs
-        $setBlocksType(selection, () => $createParagraphNode());
+        // Reset block-level formatting back to plain paragraphs. A quote that
+        // holds blocks of its own has to be unwrapped first.
+        $quotesAt(selection.getNodes().concat(selection.anchor.getNode())).forEach($unwrapQuote);
+        // Read again: taking an empty quote away puts a new selection in place.
+        $setBlocksType($getSelection(), () => $createParagraphNode());
       } catch (error) {
         console.error('Error clearing formatting:', error);
       }
@@ -446,19 +509,11 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
       const selection = $getSelection();
       if (!$isRangeSelection(selection)) return;
 
-      // Determine whether the selection is already inside a quote block
-      const anchorNode = selection.anchor.getNode();
-      const focusNode = selection.focus.getNode();
-      const isAlreadyQuote =
-        $isQuoteNode(anchorNode) ||
-        $isQuoteNode(anchorNode.getParent()) ||
-        $isQuoteNode(focusNode) ||
-        $isQuoteNode(focusNode.getParent());
-
       try {
-        if (isAlreadyQuote) {
-          // Toggle back to a paragraph when already a quote
-          $setBlocksType(selection, () => $createParagraphNode());
+        const ends = [selection.anchor.getNode(), selection.focus.getNode()];
+        if ($quotesAt(ends).size) {
+          // The quotes in between as well.
+          $quotesAt(selection.getNodes().concat(ends)).forEach($unwrapQuote);
         } else {
           $setBlocksType(selection, () => $createQuoteNode());
         }
@@ -474,7 +529,21 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
       const isMac = navigator.platform.toUpperCase().includes('MAC');
       const mod = isMac ? e.metaKey : e.ctrlKey;
 
-      if (!mod && e.key !== 'Escape') return;
+      if (!mod) return;
+
+      // Only keys pressed in this editor. The rest of the page keeps its own.
+      const toolbar = toolbarRef.current;
+      const from = e.composedPath()[0];
+      const inside = [
+        toolbar,
+        editor.getRootElement(),
+        toolbar?.closest('.lexical-accessible-editor'),
+      ];
+      if (!inside.some((element) => element?.contains(from))) return;
+      // Behind an open dialog the document stays as it is. In the help, its own
+      // key still closes it.
+      if (from.closest?.('.link-dialog')) return;
+      if (from.closest?.('.editor-docs-content') && e.key.toLowerCase() !== 'd') return;
 
       // Basic formatting shortcuts.
       // NOTE: Ctrl/Cmd+B, +I, and +U are intentionally NOT handled here —
@@ -608,7 +677,7 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
       KEY_ESCAPE_COMMAND,
       () => {
         if (showLinkDialog) {
-          setShowLinkDialog(false);
+          closeLinkDialog();
           return true;
         }
         if (showImageDialog) {
@@ -626,6 +695,7 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
   }, [
     editor,
     showLinkDialog,
+    closeLinkDialog,
     showImageDialog,
     closeImageDialog,
     showTableDialog,
@@ -669,6 +739,15 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
           // Remove the list if it's already active
           editor.dispatchCommand(REMOVE_LIST_COMMAND, undefined);
         } else {
+          // Lexical would put the paragraphs of a quote into one list item.
+          editor.update(() => {
+            const selection = $getSelection();
+            if (!$isRangeSelection(selection)) return;
+            for (const quote of $quotesAt(selection.getNodes())) {
+              if (quote.getChildren().some(isBlockChild)) $unwrapQuote(quote);
+            }
+          });
+
           // Apply the appropriate list type
           if (listType === 'bullet') {
             editor.dispatchCommand(INSERT_UNORDERED_LIST_COMMAND, undefined);
@@ -743,48 +822,20 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
               const anchorNode = selection.anchor.getNode();
               if (!anchorNode) return;
 
-              // Helper to check for headings
-              const findHeadingTag = (node) => {
-                if (!node) return null;
-
-                // Check if node is a heading
-                if ($isHeadingNode(node)) {
-                  return node.getTag();
-                }
-
-                // Check parent
-                try {
-                  const parent = node.getParent();
-                  if (parent && $isHeadingNode(parent)) {
-                    return parent.getTag();
-                  }
-                } catch (_e) {
-                  // Ignore errors when getting parent
-                }
-
-                return null;
-              };
-
               // Find headings
-              headingTag = findHeadingTag(anchorNode);
+              headingTag = $closest(anchorNode, $isHeadingNode)?.getTag() ?? null;
 
               // Detect whether the cursor/selection is inside a link
               linkActive = findLinkNode(anchorNode) !== null;
               // Detect whether the selection is inside a code block. Check both
               // anchor and focus so the active state matches toggleCodeBlock's logic.
               const focusNode = selection.focus.getNode();
-              codeBlockActive =
-                $isCodeNode(anchorNode) ||
-                $isCodeNode(anchorNode.getParent()) ||
-                $isCodeNode(focusNode) ||
-                $isCodeNode(focusNode.getParent());
-              // Detect whether the selection is inside a quote block. Check both
-              // anchor and focus so the active state matches toggleQuote's logic.
-              quoteActive =
-                $isQuoteNode(anchorNode) ||
-                $isQuoteNode(anchorNode.getParent()) ||
-                $isQuoteNode(focusNode) ||
-                $isQuoteNode(focusNode.getParent());
+              codeBlockActive = Boolean(
+                $closest(anchorNode, $isCodeNode) || $closest(focusNode, $isCodeNode),
+              );
+              // Detect whether the selection is inside a quote block, as
+              // toggleQuote does.
+              quoteActive = $quotesAt([anchorNode, focusNode]).size > 0;
 
               // Helper to safely get parent
               const getParentSafely = (node) => {
@@ -1634,7 +1685,8 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
           onClick={() => setShowDocs((prevState) => !prevState)}
           aria-label={t('showHelp')}
           {...getTriggerProps('showHelp', `${t('showHelp')} (${modKey}+D)`)}
-          aria-pressed={showDocs}
+          aria-haspopup="dialog"
+          aria-expanded={showDocs}
           className={`docs-button ${showDocs ? 'active' : ''}`}
         >
           <svg
@@ -1665,15 +1717,10 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
             // Close only on a genuine backdrop click, not on clicks that
             // bubble up from the dialog contents (e.g. focusing the URL field).
             if (e.target === e.currentTarget) {
-              setShowLinkDialog(false);
+              closeLinkDialog();
             }
           }}
-          onKeyDown={(e) => {
-            blockImplicitSubmit(e);
-            if (e.key === 'Escape') {
-              setShowLinkDialog(false);
-            }
-          }}
+          onKeyDown={(e) => onDialogKeyDown(e, closeLinkDialog)}
           role="presentation"
         >
           <div
@@ -1727,19 +1774,7 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
                     {t('removeLink')}
                   </button>
                 ) : null}
-                <button
-                  type="button"
-                  className="cancel-button"
-                  onClick={() => {
-                    setShowLinkDialog(false);
-                    // Return focus to the editor when the dialog closes
-                    editor.focus();
-                    setTimeout(() => {
-                      setLinkUrl('');
-                      setLinkText('');
-                    }, 50);
-                  }}
-                >
+                <button type="button" className="cancel-button" onClick={closeLinkDialog}>
                   {t('cancel')}
                 </button>
                 <button
@@ -1779,45 +1814,43 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
                             }
                           }
                           const selection = $getSelection();
-                          if ($isRangeSelection(selection)) {
-                            const existingLink = findLinkNode(selection.anchor.getNode());
-                            if (existingLink) {
-                              // Editing in place: select the existing link's contents so
-                              // TOGGLE_LINK updates its URL rather than duplicating text.
-                              existingLink.select(0, existingLink.getChildrenSize());
-                              editor.dispatchCommand(TOGGLE_LINK_COMMAND, {
-                                url: safeUrl,
-                                target: '_blank',
-                              });
-                            } else if (linkText && selection.isCollapsed()) {
-                              // If there's link text but no selection, insert the text with the link
-                              selection.insertText(linkText);
-                              // Need to get selection again after text insertion
-                              const updatedSelection = $getSelection();
-                              if ($isRangeSelection(updatedSelection)) {
-                                updatedSelection.modify('backward', linkText.length, 'character');
-                                editor.dispatchCommand(TOGGLE_LINK_COMMAND, {
-                                  url: safeUrl,
-                                  target: '_blank',
-                                });
+                          if (!$isRangeSelection(selection)) return;
+                          const link = { url: safeUrl, target: '_blank' };
+                          const existingLink = findLinkNode(selection.anchor.getNode());
+                          const shown = (existingLink ?? selection).getTextContent();
+                          // The Text field, when it says something else than the document.
+                          const text =
+                            linkText && linkText !== shown ? $createTextNode(linkText) : null;
+                          if (existingLink) {
+                            // Edit in place. Toggling the whole link changes its URL.
+                            if (text) {
+                              text.setFormat(existingLink.getFirstDescendant()?.getFormat?.() ?? 0);
+                              // Append first: an emptied link removes itself.
+                              // An image in the link is no text: it stays.
+                              const old = existingLink.getChildren();
+                              old[0].insertBefore(text);
+                              for (const child of old) {
+                                if (!$isDecoratorNode(child)) child.remove();
                               }
-                            } else {
-                              // Apply link to the current selection
-                              editor.dispatchCommand(TOGGLE_LINK_COMMAND, {
-                                url: safeUrl,
-                                target: '_blank',
-                              });
                             }
+                            existingLink.select(0, existingLink.getChildrenSize());
+                          } else if (text) {
+                            text.setFormat(selection.format);
+                            const node = $createLinkNode(safeUrl, {
+                              target: '_blank',
+                              rel: 'noreferrer',
+                            }).append(text);
+                            selection.insertNodes([node]);
+                            return;
                           }
+                          editor.dispatchCommand(TOGGLE_LINK_COMMAND, link);
                         });
                         savedLinkSelectionRef.current = null;
                         setLinkUrl('');
                         setLinkText('');
                       }, 50);
                     } else {
-                      setShowLinkDialog(false);
-                      setLinkUrl('');
-                      setLinkText('');
+                      closeLinkDialog();
                     }
                   }}
                   disabled={!isSafeUrl(linkUrl)}
@@ -1839,12 +1872,7 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
               closeImageDialog();
             }
           }}
-          onKeyDown={(e) => {
-            blockImplicitSubmit(e);
-            if (e.key === 'Escape') {
-              closeImageDialog();
-            }
-          }}
+          onKeyDown={(e) => onDialogKeyDown(e, closeImageDialog)}
           role="presentation"
         >
           <div
@@ -1916,7 +1944,12 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
                   type="text"
                   id="image-url"
                   value={imageUrl}
-                  onChange={(e) => setImageUrl(e.target.value)}
+                  onChange={(e) => {
+                    uploadRef.current += 1;
+                    setUploadStatus('idle');
+                    setUploadMessage('');
+                    setImageUrl(e.target.value);
+                  }}
                   placeholder="https://example.com/image.png"
                   aria-required="true"
                 />
@@ -1978,12 +2011,7 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
               closeTableDialog();
             }
           }}
-          onKeyDown={(e) => {
-            blockImplicitSubmit(e);
-            if (e.key === 'Escape') {
-              closeTableDialog();
-            }
-          }}
+          onKeyDown={(e) => onDialogKeyDown(e, closeTableDialog)}
           role="presentation"
         >
           <div

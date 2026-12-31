@@ -6,7 +6,6 @@ import {
   HEADING,
   INLINE_CODE,
   ITALIC_STAR,
-  LINK,
   ORDERED_LIST,
   QUOTE,
   STRIKETHROUGH,
@@ -20,7 +19,7 @@ import {
   resolveAllowedFormats,
   useAllowedFormats,
 } from '../utils/allowed-formats';
-import { CODE_BLOCK, EDITOR_TRANSFORMERS } from '../utils/markdown-transformers';
+import { CODE_BLOCK, EDITOR_TRANSFORMERS, SAFE_LINK } from '../utils/markdown-transformers';
 
 describe('resolveAllowedFormats', () => {
   it('allows every format when the prop is omitted', () => {
@@ -81,7 +80,7 @@ describe('markdownShortcutTransformers', () => {
       ]),
     );
 
-    expect(transformers).toEqual(expect.arrayContaining([UNORDERED_LIST, ORDERED_LIST, LINK]));
+    expect(transformers).toEqual(expect.arrayContaining([UNORDERED_LIST, ORDERED_LIST, SAFE_LINK]));
     expect(transformers).toEqual(expect.arrayContaining([BOLD_STAR, ITALIC_STAR, STRIKETHROUGH]));
     expect(transformers).toContain(BOLD_ITALIC_STAR);
     expect(transformers).not.toContain(HEADING);
