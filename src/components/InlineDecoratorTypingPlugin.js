@@ -5,7 +5,10 @@ import {
   $getNearestNodeFromDOMNode,
   $getSelection,
   $isDecoratorNode,
+  $isElementNode,
+  $isLineBreakNode,
   $isNodeSelection,
+  $isRangeSelection,
   $setSelection,
   COMMAND_PRIORITY_CRITICAL,
   COMMAND_PRIORITY_HIGH,
@@ -71,6 +74,28 @@ export function $insertTextBesideSelectedInline(text, before = false) {
   const nodes = $getSelectedInlines();
   if (nodes.length === 0) return false;
   $selectBeside(before ? nodes[0] : nodes[nodes.length - 1], before).insertText(text);
+  return true;
+}
+
+/**
+ * Insert the text when the caret is between a line break and an inline
+ * decorator, as after Shift+Enter in front of an image. Lexical's caret is
+ * right there and it leaves the typing to the browser, but Chromium and WebKit
+ * type at the end of the line before the break (#217). Must run inside an
+ * editor update.
+ * @param {string} text the text to insert
+ * @returns {boolean} whether the text was inserted
+ */
+export function $insertTextAfterLineBreak(text) {
+  const selection = $getSelection();
+  if (!$isRangeSelection(selection) || !selection.isCollapsed()) return false;
+  const { anchor } = selection;
+  const parent = anchor.getNode();
+  if (anchor.type !== 'element' || !$isElementNode(parent)) return false;
+  const next = parent.getChildAtIndex(anchor.offset);
+  if (!$isLineBreakNode(parent.getChildAtIndex(anchor.offset - 1))) return false;
+  if (!next || !isInlineDecorator(next)) return false;
+  selection.insertText(text);
   return true;
 }
 
@@ -158,6 +183,7 @@ function registerSelectedImageKeys(editor, leftwardRef) {
 //   when the last move was ArrowLeft, otherwise after it. Enter splits on that
 //   same side.
 // - Backspace and Delete remove the selected image.
+// - Typing between a line break and the image lands after the break.
 export function InlineDecoratorTypingPlugin() {
   const [editor] = useLexicalComposerContext();
   const leftwardRef = useRef(false);
@@ -206,7 +232,9 @@ export function InlineDecoratorTypingPlugin() {
       let handled = false;
       editor.update(
         () => {
-          handled = $insertTextBesideSelectedInline(event.data, leftwardRef.current);
+          handled =
+            $insertTextBesideSelectedInline(event.data, leftwardRef.current) ||
+            $insertTextAfterLineBreak(event.data);
         },
         { discrete: true },
       );

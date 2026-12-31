@@ -22,15 +22,29 @@ const STATE = {
 const selectedCount = (editor) =>
   editor.evaluate((root) => root.__lexicalEditor.getEditorState()._selection?._nodes?.size);
 
-async function selectImage(page, arrow) {
+// The first paragraph, with the image and any line break spelled out.
+const paragraphText = (editor) =>
+  editor.evaluate((root) => {
+    const copy = root.querySelector('p').cloneNode(true);
+    copy.querySelector('img').closest('[data-lexical-decorator]').replaceWith('[img]');
+    copy.querySelectorAll('br').forEach((br) => br.replaceWith('[br]'));
+    return copy.textContent;
+  });
+
+async function load(page, state) {
   await page.goto('/');
   const editor = page.locator(EDITOR);
   await expect(editor).toBeVisible();
-  await editor.evaluate((root, state) => {
+  await editor.evaluate((root, value) => {
     const lexical = root.__lexicalEditor;
-    lexical.setEditorState(lexical.parseEditorState(state));
-  }, STATE);
+    lexical.setEditorState(lexical.parseEditorState(value));
+  }, state);
   await page.addStyleTag({ content: `${CHIP} { display: inline-block; padding: 2px 8px; }` });
+  return editor;
+}
+
+async function selectImage(page, arrow) {
+  const editor = await load(page, STATE);
 
   // Click near one edge of the image, then arrow across it to select it.
   const box = await page.locator(CHIP).boundingBox();
@@ -50,16 +64,32 @@ for (const [arrow, expected] of [
 
     await page.keyboard.type('E');
 
-    await expect
-      .poll(() =>
-        editor.evaluate((root) => {
-          const copy = root.querySelector('p').cloneNode(true);
-          copy.querySelector('img').replaceWith('[img]');
-          return copy.textContent;
-        }),
-      )
-      .toBe(expected);
+    await expect.poll(() => paragraphText(editor)).toBe(expected);
     await expect(page.locator(CHIP)).toHaveCount(1);
+  });
+}
+
+// Chromium and WebKit put text typed there on the line before the break (#217).
+for (const [name, start, expected] of [
+  ['mid-line', 'several', 'several[br]XY[img]paragraphs'],
+  ['at the start of a paragraph', '', '[br]XY[img]paragraphs'],
+]) {
+  test(`text typed after Shift+Enter in front of an image ${name} follows the break`, async ({
+    page,
+  }) => {
+    const paragraph = STATE.root.children[0];
+    const children = start ? paragraph.children : paragraph.children.slice(1);
+    const editor = await load(page, {
+      root: block('root', [block('paragraph', children)]),
+    });
+    const box = await page.locator(CHIP).boundingBox();
+    await page.locator(CHIP).click({ position: { x: 3, y: box.height / 2 } });
+
+    await page.keyboard.press('Shift+Enter');
+    await expect(editor.locator('br').first()).toBeAttached();
+    await page.keyboard.type('XY');
+
+    await expect.poll(() => paragraphText(editor)).toBe(expected);
   });
 }
 
