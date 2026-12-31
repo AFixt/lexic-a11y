@@ -23,29 +23,4 @@
         A real vulnerability is fixed (upgrade, override or replace the
         dependency), not suppressed.
     -->
-    <suppress until="2026-12-02Z">
-        <notes><![CDATA[
-        GHSA-vfj7-8cjw-p6xm (braces, CVSS 7.5 here): stack-exhaustion denial
-        of service through deeply nested brace patterns. Affects braces <= 3.0.3;
-        no fixed release exists (3.0.3 is the newest on the registry), so no
-        update or override can resolve it.
-
-        Not reachable here. braces 3.0.3 arrives only through micromatch 4.0.8
-        in dev tooling (jest, stylelint, markdownlint-cli2, jscpd);
-        `npm ls braces --omit=dev` is empty, so nothing in the published
-        package loads it. The only patterns it expands are repo-controlled: the
-        lint scripts' globs, the jest/stylelint/markdownlint configs, and the
-        staged paths lint-staged passes. None come from network or user input.
-
-        Accepted until 2026-12-02, the fleet window for this advisory (Karl's
-        standing decision of 2026-10-04; the same entry as
-        AFixt/single-page-tester#239 and AFixt/engine-research#279). This repo
-        has no tracking issue of its own for it. Pinned by
-        src/tests/accepted-advisories.test.js.
-        Reviewed by Karl Groves (standing acceptance, 2026-10-04); recorded
-        here 2026-10-05 for AFixt/fleet-security#4.
-        ]]></notes>
-        <packageUrl regex="true">^pkg:npm/braces@3\.0\.3$</packageUrl>
-        <vulnerabilityName>GHSA-vfj7-8cjw-p6xm</vulnerabilityName>
-    </suppress>
 </suppressions>
