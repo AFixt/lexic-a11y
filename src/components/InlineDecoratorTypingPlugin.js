@@ -9,6 +9,7 @@ import {
   $isLineBreakNode,
   $isNodeSelection,
   $isRangeSelection,
+  $isTextNode,
   $setSelection,
   COMMAND_PRIORITY_CRITICAL,
   COMMAND_PRIORITY_HIGH,
@@ -143,8 +144,15 @@ export function $deleteLineBreakBeforeCaret() {
   if (selection === null) return false;
   const parent = selection.anchor.getNode();
   const offset = selection.anchor.offset - 1;
+  const before = parent.getChildAtIndex(offset - 1);
   parent.getChildAtIndex(offset).remove();
-  parent.select(offset, offset);
+  // At the end of the text, not between the two nodes: from such a point
+  // Firefox duplicates text on the next Backspace.
+  if ($isTextNode(before)) {
+    before.select();
+  } else {
+    parent.select(offset, offset);
+  }
   return true;
 }
 

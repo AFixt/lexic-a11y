@@ -154,3 +154,23 @@ for (const [key, expected] of [
     await expect.poll(() => paragraphs(editor)).toEqual(expected);
   });
 }
+
+// After the break was removed, Firefox duplicated text on the next one (#239).
+for (const breaks of [1, 2]) {
+  test(`Backspace goes on deleting text after ${breaks} line breaks are gone`, async ({ page }) => {
+    const editor = await load(page, STATE);
+    const box = await page.locator(CHIP).boundingBox();
+    await page.locator(CHIP).click({ position: { x: 3, y: box.height / 2 } });
+    for (let pressed = 1; pressed <= breaks; pressed += 1) {
+      await page.keyboard.press('Shift+Enter');
+      await expect(editor.locator('br')).toHaveCount(pressed);
+    }
+
+    for (let pressed = 0; pressed <= breaks; pressed += 1) {
+      await page.keyboard.press('Backspace');
+    }
+    await page.keyboard.type('XY');
+
+    await expect.poll(() => paragraphs(editor)).toEqual(['severaXY[img]paragraphs']);
+  });
+}
