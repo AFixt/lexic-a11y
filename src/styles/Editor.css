@@ -797,7 +797,23 @@
   font-size: 14px;
 }
 
-.upload-button {
+/* The dialogs render inside the toolbar, so a rule of a filled button has to
+   name the toolbar too: `.editor-toolbar button` is more specific than a class
+   alone, and its text colour on the focus fill measured 1.67:1 (#394). */
+@media screen and (prefers-reduced-motion: reduce) {
+  .editor-toolbar button.upload-button {
+    padding: 6px 14px;
+    border: 1px solid var(--lexic-primary-color);
+    border-radius: 4px;
+    background-color: var(--lexic-background);
+    color: var(--lexic-primary-dark);
+    font-size: 14px;
+    cursor: pointer;
+    transition: none;
+  }
+}
+
+.editor-toolbar button.upload-button {
   padding: 6px 14px;
   border: 1px solid var(--lexic-primary-color);
   border-radius: 4px;
@@ -808,21 +824,10 @@
   transition: var(--lexic-transition);
 }
 
-.upload-button:hover,
-.upload-button:focus {
+.editor-toolbar button.upload-button:hover,
+.editor-toolbar button.upload-button:focus {
   background-color: var(--lexic-primary-color);
   color: var(--lexic-on-primary);
-}
-
-/* This button also fills with --lexic-primary-color on focus, so the ring is
-   separated from the fill by a white gap; that keeps the indicator visible
-   against both the button and the surface behind it. */
-.upload-button:focus {
-  /* Forced colors remove box shadows, and show a transparent outline (#275). */
-  outline: 2px solid transparent;
-  box-shadow:
-    0 0 0 2px var(--lexic-background),
-    0 0 0 4px var(--lexic-focus-color);
 }
 
 /* aria-live region for upload progress/errors */
@@ -886,24 +891,36 @@
   background-color: var(--lexic-button-secondary-hover);
 }
 
-.insert-button {
+.editor-toolbar button.insert-button {
   background-color: var(--lexic-primary-color);
   border: 1px solid var(--lexic-primary-color);
   color: var(--lexic-on-primary);
 }
 
-.insert-button:hover,
-.insert-button:focus {
+.editor-toolbar button.insert-button:hover,
+.editor-toolbar button.insert-button:focus {
   background-color: var(--lexic-primary-dark);
+  color: var(--lexic-on-primary);
 }
 
 /* Was white on #b3c1f7 (1.77:1). Disabled controls are exempt from 1.4.3, but
    the label still has to be readable to know what is unavailable. */
-.insert-button:disabled {
+.editor-toolbar button.insert-button:disabled {
   background-color: var(--lexic-disabled-bg);
   border-color: var(--lexic-disabled-bg);
   color: var(--lexic-disabled-text);
   cursor: not-allowed;
+}
+
+/* A filled button's focus ring is set apart from the fill by a gap, so that it
+   shows against both the button and the dialog behind it. */
+.editor-toolbar button.insert-button:focus,
+.editor-toolbar button.upload-button:focus {
+  /* Forced colors remove box shadows, and show a transparent outline (#275). */
+  outline: 2px solid transparent;
+  box-shadow:
+    0 0 0 2px var(--lexic-background),
+    0 0 0 4px var(--lexic-focus-color);
 }
 
 /* Example styling */

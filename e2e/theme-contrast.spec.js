@@ -203,6 +203,49 @@ for (const theme of THEMES) {
       await expectReadableText(page, '.image-dropzone-hint');
     });
 
+    // The dialog buttons are inside the toolbar, whose rules also reach them
+    // (#394): measure each state that paints one.
+    for (const [opener, field, value] of [
+      ['Insert Link', '#link-url', 'https://example.com'],
+      ['Insert Image', '#image-url', 'https://example.com/a.png'],
+      ['Insert Table', null, null],
+    ]) {
+      test(`${opener} dialog: every button in every state`, async ({ page }) => {
+        await page.getByRole('button', { name: opener }).click();
+        const dialog = page.getByRole('dialog');
+        await expect(dialog).toBeVisible();
+
+        const insert = dialog.locator('.insert-button');
+        if (field) {
+          await page.mouse.move(0, 0);
+          await expect(insert).toBeDisabled();
+          await expectReadableText(page, '.insert-button');
+          await insert.hover({ force: true });
+          await expectReadableText(page, '.insert-button');
+          await page.locator(field).fill(value);
+          // An image also needs its alternative text.
+          if (opener === 'Insert Image') await page.locator('#image-alt').fill('A');
+          await expect(insert).toBeEnabled();
+        }
+
+        const buttons = dialog.locator('button');
+        const count = await buttons.count();
+        expect(count).toBeGreaterThan(1);
+        for (let index = 0; index < count; index += 1) {
+          const button = buttons.nth(index);
+          await page.evaluate(() => document.activeElement.blur());
+          await page.mouse.move(0, 0);
+          await expectReadableText(page, '.link-dialog button');
+          await button.focus();
+          await expectReadableText(page, '.link-dialog button:focus');
+          await button.hover();
+          await expectReadableText(page, '.link-dialog button:focus');
+          await page.evaluate(() => document.activeElement.blur());
+          await expectReadableText(page, '.link-dialog button:hover');
+        }
+      });
+    }
+
     test('keyboard shortcuts overlay', async ({ page }) => {
       await page.locator(EDITOR).click();
       await page.keyboard.press('ControlOrMeta+d');
