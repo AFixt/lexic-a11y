@@ -15,6 +15,7 @@ import {
   $isRangeSelection,
   $isTextNode,
   COMMAND_PRIORITY_CRITICAL,
+  COPY_COMMAND,
   CUT_COMMAND,
   DELETE_CHARACTER_COMMAND,
   DELETE_LINE_COMMAND,
@@ -162,6 +163,18 @@ function $preparePaste(event) {
   return false;
 }
 
+// Lexical's text of selected cells is the text of the table, its rows and its
+// cells, one after the other. Give each row one line, with tabs between cells.
+function $cellsAsText(selection) {
+  const rows = new Map();
+  for (const cell of selection.getNodes().filter($isTableCellNode)) {
+    const row = cell.getParentOrThrow().getKey();
+    const text = cell.getTextContent().replace(/\s*\n\s*/g, ' ');
+    rows.set(row, [...(rows.get(row) ?? []), text]);
+  }
+  return [...rows.values()].map((cells) => cells.join('\t')).join('\n');
+}
+
 /**
  * Keys that Lexical's table selection handles badly. It must be mounted before
  * the table plugins, so that its commands run first.
@@ -220,13 +233,35 @@ export function TableKeysPlugin() {
     };
 
     // Cut and paste replace the selection too, without a key that says so.
-    const onCut = () => {
-      $endBeyondTable();
+    const onCopy = () => {
+      const selection = $getSelection();
+      if ($isGridSelection(selection)) selection.getTextContent = () => $cellsAsText(selection);
       return false;
     };
+    const onCut = (event) => {
+      $endBeyondTable();
+      if (!$isGridSelection($getSelection())) return false;
+      // Lexical copies selected cells on cut, but leaves their text.
+      editor.dispatchCommand(COPY_COMMAND, event);
+      editor.update(() => editor.dispatchCommand(KEY_DELETE_COMMAND, event));
+      return true;
+    };
+    // Firefox has no browser selection over cells in a row, so it sends copy and
+    // cut to the body, where Lexical does not listen.
+    const onBodyClipboard = (event) => {
+      const root = editor.getRootElement();
+      if (event.target !== document.body || document.activeElement !== root) return;
+      editor.update(() => {
+        if (!$isGridSelection($getSelection())) return;
+        editor.dispatchCommand(event.type === 'cut' ? CUT_COMMAND : COPY_COMMAND, event);
+      });
+    };
+    document.addEventListener('copy', onBodyClipboard);
+    document.addEventListener('cut', onBodyClipboard);
 
     const unregister = [
       [SELECTION_CHANGE_COMMAND, onSelectionChange],
+      [COPY_COMMAND, onCopy],
       [CUT_COMMAND, onCut],
       [PASTE_COMMAND, $preparePaste],
       [KEY_BACKSPACE_COMMAND, onDelete],
@@ -239,6 +274,8 @@ export function TableKeysPlugin() {
       editor.registerCommand(command, handler, COMMAND_PRIORITY_CRITICAL),
     );
     return () => {
+      document.removeEventListener('copy', onBodyClipboard);
+      document.removeEventListener('cut', onBodyClipboard);
       offRoot();
       unregister.forEach((off) => off());
     };
