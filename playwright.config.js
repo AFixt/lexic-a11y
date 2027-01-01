@@ -36,6 +36,8 @@ const otherEngines = [
   'empty-list.spec.js',
   'insert-at-block-start.spec.js',
   'word-before-break.spec.js',
+  'insert-block-at-edge.spec.js',
+  'list-shortcuts.spec.js',
 ];
 
 export default defineConfig({

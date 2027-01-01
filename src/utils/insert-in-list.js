@@ -1,6 +1,7 @@
 // insert-in-list.js
 import { $createListNode, $isListItemNode, $isListNode } from '@lexical/list';
 import { $isHeadingNode, $isQuoteNode } from '@lexical/rich-text';
+import { $isTableNode } from '@lexical/table';
 import { $findMatchingParent } from '@lexical/utils';
 import { $createParagraphNode, $isDecoratorNode, $isElementNode } from 'lexical';
 
@@ -52,6 +53,17 @@ function $splitListsForInsert(selection, nodes) {
   }
 }
 
+// Lexical would put what is behind the caret in the item into the last cell of
+// a table. It goes into an item of its own instead.
+function $splitItem(selection) {
+  const { anchor, focus } = selection;
+  const item = $ownBlock(anchor);
+  if (!$isListItemNode(item)) return;
+  const rest = selection.insertParagraph();
+  if (rest.isEmpty()) rest.remove();
+  for (const point of [anchor, focus]) point.set(item.getKey(), item.getChildrenSize(), 'element');
+}
+
 /**
  * Call before `selection.insertNodes(nodes)`.
  * @param {RangeSelection} selection where the nodes go; may move
@@ -60,5 +72,6 @@ function $splitListsForInsert(selection, nodes) {
 export function $prepareInsert(selection, nodes) {
   if (nodes.every($isInline)) return;
   $leaveBlockStart(selection);
+  if ($isTableNode(nodes.at(-1))) $splitItem(selection);
   $splitListsForInsert(selection, nodes);
 }
