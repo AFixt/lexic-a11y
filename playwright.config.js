@@ -31,6 +31,8 @@ const otherEngines = [
   'format-controls.spec.js',
   'image-drop.spec.js',
   'css-reset.spec.js',
+  'insert-in-list.spec.js',
+  'insert-at-block-start.spec.js',
   'word-before-break.spec.js',
   'list-shortcuts.spec.js',
 ];
