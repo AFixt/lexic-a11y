@@ -1,6 +1,7 @@
 // sanitize-html.js
 // Sanitize pasted HTML down to the node set the editor supports.
 import { languageOf } from './code-language';
+import { listsFromWord } from './word-lists';
 
 // Tags kept as-is (attributes stripped, except a[href])
 const ALLOWED_TAGS = new Set([
@@ -156,9 +157,11 @@ function sanitizeElement(element, doc) {
   }
 
   if (ALLOWED_TAGS.has(tag) && !looksPlain(element, tag)) {
-    // Strip every attribute; keep only a safe href on links
+    // Strip every attribute; keep only a safe href on links, and a list's first number
     const href = tag === 'A' ? element.getAttribute('href') : null;
+    const start = tag === 'OL' ? element.start : 1;
     Array.from(element.attributes).forEach((attr) => element.removeAttribute(attr.name));
+    if (start !== 1) element.start = start;
     if (tag === 'A') {
       if (href && SAFE_HREF.test(href.trim())) {
         element.setAttribute('href', href.trim());
@@ -222,6 +225,7 @@ function unwrap(element) {
  */
 export function sanitizePastedHtml(html) {
   const doc = new DOMParser().parseFromString(html, 'text/html');
+  listsFromWord(doc);
   Array.from(doc.body.childNodes).forEach((child) => {
     if (child.nodeType === 1) {
       sanitizeElement(child, doc);
