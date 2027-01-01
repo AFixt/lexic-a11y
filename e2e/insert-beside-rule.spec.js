@@ -115,3 +115,63 @@ for (const [place, html] of Object.entries(CONTENT)) {
     }
   }
 }
+
+// Beside a rule at the top level the caret is on the root, and Lexical's block
+// commands then replaced the first block of the document (#415).
+const FIRST = {
+  'a table': '<table><tbody><tr><td>t1</td><td>t2</td></tr></tbody></table>',
+  'a list': '<ul><li>one</li><li>two</li></ul>',
+  'a rule': '<hr>',
+};
+const BLOCKS = {
+  'quote': (page) => button(page, /blockquote/i).click(),
+  'heading': (page) => button(page, 'H2').click(),
+  'code block': (page) => button(page, /code block/i).click(),
+  'clear formatting': (page) => button(page, /clear formatting/i).click(),
+};
+
+for (const [first, block] of Object.entries(FIRST)) {
+  for (const [name, act] of Object.entries(BLOCKS)) {
+    test(`${name} beside the last rule leaves ${first} in front alone`, async ({ page }) => {
+      await page.goto(`/?seed=${encodeURIComponent(`${block}<p>mmm</p><hr>`)}`);
+      await expect(page.locator(EDITOR)).toContainText('mmm');
+      const loaded = await stateOf(page);
+      await page.locator(`${EDITOR} hr`).last().click();
+      await expect.poll(() => selected(page)).toBe('node');
+      await page.keyboard.press('ArrowRight');
+      await expect.poll(() => selected(page)).toBe('caret');
+
+      await act(page);
+      // What is typed next shows that the command has run.
+      await page.locator(EDITOR).focus();
+      await page.keyboard.type('Q');
+
+      await expect.poll(() => stateOf(page)).toContain('Q');
+      expect(await stateOf(page)).toContain(loaded);
+      expect(await isSound(page)).toBe(true);
+    });
+  }
+}
+
+// A selection from the root starts at a block, not in place of the first one.
+for (const [name, act] of Object.entries(BLOCKS)) {
+  test(`${name} over all of a document that starts with a rule keeps it`, async ({ page }) => {
+    await page.goto(`/?seed=${encodeURIComponent('<hr><p>mmm</p>')}`);
+    await page.locator(`${EDITOR} p`).last().click();
+    await page.keyboard.press('ControlOrMeta+a');
+    await expect
+      .poll(() =>
+        page
+          .locator(EDITOR)
+          .evaluate((root) => root.__lexicalEditor.getEditorState()._selection.isCollapsed()),
+      )
+      .toBe(false);
+
+    await act(page);
+    await page.waitForTimeout(200);
+
+    const state = await stateOf(page);
+    expect(state).toContain('rule');
+    expect(state).toContain('mmm');
+  });
+}

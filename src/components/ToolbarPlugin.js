@@ -16,7 +16,6 @@ import {
   $isHeadingNode,
   $isQuoteNode,
 } from '@lexical/rich-text';
-import { $setBlocksType } from '@lexical/selection';
 import { $isGridSelection, INSERT_TABLE_COMMAND } from '@lexical/table';
 import {
   $createParagraphNode,
@@ -47,6 +46,7 @@ import { HEADING_FORMATS, TEXT_FORMATS, useAllowedFormats } from '../utils/allow
 import { $addLineAtCaret } from '../utils/caret-line';
 import { onDialogKeyDown } from '../utils/dialog-keys';
 import { completeUrl, isSafeUrl, sanitizeUrl } from '../utils/sanitize-url';
+import { $setBlocks } from '../utils/set-blocks';
 
 import { $createImageNode } from './ImageNode';
 import { $readyForInsert } from './TableKeysPlugin';
@@ -401,10 +401,10 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
         try {
           if (isAlreadyHeadingType) {
             // Convert to paragraph if already the heading type
-            $setBlocksType(selection, () => $createParagraphNode());
+            $setBlocks(selection, () => $createParagraphNode());
           } else {
             // Convert to specified heading type
-            $setBlocksType(selection, () => $createHeadingNode(tag));
+            $setBlocks(selection, () => $createHeadingNode(tag));
           }
         } catch (error) {
           console.error('Error applying heading:', error);
@@ -498,9 +498,9 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
       try {
         if (isAlreadyCode) {
           // Toggle back to a paragraph when already a code block
-          $setBlocksType(selection, () => $createParagraphNode());
+          $setBlocks(selection, () => $createParagraphNode());
         } else {
-          $setBlocksType(selection, () => $createCodeNode());
+          $setBlocks(selection, () => $createCodeNode());
         }
       } catch (error) {
         console.error('Error applying code block:', error);
@@ -510,12 +510,15 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
 
   // Strip all inline marks from the selection and reset blocks to paragraphs
   const clearFormatting = useCallback(() => {
-    // $setBlocksType cannot unwrap list items, so detect a list selection and
+    // $setBlocks cannot unwrap list items, so detect a list selection and
     // remove it via the list command before resetting the remaining blocks.
     let inList = false;
+    let besideRule = false;
     editor.getEditorState().read(() => {
       const selection = $getSelection();
       if ($isRangeSelection(selection)) {
+        // A caret on the root has no formatting to clear (#415).
+        besideRule = selection.isCollapsed() && selection.anchor.key === 'root';
         inList = selection.getNodes().some((node) => {
           const parent = node.getParent ? node.getParent() : null;
           return (
@@ -527,6 +530,7 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
         });
       }
     });
+    if (besideRule) return;
     if (inList) {
       editor.dispatchCommand(REMOVE_LIST_COMMAND, undefined);
     }
@@ -553,9 +557,9 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
         // Read again: taking an empty quote away puts a new selection in place.
         // Selected cells are no line of text to turn into paragraphs.
         if ($isRangeSelection($getSelection())) {
-          $setBlocksType($getSelection(), () => $createParagraphNode());
+          $setBlocks($getSelection(), () => $createParagraphNode());
         }
-        // $setBlocksType carries alignment and indent over.
+        // $setBlocks carries alignment and indent over.
         $getSelection().getNodes().forEach($resetBlock);
       } catch (error) {
         console.error('Error clearing formatting:', error);
@@ -576,7 +580,7 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
           // The quotes in between as well.
           $quotesAt(selection.getNodes().concat(ends)).forEach($unwrapQuote);
         } else {
-          $setBlocksType(selection, () => $createQuoteNode());
+          $setBlocks(selection, () => $createQuoteNode());
         }
       } catch (error) {
         console.error('Error applying blockquote:', error);
