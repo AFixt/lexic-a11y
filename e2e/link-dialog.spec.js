@@ -55,3 +55,27 @@ for (const [typed, href] of [
     await expect(page.locator(`${EDITOR} a`)).toHaveAttribute('href', href);
   });
 }
+
+// With table cells selected, Insert in the link dialog did nothing (#349).
+test('selected table cells offer no link', async ({ page }) => {
+  const html =
+    '<table><tbody><tr><td>h1</td><td>h2</td></tr>' +
+    '<tr><td>c1</td><td>c2</td></tr></tbody></table><p>zz</p>';
+  await page.goto(`/?seed=${encodeURIComponent(html)}`);
+  const cells = page.locator('.editor-input td');
+  const button = page.getByRole('toolbar').getByRole('button', { name: 'Insert Link' });
+  await cells.first().click({ delay: 80 });
+  await expect(button).toHaveAttribute('aria-disabled', 'false');
+  for (const key of ['End', 'Shift+ArrowDown']) {
+    await page.keyboard.press(key);
+    await page.waitForTimeout(100);
+  }
+
+  await expect(button).toHaveAttribute('aria-disabled', 'true');
+  await page.keyboard.press('ControlOrMeta+k');
+  await button.click({ force: true });
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+
+  await page.locator('.editor-input > p').click();
+  await expect(button).toHaveAttribute('aria-disabled', 'false');
+});

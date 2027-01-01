@@ -176,8 +176,8 @@ and whose editing box has no border.
 
 Import the stylesheet yourself only when loading the CommonJS build
 (`require('@afixt/lexic-a11y')`), since Node cannot `require()` a stylesheet.
-Both bundles expect a bundler either way: they import `react` and the Lexical
-packages by bare specifier, which a browser cannot resolve on its own.
+Both bundles expect a bundler either way: they import `react` and `react-dom` by
+bare specifier, which a browser cannot resolve on its own.
 
 ```javascript
 import React, { useState } from 'react';
@@ -218,7 +218,7 @@ export default function App() {
 | `onContentChange`      | `(content: string) => void`                                    | —        | Called on every edit with the serialized content, in the format chosen by `outputFormat`; not when only the caret or the selection moves. The first call comes when `initialValue` is loaded, before any edit. React 18's StrictMode, in development only, adds a call with `<p><br></p>` before it. |
 | `outputFormat`         | `'html' \| 'markdown'`                                         | `'html'` | Format passed to `onContentChange`: cleaned HTML or Markdown. Images and horizontal rules are omitted from Markdown output; the text of table cells is written cell by cell.                                                                                                                         |
 | `onImageUpload`        | `(file: File) => Promise<string>`                              | —        | Optional. When provided, the Insert Image dialog gains a drag-and-drop zone and file picker; the handler receives the chosen `File` and must resolve to the URL to embed.                                                                                                                            |
-| `initialValue`         | `string`                                                       | —        | Optional trusted HTML used to seed the editor once, on mount (e.g. a saved draft or template). Images, tables, and code blocks are preserved. Later changes to this prop are ignored so user edits are never clobbered.                                                                              |
+| `initialValue`         | `string`                                                       | —        | Optional trusted HTML used to seed the editor once, on mount (e.g. a saved draft or template). Images, tables, and code blocks are preserved. A value that arrives later loads only while the editor is still empty, and later changes are ignored, so user edits are never clobbered.               |
 | `showOutline`          | `boolean`                                                      | `false`  | Whether to render the Document Outline panel below the editing surface. Off by default, which suits short-form embedded fields (a reply box, a ticket description). Pass `true` for long-form authoring.                                                                                             |
 | `accessibilityChecker` | `(request: { html: string }) => Promise<AccessibilityIssue[]>` | —        | Optional. Adds an Accessibility check panel that sends the content to this function and shows the issues in context. See [Accessibility checking](#accessibility-checking-with-honu-engine).                                                                                                         |
 | `allowedFormats`       | `EditorFormat[]`                                               | all      | Optional. Limits the toolbar, keyboard shortcuts and Markdown shortcuts to these formats. Omit it for every format. See [Limiting the formatting](#limiting-the-formatting).                                                                                                                         |
@@ -410,7 +410,7 @@ is JavaScript — see [ADR 0002](./docs/adr/0002-remain-on-javascript.md)). No
 `@types/...` package is needed:
 
 ```typescript
-import Editor, { ToolbarPlugin, i18n } from '@afixt/lexic-a11y';
+import Editor, { i18n } from '@afixt/lexic-a11y';
 import type { EditorProps, OutputFormat } from '@afixt/lexic-a11y';
 ```
 
@@ -420,24 +420,23 @@ exports.
 
 #### 2. i18n Setup
 
-The package exports its configured `i18next` instance as a **named** export
-alongside the default `Editor` export. Wrap your application with an i18n
-provider:
+The editor brings its own `i18next` instance with English texts, and needs no
+provider. Do not wrap your app in an `I18nextProvider` with this instance: your
+own components would then get the editor's texts instead of yours.
+
+To show the editor in another language, add the texts to the exported instance:
 
 ```javascript
-import React from 'react';
-import ReactDOM from 'react-dom/client';
-import App from './App';
-import { I18nextProvider } from 'react-i18next';
 import { i18n } from '@afixt/lexic-a11y';
 
-const root = ReactDOM.createRoot(document.getElementById('root'));
-root.render(
-  <I18nextProvider i18n={i18n}>
-    <App />
-  </I18nextProvider>,
-);
+i18n.addResourceBundle('de', 'translation', {
+  undo: 'Rückgängig',
+  redo: 'Wiederholen',
+});
+i18n.changeLanguage('de');
 ```
+
+The keys are in `src/utils/i18n.js`. Keys without a text stay English.
 
 #### 3. Styling
 
@@ -483,7 +482,11 @@ legible. If you redefine the variables, re-check those pairings for your values.
   change it in source (or fork) to rename the classes.
 - **Custom Styling**: Customize colors, fonts, and spacing by overriding the CSS
   classes from `dist/styles.css` (built from `src/styles/Editor.css`) to match
-  your project's design guidelines.
+  your project's design guidelines. In the editing area, headings, paragraphs,
+  lists, quotes, rules and images keep the browser's own look even where your
+  page resets it (Tailwind does). So font size, spacing and list markers that
+  you set for plain `h2` or `ul` do not reach them; those for `.editor-input h2`
+  do.
 
 ### Extending the Editor
 

@@ -46,6 +46,7 @@ const mockSelection = {
 jest.mock('lexical', () => ({
   $getSelection: jest.fn(() => mockSelection),
   $isRangeSelection: jest.fn(() => true),
+  $isTextNode: jest.fn(() => false),
   COMMAND_PRIORITY_HIGH: 1,
   PASTE_COMMAND: 'paste',
   CONTROLLED_TEXT_INSERTION_COMMAND: 'insert',
