@@ -122,7 +122,7 @@ jump to the first and last control.
   nonetheless be refused the install, a deliberate, conservative trade-off
   (#109).
 - npm v10+ (enforced via `engine-strict=true` in `.npmrc`)
-- React (v16.8+, v17.0.0+, or v18.0.0+ for Hooks support)
+- React and React DOM 17, 18 or 19
 - Homebrew (macOS/Linux) — used by the bootstrap script to install security and
   lint binaries (`trufflehog`, `osv-scanner`, `semgrep`, `lychee`, `actionlint`,
   `shellcheck`)

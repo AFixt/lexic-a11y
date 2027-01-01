@@ -34,7 +34,7 @@ import { buildCheckDocument, locateIssue, parseCheckDocument } from '../utils/a1
 const ISSUE_ATTRIBUTE = 'data-lexic-a11y-issue';
 
 // Per-instance id prefix. Not React's useId: the peer range reaches back to
-// React 16.8, which does not have it.
+// React 17, which does not have it.
 let instanceCount = 0;
 
 /** Remove every in-content mark this plugin set. */
