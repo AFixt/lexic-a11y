@@ -28,6 +28,7 @@ const otherEngines = [
   'first-tab.spec.js',
   'host-dialog.spec.js',
   'format-controls.spec.js',
+  'image-drop.spec.js',
 ];
 
 export default defineConfig({
