@@ -32,28 +32,45 @@ export function InitialContentPlugin({ html, keepFormatting }) {
 
     // Outside the update: see parseHtml.
     const dom = parseHtml(html, keepFormatting);
-    editor.update(() => {
-      const root = $getRoot();
-      // Replace the default empty paragraph, then insert the parsed nodes at a
-      // root selection so inline/text nodes are wrapped into blocks correctly.
-      const nodes = $generateNodesFromDOM(editor, dom);
-      root.clear();
-      root.select();
-      const selection = $getSelection();
-      if ($isRangeSelection(selection)) {
-        selection.insertNodes(nodes);
-        // The caret is at the end now. Typing goes on in the format of the text
-        // there, as it does after any other move.
-        const last = selection.anchor.getNode();
-        if ($isTextNode(last)) {
-          selection.format = last.getFormat();
-          selection.style = last.getStyle();
+    editor.update(
+      () => {
+        const root = $getRoot();
+        // Replace the default empty paragraph, then insert the parsed nodes at a
+        // root selection so inline/text nodes are wrapped into blocks correctly.
+        const nodes = $generateNodesFromDOM(editor, dom);
+        root.clear();
+        root.select();
+        const selection = $getSelection();
+        if ($isRangeSelection(selection)) {
+          selection.insertNodes(nodes);
+          // The caret is at the end now. Typing goes on in the format of the text
+          // there, as it does after any other move.
+          const last = selection.anchor.getNode();
+          if ($isTextNode(last)) {
+            selection.format = last.getFormat();
+            selection.style = last.getStyle();
+          }
+        } else {
+          root.append(...nodes);
         }
-      } else {
-        root.append(...nodes);
-      }
-    });
+      },
+      // Loading leaves the caret at the end. Keep it out of the page while the focus is
+      // elsewhere: Firefox starts the next Tab there, past all that is before the editor.
+      { tag: 'collaboration' },
+    );
   }, [editor, html, keepFormatting]);
+
+  // React's strict mode attaches the editor twice, which writes the caret again.
+  useEffect(
+    () =>
+      editor.registerRootListener((root) => {
+        const selection = window.getSelection();
+        if (root && document.activeElement !== root && root.contains(selection.anchorNode)) {
+          selection.removeAllRanges();
+        }
+      }),
+    [editor],
+  );
 
   return null;
 }
