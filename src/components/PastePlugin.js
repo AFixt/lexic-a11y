@@ -14,6 +14,7 @@ import {
 } from 'lexical';
 import { useEffect, useRef } from 'react';
 
+import { $addCaretLine } from '../utils/caret-line';
 import { htmlToNodes } from '../utils/html-to-nodes';
 import { $prepareInsert } from '../utils/insert-in-list';
 import { sanitizePastedHtml } from '../utils/sanitize-html';
@@ -43,6 +44,8 @@ function $inCodeBlock(selection) {
 function $insertSanitized(editor, html, text) {
   try {
     const nodes = htmlToNodes(editor, sanitizePastedHtml(html));
+    // Only now that there is something to insert: it may remove the selection.
+    if (nodes.length > 0) $addCaretLine($getSelection());
     const selection = $getSelection();
     if ($isRangeSelection(selection)) {
       $prepareInsert(selection, nodes);
@@ -329,6 +332,7 @@ export function PastePlugin() {
       editor.registerCommand(
         SELECTION_INSERT_CLIPBOARD_NODES_COMMAND,
         ({ nodes, selection }) => {
+          if (nodes.length > 0) $addCaretLine(selection);
           if ($isRangeSelection(selection)) $prepareInsert(selection, nodes);
           return false;
         },
@@ -367,6 +371,7 @@ export function PastePlugin() {
           }
           event.preventDefault();
           editor.update(() => {
+            $addCaretLine($getSelection());
             const selection = $getSelection();
             if ($isRangeSelection(selection)) {
               selection.insertRawText(text);
