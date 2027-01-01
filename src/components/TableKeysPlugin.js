@@ -194,6 +194,24 @@ export function $readyForInsert() {
   else $turnForward($getSelection());
 }
 
+// Lexical listens for the release of the mouse from the next task on. A tap on a
+// trackpad or a click by voice control can be over by then, and Lexical would
+// select cells with every later mouse move. Tell it about the release again.
+function endShortClick({ currentTarget, target }) {
+  // Not for a cell of the host page that the editor stands in.
+  if (!currentTarget.contains(target.closest('td, th'))) return;
+  let released = false;
+  const release = () => {
+    released = true;
+  };
+  window.addEventListener('mouseup', release, { once: true });
+  setTimeout(() => {
+    window.removeEventListener('mouseup', release);
+    // On an element: listeners of the host page may look at the target.
+    if (released) document.body.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+  });
+}
+
 /**
  * Keys that Lexical's table selection handles badly. It must be mounted before
  * the table plugins, so that its commands run first.
@@ -255,7 +273,9 @@ export function TableKeysPlugin() {
     };
     const offRoot = editor.registerRootListener((root, previous) => {
       previous?.removeEventListener('mousedown', onMouseDown);
+      previous?.removeEventListener('mousedown', endShortClick);
       root?.addEventListener('mousedown', onMouseDown);
+      root?.addEventListener('mousedown', endShortClick);
     });
     const onSelectionChange = () => {
       if (tripleClick) $keepToClickedCell();
