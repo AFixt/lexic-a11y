@@ -52,6 +52,24 @@ function breakInItem(block) {
   if (joins(after)) block.after(br());
 }
 
+// Lexical moves a nested list behind the whole item it is in, and so before the
+// text that followed it. That text becomes an item of its own (#320).
+function splitAfterLists(dom) {
+  for (const list of [...dom.body.querySelectorAll('li > ul, li > ol')].reverse()) {
+    const rest = [];
+    for (let node = list.nextSibling; node; node = node.nextSibling) rest.push(node);
+    const shows = (node) =>
+      node.nodeType !== 8 &&
+      (node.textContent.trim() || node.matches?.('img,hr') || node.querySelector?.('img,hr'));
+    // A list that follows moves too, so nothing changes place.
+    const text = rest.filter((node) => !/^(UL|OL)$/.test(node.nodeName));
+    if (!text.some(shows)) continue;
+    const item = dom.createElement('li');
+    item.append(...rest);
+    list.parentElement.after(item);
+  }
+}
+
 // A link, bold text and the like cannot hold blocks: their words join, or
 // paragraphs land inside the link. Put the element around the text of each block
 // instead, so that a heading in a linked card stays a heading (#252).
@@ -142,6 +160,7 @@ function keepApart(dom) {
   }
   markInline(dom);
   for (const inline of dom.body.querySelectorAll(WRAPS_TEXT)) inlineInBlocks(inline);
+  splitAfterLists(dom);
   for (const cell of dom.body.querySelectorAll('td,th')) wrapInline(cell);
   for (const block of dom.body.querySelectorAll(`${BLOCK},pre`)) {
     if (block.parentElement.closest('pre')) continue;

@@ -23,6 +23,7 @@ const otherEngines = [
   'selected-rule-keys.spec.js',
   'visible-focus.spec.js',
   'cell-formatting.spec.js',
+  'joined-words.spec.js',
   'paste-file.spec.js',
   'long-list.spec.js',
   'first-tab.spec.js',
