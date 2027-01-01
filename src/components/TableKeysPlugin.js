@@ -22,6 +22,7 @@ import {
   DELETE_LINE_COMMAND,
   DELETE_WORD_COMMAND,
   INSERT_LINE_BREAK_COMMAND,
+  INSERT_PARAGRAPH_COMMAND,
   KEY_BACKSPACE_COMMAND,
   KEY_DELETE_COMMAND,
   KEY_DOWN_COMMAND,
@@ -31,6 +32,7 @@ import {
 } from 'lexical';
 import { useEffect } from 'react';
 
+import { $addCaretLine } from '../utils/caret-line';
 import { $turnForward } from '../utils/turn-forward';
 
 // Put a caret in a cell, and take the table's own highlight away. Lexical's
@@ -170,8 +172,10 @@ function $preparePaste(event) {
   const types = ['text/plain', 'text/html', 'text/uri-list'];
   const hasText = types.some((type) => data?.getData(type));
   const selection = $getSelection();
-  if (hasText) $readyForInsert();
-  else $turnForward(selection);
+  if (hasText) {
+    $readyForInsert();
+    $addCaretLine($getSelection());
+  } else $turnForward(selection);
   return false;
 }
 
@@ -338,7 +342,9 @@ export function TableKeysPlugin() {
 
     const unregister = [
       [KEY_TAB_COMMAND, onTab],
-      [INSERT_LINE_BREAK_COMMAND, onLineBreak],
+      // The new line is the break that was asked for.
+      [INSERT_LINE_BREAK_COMMAND, (arg) => $addCaretLine($getSelection()) || onLineBreak(arg)],
+      [INSERT_PARAGRAPH_COMMAND, () => $addCaretLine($getSelection())],
       [SELECTION_CHANGE_COMMAND, onSelectionChange],
       [COPY_COMMAND, onCopy],
       [CUT_COMMAND, onCut],

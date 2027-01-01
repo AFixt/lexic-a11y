@@ -31,6 +31,7 @@ const mockEditor = {
 };
 
 jest.mock('../utils/insert-in-list', () => ({ $prepareInsert: jest.fn() }));
+jest.mock('@lexical/list', () => ({ $isListItemNode: () => false, $isListNode: () => false }));
 jest.mock('@lexical/table', () => ({ $isTableCellNode: () => false }));
 jest.mock('@lexical/react/LexicalComposerContext', () => ({
   useLexicalComposerContext: () => [mockEditor],

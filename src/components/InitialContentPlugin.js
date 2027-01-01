@@ -45,6 +45,8 @@ export function InitialContentPlugin({ html, keepFormatting }) {
         // Replace the default empty paragraph, then insert the parsed nodes at a
         // root selection so inline/text nodes are wrapped into blocks correctly.
         const nodes = $domToNodes(editor, dom);
+        // Nothing to show, such as an empty list: keep the empty line.
+        if (nodes.length === 0) return;
         root.clear();
         root.select();
         const selection = $getSelection();
