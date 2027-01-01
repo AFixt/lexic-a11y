@@ -85,6 +85,16 @@ export function $insertTextBesideSelectedInline(text, before = false) {
   return true;
 }
 
+// The selection when it is a caret between the children of an element.
+function $getElementCaret() {
+  const selection = $getSelection();
+  if (!$isRangeSelection(selection) || !selection.isCollapsed()) return null;
+  const { anchor } = selection;
+  const parent = anchor.getNode();
+  if (anchor.type !== 'element' || !$isElementNode(parent)) return null;
+  return { selection, parent, offset: anchor.offset };
+}
+
 /**
  * The selection when it is a caret between a line break and an inline
  * decorator, as after Shift+Enter in front of an image. Chromium and WebKit
@@ -92,14 +102,28 @@ export function $insertTextBesideSelectedInline(text, before = false) {
  * @returns {object|null} the range selection
  */
 function $getCaretAfterLineBreak() {
-  const selection = $getSelection();
-  if (!$isRangeSelection(selection) || !selection.isCollapsed()) return null;
-  const { anchor } = selection;
-  const parent = anchor.getNode();
-  if (anchor.type !== 'element' || !$isElementNode(parent)) return null;
-  const next = parent.getChildAtIndex(anchor.offset);
-  if (!$isLineBreakNode(parent.getChildAtIndex(anchor.offset - 1))) return null;
+  const caret = $getElementCaret();
+  if (!caret) return null;
+  const { selection, parent, offset } = caret;
+  const next = parent.getChildAtIndex(offset);
+  if (!$isLineBreakNode(parent.getChildAtIndex(offset - 1))) return null;
   return next && isInlineDecorator(next) ? selection : null;
+}
+
+/**
+ * The selection when it is a caret that the browser puts elsewhere: after a line
+ * break and before an inline decorator, or after an inline decorator at the end
+ * of a block. WebKit puts input there at the end of the text before the decorator.
+ * @returns {object|null} the range selection
+ */
+function $getMisplacedCaret() {
+  const afterBreak = $getCaretAfterLineBreak();
+  if (afterBreak) return afterBreak;
+  const caret = $getElementCaret();
+  if (!caret || caret.offset !== caret.parent.getChildrenSize()) return null;
+  const last = caret.parent.getLastChild();
+  const inner = $isElementNode(last) ? last.getLastDescendant() : last;
+  return inner && isInlineDecorator(inner) ? caret.selection : null;
 }
 
 /**
@@ -110,7 +134,7 @@ function $getCaretAfterLineBreak() {
  * @returns {boolean} whether the text was inserted
  */
 export function $insertTextAfterLineBreak(text) {
-  const selection = $getCaretAfterLineBreak();
+  const selection = $getMisplacedCaret();
   selection?.insertText(text);
   return selection !== null;
 }
@@ -123,7 +147,7 @@ export function $insertTextAfterLineBreak(text) {
  * @returns {boolean} whether the break was inserted
  */
 export function $insertLineBreakAfterLineBreak() {
-  const selection = $getCaretAfterLineBreak();
+  const selection = $getMisplacedCaret();
   selection?.insertLineBreak();
   return selection !== null;
 }
@@ -135,7 +159,7 @@ export function $insertLineBreakAfterLineBreak() {
  * @returns {boolean} whether the paragraph was inserted
  */
 export function $insertParagraphAfterLineBreak() {
-  const selection = $getCaretAfterLineBreak();
+  const selection = $getMisplacedCaret();
   selection?.insertParagraph();
   return selection !== null;
 }
@@ -373,10 +397,13 @@ export function InlineDecoratorTypingPlugin() {
       );
     };
 
+    let lastKey = '';
+
     // Give up a selected image or rule when a press starts on text, before the
     // browser places the caret. Otherwise Lexical keeps the old selection for a
     // tap or an instant click, and the caret is lost (#286).
     const handleMouseDown = ({ target, shiftKey }) => {
+      lastKey = '';
       if (shiftKey || target.closest('[data-lexical-decorator]')) return;
       editor.update(
         () => {
@@ -414,6 +441,42 @@ export function InlineDecoratorTypingPlugin() {
       }
     };
 
+    // The keys that move the caret can put it inside an image or a rule, or, past
+    // a rule or a table at the edge, into the text of the host page while the
+    // editor keeps the focus. Lexical drops or keeps its selection then, and
+    // typing is lost. Put the caret back, ahead of Lexical's own listener.
+    const offLastKey = editor.registerCommand(
+      KEY_DOWN_COMMAND,
+      ({ key }) => {
+        lastKey = key;
+        return false;
+      },
+      COMMAND_PRIORITY_CRITICAL,
+    );
+    const handleSelectionChange = () => {
+      const root = editor.getRootElement();
+      const selection = window.getSelection();
+      // The end that moves. With Shift it leaves the other one where it is.
+      const { focusNode, isCollapsed } = selection;
+      if (!focusNode || document.activeElement !== root) return;
+      const put = (parent, offset) =>
+        isCollapsed ? selection.collapse(parent, offset) : selection.extend(parent, offset);
+      const forward = /^(ArrowDown|ArrowRight|End|PageDown)$/.test(lastKey);
+      const moved = forward || /^(ArrowUp|ArrowLeft|Home|PageUp)$/.test(lastKey);
+      // A selection made with the mouse is right as it is.
+      if (!moved && !isCollapsed) return;
+      if (!root.contains(focusNode)) {
+        if (moved) put(root, forward ? root.childNodes.length : 0);
+        return;
+      }
+      const element = focusNode instanceof Element ? focusNode : focusNode.parentElement;
+      const host = element.closest('[data-lexical-decorator]');
+      if (!host || !root.contains(host)) return;
+      const index = [...host.parentNode.childNodes].indexOf(host);
+      put(host.parentNode, forward ? index + 1 : index);
+    };
+    document.addEventListener('selectionchange', handleSelectionChange, true);
+
     const offRoot = editor.registerRootListener((rootElement, prevRootElement) => {
       if (prevRootElement) {
         prevRootElement.removeEventListener('beforeinput', handleBeforeInput, true);
@@ -432,6 +495,8 @@ export function InlineDecoratorTypingPlugin() {
       offRight();
       offKeys();
       offRoot();
+      offLastKey();
+      document.removeEventListener('selectionchange', handleSelectionChange, true);
     };
   }, [editor]);
 
