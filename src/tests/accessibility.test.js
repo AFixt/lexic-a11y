@@ -100,6 +100,7 @@ jest.mock('@lexical/react/LexicalErrorBoundary', () => ({
 }));
 jest.mock('@lexical/react/LexicalLinkPlugin', () => ({ LinkPlugin: () => null }));
 jest.mock('@lexical/react/LexicalListPlugin', () => ({ ListPlugin: () => null }));
+jest.mock('../components/InsertBlockPlugin', () => ({ InsertBlockPlugin: () => null }));
 jest.mock('../components/ListNumbersPlugin', () => ({ ListNumbersPlugin: () => null }));
 jest.mock('@lexical/react/LexicalMarkdownShortcutPlugin', () => ({
   MarkdownShortcutPlugin: () => null,

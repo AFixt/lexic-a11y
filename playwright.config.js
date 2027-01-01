@@ -33,6 +33,7 @@ const otherEngines = [
   'css-reset.spec.js',
   'insert-in-list.spec.js',
   'insert-at-block-start.spec.js',
+  'insert-block-at-edge.spec.js',
 ];
 
 export default defineConfig({
