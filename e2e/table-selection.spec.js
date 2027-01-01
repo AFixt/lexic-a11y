@@ -225,3 +225,55 @@ test('Tab and Shift+Tab bring the cell into view', async ({ page }) => {
     await expect.poll(outOfView).toBeLessThanOrEqual(1);
   }
 });
+
+// Select cells as a drag with the mouse does.
+async function drag(page, from, to) {
+  const middle = async (index) => {
+    const box = await cells(page).nth(index).boundingBox();
+    return [box.x + box.width / 2, box.y + box.height / 2];
+  };
+  await page.mouse.move(...(await middle(from)));
+  await page.mouse.down();
+  await page.mouse.move(...(await middle(to)), { steps: 5 });
+  await page.mouse.up();
+  await expect.poll(async () => (await highlighted(page)).length).toBe(to - from + 1);
+}
+
+// Deleting every cell takes the table, and the caret stays where it stood (#400).
+const ONLY_TABLE = TABLE.replace('<p>a</p>', '').replace('<p>zz</p>', '');
+for (const [place, content, lines] of [
+  ['between two lines', TABLE, ['a', 'Xzz']],
+  ['after a line', TABLE.replace('<p>zz</p>', ''), ['a', 'X']],
+  ['before a line', TABLE.replace('<p>a</p>', ''), ['Xzz']],
+  ['alone', ONLY_TABLE, ['X']],
+]) {
+  for (const key of ['Delete', 'Backspace', 'Control+Backspace', 'Control+Delete', 'cut']) {
+    test(`typing after ${key} of all cells of a table ${place} goes there`, async ({ page }) => {
+      await open(page, content);
+      await drag(page, 0, 3);
+
+      await press(page, key === 'cut' ? 'ControlOrMeta+x' : key);
+      await expect(cells(page)).toHaveCount(0);
+      await page.keyboard.type('X');
+
+      await expect(outside(page)).toHaveText(lines);
+      // One step for the typed letter, and one for the table.
+      await press(page, 'ControlOrMeta+z');
+      await press(page, 'ControlOrMeta+z');
+      await expect(cells(page)).toHaveText(['h1', 'h2', 'c1', 'c2']);
+    });
+  }
+}
+
+for (const key of ['Control+Backspace', 'Control+Delete']) {
+  test(`typing after ${key} on some cells goes into the first of them`, async ({ page }) => {
+    await open(page);
+    await drag(page, 0, 1);
+
+    await press(page, key);
+    await page.keyboard.type('X');
+
+    await expect(cells(page)).toHaveText(['X', '', 'c1', 'c2']);
+    await expect(outside(page)).toHaveText(['a', 'zz']);
+  });
+}

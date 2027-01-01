@@ -76,7 +76,16 @@ for (const [place, html] of Object.entries(CONTENT)) {
     await expect(page.locator(EDITOR)).toContainText('end');
     await page.locator(`${EDITOR} hr`).click();
     await expect.poll(() => selected(page)).toBe('node');
+    // The editor has its caret before the browser has moved, and a letter typed
+    // in between is lost (#424). The browser's own caret says when it has.
+    await page.evaluate(() => {
+      window.caretMoved = false;
+      document.addEventListener('selectionchange', () => (window.caretMoved = true), {
+        once: true,
+      });
+    });
     await page.keyboard.press('ArrowUp');
+    await page.waitForFunction(() => window.caretMoved);
     await expect.poll(() => selected(page)).toBe('caret');
 
     await page.keyboard.type('Q');
