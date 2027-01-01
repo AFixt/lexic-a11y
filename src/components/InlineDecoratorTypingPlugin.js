@@ -103,6 +103,26 @@ function $getCaretAfterLineBreak() {
 }
 
 /**
+ * The selection when it is a caret that the browser puts elsewhere: after a line
+ * break and before an inline decorator, or after an inline decorator at the end
+ * of a block. WebKit puts input there at the end of the text before the decorator.
+ * @returns {object|null} the range selection
+ */
+function $getMisplacedCaret() {
+  const afterBreak = $getCaretAfterLineBreak();
+  if (afterBreak) return afterBreak;
+  const selection = $getSelection();
+  if (!$isRangeSelection(selection) || !selection.isCollapsed()) return null;
+  const { anchor } = selection;
+  const parent = anchor.getNode();
+  if (anchor.type !== 'element' || !$isElementNode(parent)) return null;
+  if (anchor.offset !== parent.getChildrenSize()) return null;
+  const last = parent.getLastChild();
+  const inner = $isElementNode(last) ? last.getLastDescendant() : last;
+  return inner && isInlineDecorator(inner) ? selection : null;
+}
+
+/**
  * Insert the text when the caret is between a line break and an inline
  * decorator. Lexical's caret is right there and it leaves the typing to the
  * browser (#217). Must run inside an editor update.
@@ -110,7 +130,7 @@ function $getCaretAfterLineBreak() {
  * @returns {boolean} whether the text was inserted
  */
 export function $insertTextAfterLineBreak(text) {
-  const selection = $getCaretAfterLineBreak();
+  const selection = $getMisplacedCaret();
   selection?.insertText(text);
   return selection !== null;
 }
@@ -123,7 +143,7 @@ export function $insertTextAfterLineBreak(text) {
  * @returns {boolean} whether the break was inserted
  */
 export function $insertLineBreakAfterLineBreak() {
-  const selection = $getCaretAfterLineBreak();
+  const selection = $getMisplacedCaret();
   selection?.insertLineBreak();
   return selection !== null;
 }
@@ -135,7 +155,7 @@ export function $insertLineBreakAfterLineBreak() {
  * @returns {boolean} whether the paragraph was inserted
  */
 export function $insertParagraphAfterLineBreak() {
-  const selection = $getCaretAfterLineBreak();
+  const selection = $getMisplacedCaret();
   selection?.insertParagraph();
   return selection !== null;
 }

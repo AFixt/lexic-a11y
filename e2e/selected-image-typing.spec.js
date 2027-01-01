@@ -202,3 +202,45 @@ for (const breaks of [1, 2]) {
     await expect.poll(() => paragraphs(editor)).toEqual(['severaXY[img]paragraphs']);
   });
 }
+
+// WebKit put what was typed after an image at the end of loaded text before the
+// image, and Enter took the image to the new line (#350).
+for (const [name, keys, after] of [
+  ['typing', ['Q', 'R'], /^text <img>QR$/],
+  ['Enter', ['Enter', 'Q'], /^text <img>\|Q$/],
+  ['Shift+Enter', ['Shift+Enter', 'Q'], /^text <img><br>Q$/],
+]) {
+  test(`${name} after an image at the end of a line acts behind it`, async ({ page }) => {
+    const src =
+      'data:image/gif;base64,R0lGODlhAQABAIAAAP8AAAAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==';
+    const html = `<p>text <img src="${src}" alt="pic" width="20" height="20"></p>`;
+    await page.goto(`/?seed=${encodeURIComponent(html)}`);
+    const editor = page.locator('.editor-input');
+    const line = editor.locator('p').first();
+    await expect(line.locator('img')).toBeVisible();
+
+    // Click behind the image.
+    const box = await line.boundingBox();
+    await line.click({ position: { x: box.width - 5, y: box.height - 5 } });
+    await page.waitForTimeout(100);
+    for (const key of keys) await page.keyboard.press(key);
+
+    // Text, images and line breaks of each paragraph, paragraphs joined by "|".
+    const outline = () =>
+      editor.evaluate((root) =>
+        [...root.querySelectorAll('p')]
+          .map((p) => {
+            const walk = (node) => {
+              if (node.nodeType === Node.TEXT_NODE) return node.textContent;
+              if (node.nodeName === 'IMG') return '<img>';
+              // The editor ends a line with a break of its own after an image.
+              if (node.nodeName === 'BR') return node.nextSibling ? '<br>' : '';
+              return [...node.childNodes].map(walk).join('');
+            };
+            return walk(p);
+          })
+          .join('|'),
+      );
+    await expect.poll(outline).toMatch(after);
+  });
+}
