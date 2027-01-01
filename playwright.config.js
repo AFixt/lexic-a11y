@@ -34,6 +34,7 @@ const otherEngines = [
   'insert-in-list.spec.js',
   'empty-cell.spec.js',
   'empty-list.spec.js',
+  'dialog-faults.spec.js',
   'undo-steps.spec.js',
   'insert-beside-rule.spec.js',
   'insert-at-block-start.spec.js',
