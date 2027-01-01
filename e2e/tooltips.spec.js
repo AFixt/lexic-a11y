@@ -73,3 +73,20 @@ for (const width of [1280, 640, 320]) {
     expect(covering.filter((row) => row === 0 || row === rows.length - 1)).toEqual([]);
   });
 }
+
+test('a click on a tooltip keeps the focus, and the next button starts empty', async ({ page }) => {
+  await page.goto('/');
+  const editor = page.locator('.editor-input');
+  await editor.click();
+  const buttons = page.locator(BUTTONS);
+  const tooltip = await showOn(page, buttons.nth(0));
+  await tooltip.click();
+  await expect(editor).toBeFocused();
+
+  const first = await tooltip.textContent();
+  await buttons.nth(1).hover();
+  // Before the next text is due, the first one is gone.
+  await expect(page.getByRole('tooltip').filter({ hasText: first })).toHaveCount(0, {
+    timeout: 200,
+  });
+});

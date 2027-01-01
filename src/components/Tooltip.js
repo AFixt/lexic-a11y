@@ -51,6 +51,8 @@ export function useTooltip(delay = TOOLTIP_DELAY_MS) {
   const show = useCallback(
     (key, text, element) => {
       if (timerRef.current) clearTimeout(timerRef.current);
+      // Not the previous button's text on this one
+      setActive((current) => (current?.key === key ? current : null));
       timerRef.current = setTimeout(() => {
         setActive({ key, text, element });
       }, delay);
@@ -113,6 +115,8 @@ export function useTooltip(delay = TOOLTIP_DELAY_MS) {
           ref={tooltipRef}
           className="editor-tooltip"
           onMouseEnter={() => clearTimeout(timerRef.current)}
+          // A click on it must not take the focus out of the editor
+          onMouseDown={(event) => event.preventDefault()}
           onMouseLeave={leave}
         >
           {active.text}
