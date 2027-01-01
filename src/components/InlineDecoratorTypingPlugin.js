@@ -1,5 +1,6 @@
 // InlineDecoratorTypingPlugin.js
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
+import { $moveCharacter, $shouldOverrideDefaultCharacterSelection } from '@lexical/selection';
 import {
   $createNodeSelection,
   $createParagraphNode,
@@ -28,6 +29,17 @@ import {
   KEY_ENTER_COMMAND,
 } from 'lexical';
 import { useEffect, useRef } from 'react';
+
+// Whether the text at a node runs from right to left. A rule has no direction of
+// its own: the block beside it tells.
+function $isRightToLeft(node) {
+  const isRule = $isDecoratorNode(node) && !node.isInline();
+  const near = isRule ? (node.getPreviousSibling() ?? node.getNextSibling()) : node;
+  for (let at = near; at; at = at.getParent()) {
+    if ($isElementNode(at) && at.getDirection()) return at.getDirection() === 'rtl';
+  }
+  return false;
+}
 
 function isInlineDecorator(node) {
   return $isDecoratorNode(node) && node.isInline();
@@ -363,18 +375,42 @@ export function InlineDecoratorTypingPlugin() {
   const leftwardRef = useRef(false);
 
   useEffect(() => {
-    const remember = (leftward) => () => {
-      leftwardRef.current = leftward;
-      return false;
+    // Lexical takes the left arrow for a move backward. In text from right to
+    // left it goes forward, so look on that side for an image or a rule.
+    // A rule between two languages goes on in the direction that led to it.
+    let arrowRightToLeft = null;
+    const handleArrow = (left) => (event) => {
+      const selection = $getSelection();
+      const isRange = $isRangeSelection(selection);
+      const node = isRange
+        ? selection.focus.getNode()
+        : $isNodeSelection(selection) && selection.getNodes()[0];
+      if (isRange || arrowRightToLeft === null) {
+        arrowRightToLeft = Boolean(node) && $isRightToLeft(node);
+      }
+      const rightToLeft = arrowRightToLeft;
+      const backward = left !== rightToLeft;
+      leftwardRef.current = backward;
+      if (!rightToLeft) return false;
+      if ($isNodeSelection(selection)) {
+        if (backward) node.selectPrevious();
+        else node.selectNext(0, 0);
+      } else if ($shouldOverrideDefaultCharacterSelection(selection, backward)) {
+        $moveCharacter(selection, event.shiftKey, left);
+      } else {
+        return false;
+      }
+      event.preventDefault();
+      return true;
     };
     const offLeft = editor.registerCommand(
       KEY_ARROW_LEFT_COMMAND,
-      remember(true),
+      handleArrow(true),
       COMMAND_PRIORITY_CRITICAL,
     );
     const offRight = editor.registerCommand(
       KEY_ARROW_RIGHT_COMMAND,
-      remember(false),
+      handleArrow(false),
       COMMAND_PRIORITY_CRITICAL,
     );
 
@@ -386,12 +422,12 @@ export function InlineDecoratorTypingPlugin() {
       const host = target ? target.closest('[data-lexical-decorator]') : null;
       if (!root || !host || !root.contains(host)) return;
       const rect = host.getBoundingClientRect();
-      const before = event.clientX < rect.left + rect.width / 2;
+      const left = event.clientX < rect.left + rect.width / 2;
       leftwardRef.current = false;
       editor.update(
         () => {
           const node = $getNearestNodeFromDOMNode(host);
-          if (node && isInlineDecorator(node)) $selectBeside(node, before);
+          if (node && isInlineDecorator(node)) $selectBeside(node, left !== $isRightToLeft(node));
         },
         { discrete: true },
       );
@@ -404,6 +440,7 @@ export function InlineDecoratorTypingPlugin() {
     // tap or an instant click, and the caret is lost (#286).
     const handleMouseDown = ({ target, shiftKey }) => {
       lastKey = '';
+      arrowRightToLeft = null;
       if (shiftKey || target.closest('[data-lexical-decorator]')) return;
       editor.update(
         () => {
