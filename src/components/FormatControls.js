@@ -15,7 +15,7 @@ import {
   COMMAND_PRIORITY_LOW,
   FOCUS_COMMAND,
 } from 'lexical';
-import { useEffect, useId, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { contrastRatio, HIGHLIGHT_COLOURS, TEXT_COLOURS, toHex } from '../utils/colours';
@@ -80,6 +80,16 @@ function ColourSelect({ label, value, colours, onChange }) {
   );
 }
 
+// React before 18 has no useId. There the id is made after mounting: a number
+// counted during rendering would differ between a server and the browser.
+let instances = 0;
+function useMountedId() {
+  const [id, setId] = useState();
+  useEffect(() => setId(`lexic-format-hint-${(instances += 1)}`), []);
+  return id;
+}
+const useHintId = React.useId ?? useMountedId;
+
 /**
  * @param {object} props
  * @param {(format: string) => boolean} props.can whether a format is allowed
@@ -90,7 +100,7 @@ export function FormatControls({ can }) {
   const { t } = useTranslation();
   const [state, setState] = useState(NOTHING);
   const [announced, setAnnounced] = useState(null);
-  const hintId = useId();
+  const hintId = useHintId();
   // A press in an editor that no selectionchange has followed yet.
   const pressed = useRef(false);
 
