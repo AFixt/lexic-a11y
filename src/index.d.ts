@@ -198,7 +198,8 @@ export declare function ToolbarPlugin(props: ToolbarPluginProps): ReactElement;
 
 /**
  * The package's pre-configured `i18next` instance, with the editor's English
- * strings registered. Pass it to `I18nextProvider`, or call `addResourceBundle`
- * on it to add languages.
+ * strings registered. Call `addResourceBundle` on it to add languages. The
+ * editor needs no `I18nextProvider`; do not wrap your app in one with this
+ * instance, or your own components get the editor's texts.
  */
 export declare const i18n: I18n;
