@@ -9,9 +9,8 @@
  * stale because the accepted version has left the lockfile or reached the
  * production tree.
  *
- * Dependency-Check is the only gate here that needs an entry: `security:audit`
- * audits the production tree, which holds neither package, and the NPM Audit
- * job in security.yml reports without failing (`continue-on-error`).
+ * Nothing is accepted now. An entry goes into both files: the XML one and
+ * `ACCEPTED` below.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -47,40 +46,20 @@ function parseSuppressions(xml) {
 }
 
 /** Each accepted advisory and exactly what it applies to. */
-const ACCEPTED = [
-  {
-    id: 'GHSA-vfj7-8cjw-p6xm',
-    purl: String.raw`^pkg:npm/braces@3\.0\.3$`,
-    lockKey: 'node_modules/braces',
-    version: '3.0.3',
-    until: '2026-12-02',
-  },
-  {
-    id: 'GHSA-jmr9-qjv8-65gv',
-    // NVD publishes this advisory as a CVE too, and Dependency-Check reports it
-    // under that name, so the suppression has to carry both.
-    nvdAliases: ['CVE-2026-56876'],
-    purl: String.raw`^pkg:npm/extract-zip@2\.0\.1$`,
-    lockKey: 'node_modules/extract-zip',
-    version: '2.0.1',
-    until: '2026-11-14',
-  },
-  {
-    id: 'GHSA-7pqw-9j4j-h8q3',
-    purl: String.raw`^pkg:npm/extract-zip@2\.0\.1$`,
-    lockKey: 'node_modules/extract-zip',
-    version: '2.0.1',
-    until: '2026-11-14',
-  },
-];
+const ACCEPTED = [];
 
 const suppressions = parseSuppressions(read('.dependency-check-suppressions.xml'));
 const lock = JSON.parse(read('package-lock.json'));
 
 describe('Dependency-Check suppressions', () => {
-  it('has entries to check, and ignores the commented example', () => {
-    expect(suppressions.length).toBeGreaterThan(0);
-    expect(suppressions.map((s) => s.purl)).not.toContain(String.raw`^pkg:npm/example@.*$`);
+  // With nothing accepted, a parser that read nothing would pass every test.
+  it('reads an entry, and ignores a commented one', () => {
+    const xml = `<!-- <suppress until="2026-01-01Z"></suppress> -->
+      <suppress until="2026-02-03Z"><notes>why</notes>
+      <packageUrl regex="true">purl</packageUrl><cve>CVE-1</cve></suppress>`;
+    expect(parseSuppressions(xml)).toEqual([
+      { until: '2026-02-03', notes: 'why', purl: 'purl', names: ['CVE-1'] },
+    ]);
   });
 
   it('gives every entry a reason and an until date within the acceptance window', () => {
@@ -93,20 +72,19 @@ describe('Dependency-Check suppressions', () => {
   });
 
   it('suppresses nothing that is not listed as accepted here', () => {
-    const accepted = new Set(ACCEPTED.flatMap((a) => [a.id, ...(a.nvdAliases ?? [])]));
+    const accepted = new Set(ACCEPTED.map((a) => a.id));
     const suppressed = suppressions.flatMap((s) => s.names);
     expect(suppressed.filter((name) => !accepted.has(name))).toEqual([]);
   });
 });
 
-describe.each(ACCEPTED)(
-  'accepted advisory $id',
-  ({ id, nvdAliases = [], purl, lockKey, version, until }) => {
+// A loop, because `describe.each` fails on an empty list.
+for (const { id, purl, lockKey, version, until } of ACCEPTED) {
+  describe(`accepted advisory ${id}`, () => {
     const entry = suppressions.find((s) => s.names.includes(id));
 
     it('is suppressed for exactly that package version, until that date', () => {
       expect(entry).toBeDefined();
-      expect(entry.names).toEqual(expect.arrayContaining(nvdAliases));
       expect(entry.purl).toBe(purl);
       expect(entry.until).toBe(until);
       expect(entry.notes).toContain(id);
@@ -124,5 +102,5 @@ describe.each(ACCEPTED)(
       expect(copies.length).toBeGreaterThan(0);
       expect(copies.filter(([, pkg]) => pkg.dev !== true).map(([key]) => key)).toEqual([]);
     });
-  },
-);
+  });
+}
