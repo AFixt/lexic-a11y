@@ -1,10 +1,12 @@
 // InlineDecoratorTypingPlugin.js
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
+import { $moveCharacter, $shouldOverrideDefaultCharacterSelection } from '@lexical/selection';
 import {
   $createNodeSelection,
   $createParagraphNode,
   $createRangeSelection,
   $getNearestNodeFromDOMNode,
+  $getRoot,
   $getSelection,
   $isDecoratorNode,
   $isElementNode,
@@ -16,6 +18,7 @@ import {
   CLICK_COMMAND,
   COMMAND_PRIORITY_CRITICAL,
   COMMAND_PRIORITY_HIGH,
+  COMMAND_PRIORITY_LOW,
   COPY_COMMAND,
   CUT_COMMAND,
   DELETE_LINE_COMMAND,
@@ -26,8 +29,20 @@ import {
   KEY_DELETE_COMMAND,
   KEY_DOWN_COMMAND,
   KEY_ENTER_COMMAND,
+  SELECTION_CHANGE_COMMAND,
 } from 'lexical';
 import { useEffect, useRef } from 'react';
+
+// Whether the text at a node runs from right to left. A rule has no direction of
+// its own: the block beside it tells.
+function $isRightToLeft(node) {
+  const isRule = $isDecoratorNode(node) && !node.isInline();
+  const near = isRule ? (node.getPreviousSibling() ?? node.getNextSibling()) : node;
+  for (let at = near; at; at = at.getParent()) {
+    if ($isElementNode(at) && at.getDirection()) return at.getDirection() === 'rtl';
+  }
+  return false;
+}
 
 function isInlineDecorator(node) {
   return $isDecoratorNode(node) && node.isInline();
@@ -85,6 +100,16 @@ export function $insertTextBesideSelectedInline(text, before = false) {
   return true;
 }
 
+// The selection when it is a caret between the children of an element.
+function $getElementCaret() {
+  const selection = $getSelection();
+  if (!$isRangeSelection(selection) || !selection.isCollapsed()) return null;
+  const { anchor } = selection;
+  const parent = anchor.getNode();
+  if (anchor.type !== 'element' || !$isElementNode(parent)) return null;
+  return { selection, parent, offset: anchor.offset };
+}
+
 /**
  * The selection when it is a caret between a line break and an inline
  * decorator, as after Shift+Enter in front of an image. Chromium and WebKit
@@ -92,14 +117,28 @@ export function $insertTextBesideSelectedInline(text, before = false) {
  * @returns {object|null} the range selection
  */
 function $getCaretAfterLineBreak() {
-  const selection = $getSelection();
-  if (!$isRangeSelection(selection) || !selection.isCollapsed()) return null;
-  const { anchor } = selection;
-  const parent = anchor.getNode();
-  if (anchor.type !== 'element' || !$isElementNode(parent)) return null;
-  const next = parent.getChildAtIndex(anchor.offset);
-  if (!$isLineBreakNode(parent.getChildAtIndex(anchor.offset - 1))) return null;
+  const caret = $getElementCaret();
+  if (!caret) return null;
+  const { selection, parent, offset } = caret;
+  const next = parent.getChildAtIndex(offset);
+  if (!$isLineBreakNode(parent.getChildAtIndex(offset - 1))) return null;
   return next && isInlineDecorator(next) ? selection : null;
+}
+
+/**
+ * The selection when it is a caret that the browser puts elsewhere: after a line
+ * break and before an inline decorator, or after an inline decorator at the end
+ * of a block. WebKit puts input there at the end of the text before the decorator.
+ * @returns {object|null} the range selection
+ */
+function $getMisplacedCaret() {
+  const afterBreak = $getCaretAfterLineBreak();
+  if (afterBreak) return afterBreak;
+  const caret = $getElementCaret();
+  if (!caret || caret.offset !== caret.parent.getChildrenSize()) return null;
+  const last = caret.parent.getLastChild();
+  const inner = $isElementNode(last) ? last.getLastDescendant() : last;
+  return inner && isInlineDecorator(inner) ? caret.selection : null;
 }
 
 /**
@@ -110,7 +149,7 @@ function $getCaretAfterLineBreak() {
  * @returns {boolean} whether the text was inserted
  */
 export function $insertTextAfterLineBreak(text) {
-  const selection = $getCaretAfterLineBreak();
+  const selection = $getMisplacedCaret();
   selection?.insertText(text);
   return selection !== null;
 }
@@ -123,7 +162,7 @@ export function $insertTextAfterLineBreak(text) {
  * @returns {boolean} whether the break was inserted
  */
 export function $insertLineBreakAfterLineBreak() {
-  const selection = $getCaretAfterLineBreak();
+  const selection = $getMisplacedCaret();
   selection?.insertLineBreak();
   return selection !== null;
 }
@@ -135,7 +174,7 @@ export function $insertLineBreakAfterLineBreak() {
  * @returns {boolean} whether the paragraph was inserted
  */
 export function $insertParagraphAfterLineBreak() {
-  const selection = $getCaretAfterLineBreak();
+  const selection = $getMisplacedCaret();
   selection?.insertParagraph();
   return selection !== null;
 }
@@ -323,6 +362,45 @@ function registerSelectedImageKeys(editor, leftwardRef) {
   };
 }
 
+// Firefox ends a double click on the word before a line break or an image after
+// that text, in the paragraph, and WebKit can end a selection after a table.
+// Lexical then takes the position in the paragraph
+// for one in the text, and types or deletes at the wrong place.
+function $endSelectionInText() {
+  const selection = $getSelection();
+  if (!$isRangeSelection(selection) || selection.isCollapsed()) return false;
+  const end = selection.isBackward() ? selection.anchor : selection.focus;
+  if (end.type !== 'element' || end.offset === 0) return false;
+  const before = end.getNode().getChildAtIndex(end.offset - 1);
+  // A table or another element ends with its last text.
+  const text = $isElementNode(before) ? before.getLastDescendant() : before;
+  if ($isTextNode(text)) end.set(text.getKey(), text.getTextContentSize(), 'text');
+  return false;
+}
+
+/**
+ * Put the caret behind an inline decorator that ends a block after a click there.
+ * WebKit puts it at the end of the text before the decorator, and so does Firefox
+ * when the decorator is in a link.
+ * @param {object} editor the Lexical editor
+ * @param {Element} target the element that was clicked
+ * @param {{clientX: number, clientY: number}} point where it was clicked
+ */
+function $selectBehindLastInline(editor, target, { clientX, clientY }) {
+  const block =
+    target === editor.getRootElement()
+      ? $getRoot().getLastChild()
+      : $getNearestNodeFromDOMNode(target);
+  const last = $isElementNode(block) && !block.isInline() ? block.getLastChild() : null;
+  const inner = $isElementNode(last) && last.isInline() ? last.getLastDescendant() : last;
+  if (!inner || !isInlineDecorator(inner)) return;
+  const element = editor.getElementByKey(inner.getKey());
+  const { left, right, top, bottom } = element.getBoundingClientRect();
+  const rightToLeft = getComputedStyle(element).direction === 'rtl';
+  const behind = rightToLeft ? clientX < left : clientX > right;
+  if (clientY > bottom || (clientY >= top && behind)) $selectBeside(last, false);
+}
+
 // Keeps typing next to an inline image (a DecoratorNode such as ImageNode):
 // - A click on the image puts the caret on the side that was clicked. Lexical
 //   has no click handling for it, so the caret used to stay where it was —
@@ -339,18 +417,42 @@ export function InlineDecoratorTypingPlugin() {
   const leftwardRef = useRef(false);
 
   useEffect(() => {
-    const remember = (leftward) => () => {
-      leftwardRef.current = leftward;
-      return false;
+    // Lexical takes the left arrow for a move backward. In text from right to
+    // left it goes forward, so look on that side for an image or a rule.
+    // A rule between two languages goes on in the direction that led to it.
+    let arrowRightToLeft = null;
+    const handleArrow = (left) => (event) => {
+      const selection = $getSelection();
+      const isRange = $isRangeSelection(selection);
+      const node = isRange
+        ? selection.focus.getNode()
+        : $isNodeSelection(selection) && selection.getNodes()[0];
+      if (isRange || arrowRightToLeft === null) {
+        arrowRightToLeft = Boolean(node) && $isRightToLeft(node);
+      }
+      const rightToLeft = arrowRightToLeft;
+      const backward = left !== rightToLeft;
+      leftwardRef.current = backward;
+      if (!rightToLeft) return false;
+      if ($isNodeSelection(selection)) {
+        if (backward) node.selectPrevious();
+        else node.selectNext(0, 0);
+      } else if ($shouldOverrideDefaultCharacterSelection(selection, backward)) {
+        $moveCharacter(selection, event.shiftKey, left);
+      } else {
+        return false;
+      }
+      event.preventDefault();
+      return true;
     };
     const offLeft = editor.registerCommand(
       KEY_ARROW_LEFT_COMMAND,
-      remember(true),
+      handleArrow(true),
       COMMAND_PRIORITY_CRITICAL,
     );
     const offRight = editor.registerCommand(
       KEY_ARROW_RIGHT_COMMAND,
-      remember(false),
+      handleArrow(false),
       COMMAND_PRIORITY_CRITICAL,
     );
 
@@ -360,23 +462,33 @@ export function InlineDecoratorTypingPlugin() {
       const root = editor.getRootElement();
       const target = event.target instanceof Element ? event.target : null;
       const host = target ? target.closest('[data-lexical-decorator]') : null;
-      if (!root || !host || !root.contains(host)) return;
+      if (!root || !target || !root.contains(target)) return;
+      if (!host) {
+        if (!event.shiftKey && window.getSelection().isCollapsed) {
+          editor.update(() => $selectBehindLastInline(editor, target, event), { discrete: true });
+        }
+        return;
+      }
       const rect = host.getBoundingClientRect();
-      const before = event.clientX < rect.left + rect.width / 2;
+      const left = event.clientX < rect.left + rect.width / 2;
       leftwardRef.current = false;
       editor.update(
         () => {
           const node = $getNearestNodeFromDOMNode(host);
-          if (node && isInlineDecorator(node)) $selectBeside(node, before);
+          if (node && isInlineDecorator(node)) $selectBeside(node, left !== $isRightToLeft(node));
         },
         { discrete: true },
       );
     };
 
+    let lastKey = '';
+
     // Give up a selected image or rule when a press starts on text, before the
     // browser places the caret. Otherwise Lexical keeps the old selection for a
     // tap or an instant click, and the caret is lost (#286).
     const handleMouseDown = ({ target, shiftKey }) => {
+      lastKey = '';
+      arrowRightToLeft = null;
       if (shiftKey || target.closest('[data-lexical-decorator]')) return;
       editor.update(
         () => {
@@ -414,6 +526,42 @@ export function InlineDecoratorTypingPlugin() {
       }
     };
 
+    // The keys that move the caret can put it inside an image or a rule, or, past
+    // a rule or a table at the edge, into the text of the host page while the
+    // editor keeps the focus. Lexical drops or keeps its selection then, and
+    // typing is lost. Put the caret back, ahead of Lexical's own listener.
+    const offLastKey = editor.registerCommand(
+      KEY_DOWN_COMMAND,
+      ({ key }) => {
+        lastKey = key;
+        return false;
+      },
+      COMMAND_PRIORITY_CRITICAL,
+    );
+    const handleSelectionChange = () => {
+      const root = editor.getRootElement();
+      const selection = window.getSelection();
+      // The end that moves. With Shift it leaves the other one where it is.
+      const { focusNode, isCollapsed } = selection;
+      if (!focusNode || document.activeElement !== root) return;
+      const put = (parent, offset) =>
+        isCollapsed ? selection.collapse(parent, offset) : selection.extend(parent, offset);
+      const forward = /^(ArrowDown|ArrowRight|End|PageDown)$/.test(lastKey);
+      const moved = forward || /^(ArrowUp|ArrowLeft|Home|PageUp)$/.test(lastKey);
+      // A selection made with the mouse is right as it is.
+      if (!moved && !isCollapsed) return;
+      if (!root.contains(focusNode)) {
+        if (moved) put(root, forward ? root.childNodes.length : 0);
+        return;
+      }
+      const element = focusNode instanceof Element ? focusNode : focusNode.parentElement;
+      const host = element.closest('[data-lexical-decorator]');
+      if (!host || !root.contains(host)) return;
+      const index = [...host.parentNode.childNodes].indexOf(host);
+      put(host.parentNode, forward ? index + 1 : index);
+    };
+    document.addEventListener('selectionchange', handleSelectionChange, true);
+
     const offRoot = editor.registerRootListener((rootElement, prevRootElement) => {
       if (prevRootElement) {
         prevRootElement.removeEventListener('beforeinput', handleBeforeInput, true);
@@ -432,8 +580,16 @@ export function InlineDecoratorTypingPlugin() {
       offRight();
       offKeys();
       offRoot();
+      offLastKey();
+      document.removeEventListener('selectionchange', handleSelectionChange, true);
     };
   }, [editor]);
+
+  useEffect(
+    () =>
+      editor.registerCommand(SELECTION_CHANGE_COMMAND, $endSelectionInText, COMMAND_PRIORITY_LOW),
+    [editor],
+  );
 
   return null;
 }

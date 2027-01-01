@@ -42,7 +42,29 @@ describe('sanitizePastedHtml', () => {
   it('handles Google Docs-style markup (b wrapper with id, styled spans)', () => {
     const html =
       '<b id="docs-internal-guid-123" style="font-weight:normal"><p dir="ltr"><span style="font-size:11pt">Docs text</span></p></b>';
-    expect(sanitizePastedHtml(html)).toBe('<b><p>Docs text</p></b>');
+    // The wrapper says it is not bold, so it does not make the paste bold (#335).
+    expect(sanitizePastedHtml(html)).toBe('<p>Docs text</p>');
+  });
+
+  it('puts the words a span styles into the matching tags', () => {
+    const span = (style, text) => `<span style="${style}">${text}</span>`;
+    const html = `<p>${span('font-weight:700', 'b')}${span('font-style:italic', 'i')}${span(
+      'text-decoration:underline',
+      'u',
+    )}${span('text-decoration:line-through', 's')}${span('font-weight:400', 'n')}</p>`;
+    expect(sanitizePastedHtml(html)).toBe('<p><b>b</b><i>i</i><u>u</u><s>s</s>n</p>');
+  });
+
+  // In code such a style is the highlighting of the page it comes from (#335).
+  it('adds no format tags inside a code block', () => {
+    const html = '<pre><span style="font-weight:bold;font-style:italic">const</span> a</pre>';
+    expect(sanitizePastedHtml(html)).toBe('<pre>const a</pre>');
+  });
+
+  it('adds no underline to a styled span in a link', () => {
+    const html =
+      '<a href="https://example.com"><span style="text-decoration:underline">link</span></a>';
+    expect(sanitizePastedHtml(html)).toBe('<a href="https://example.com">link</a>');
   });
 
   it('converts generic block containers to paragraphs', () => {

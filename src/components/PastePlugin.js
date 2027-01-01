@@ -4,6 +4,7 @@ import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext
 import {
   $getSelection,
   $isRangeSelection,
+  $isTextNode,
   $setSelection,
   COMMAND_PRIORITY_HIGH,
   CONTROLLED_TEXT_INSERTION_COMMAND,
@@ -71,8 +72,16 @@ function $insertTransferred(editor, event) {
   const html = dataTransfer.getData('text/html');
 
   if (inputType === 'insertReplacementText') {
-    // A correction keeps the formatting of the word it replaces.
-    selection.insertText(text);
+    // A correction keeps the formatting and the link of the word it replaces.
+    // Lexical's insertText would put the first or last word of a link beside it.
+    const { anchor, focus } = selection;
+    const node = anchor.getNode();
+    if ($isTextNode(node) && node.is(focus.getNode())) {
+      const start = Math.min(anchor.offset, focus.offset);
+      node.spliceText(start, Math.abs(anchor.offset - focus.offset), text, true);
+    } else {
+      selection.insertText(text);
+    }
   } else if (html && !$inCodeBlock(selection)) {
     $insertSanitized(editor, html, text);
   } else if (text) {
@@ -328,10 +337,14 @@ export function PastePlugin() {
         if (asPlainText || !html) {
           if (!text) {
             // With HTML or Lexical's JSON format alone, which another page can
-            // write, nothing is pasted: Lexical would import it unfiltered.
-            const unfiltered = Boolean(html || clipboardData.getData(LEXICAL_TYPE));
-            if (unfiltered) event.preventDefault();
-            return unfiltered;
+            // write, nothing is pasted: Lexical would import it unfiltered. Nor
+            // with a file alone, such as a screenshot: Firefox would delete the
+            // selected text for it.
+            const ignored = Boolean(
+              html || clipboardData.getData(LEXICAL_TYPE) || clipboardData.files?.length,
+            );
+            if (ignored) event.preventDefault();
+            return ignored;
           }
           event.preventDefault();
           editor.update(() => {
