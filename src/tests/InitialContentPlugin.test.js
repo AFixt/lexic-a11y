@@ -4,7 +4,13 @@ import { InitialContentPlugin } from '../components/InitialContentPlugin';
 
 // Run editor.update callbacks synchronously so the seeding logic executes.
 const mockEditor = { update: jest.fn((cb) => cb()), registerRootListener: jest.fn() };
-const mockRoot = { clear: jest.fn(), select: jest.fn(), append: jest.fn() };
+const mockRoot = {
+  clear: jest.fn(),
+  select: jest.fn(),
+  append: jest.fn(),
+  getChildren: () => [],
+  getChildrenSize: () => 0,
+};
 const mockLast = { getFormat: () => 1, getStyle: () => 'color: red;' };
 const mockSelection = { insertNodes: jest.fn(), anchor: { getNode: () => mockLast } };
 
