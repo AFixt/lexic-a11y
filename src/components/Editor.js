@@ -40,11 +40,13 @@ import { CaptionedTableNode, CaptionedTablePlugin } from './CaptionedTableNode';
 import { CodeBlockExitPlugin } from './CodeBlockExitPlugin';
 import { FormatControls } from './FormatControls';
 import { HeadingOutlinePlugin } from './HeadingOutlinePlugin';
+import { HistoryStepPlugin } from './HistoryStepPlugin';
 import { ImageNode } from './ImageNode';
 import { InitialContentPlugin } from './InitialContentPlugin';
 import { InlineDecoratorTypingPlugin } from './InlineDecoratorTypingPlugin';
 import { InsertBlockPlugin } from './InsertBlockPlugin';
 import { ListNumbersPlugin } from './ListNumbersPlugin';
+import { ListRulesPlugin } from './ListRulesPlugin';
 import { PastePlugin } from './PastePlugin';
 import { TableKeysPlugin } from './TableKeysPlugin';
 import { ToolbarPlugin } from './ToolbarPlugin';
@@ -412,12 +414,15 @@ export default function Editor({
               placeholder={<div className="editor-placeholder">Start writing...</div>}
               ErrorBoundary={LexicalErrorBoundary}
             />
+            {/* Before the HistoryPlugin, which reads what it marks */}
+            <HistoryStepPlugin />
             <HistoryPlugin />
             <HorizontalRulePlugin />
             <InsertBlockPlugin />
             <LinkPlugin validateUrl={isSafeUrl} />
             <ListNumbersPlugin />
             <ListPlugin />
+            <ListRulesPlugin />
             <MarkdownShortcutPlugin transformers={shortcutTransformers} />
             <PastePlugin />
             <InlineDecoratorTypingPlugin />
