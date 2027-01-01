@@ -400,7 +400,11 @@ export default function Editor({
           <div className="editor-content-area">
             <RichTextPlugin
               contentEditable={
-                <ContentEditable className="editor-input" ariaLabel={t('editorContent')} />
+                <ContentEditable
+                  className="editor-input"
+                  ariaLabel={t('editorContent')}
+                  ariaMultiline
+                />
               }
               placeholder={<div className="editor-placeholder">Start writing...</div>}
               ErrorBoundary={LexicalErrorBoundary}
