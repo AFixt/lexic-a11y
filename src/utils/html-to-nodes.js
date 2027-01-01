@@ -7,13 +7,16 @@ import { markHostStyles } from './mark-host-styles';
 
 // Blocks Lexical has no node for: their text joins what is around it.
 const PLAIN_BLOCK =
-  'div,dl,dt,dd,section,article,header,footer,nav,aside,main,figure,figcaption,address,fieldset,form,details,summary,legend';
+  'div,dl,dt,dd,section,article,header,footer,nav,aside,main,figure,figcaption,address,fieldset,form,details,summary,legend,center';
 const BLOCK = `${PLAIN_BLOCK},p,h1,h2,h3,h4,h5,h6,blockquote,ul,ol`;
 const INLINE = 'a,span,b,strong,i,em,u,s,code,sub,sup,mark,img';
 // Inline tags that Lexical 0.12 takes for blocks, and then drops the spaces
 // beside (#315). It also accepts an element whose own style says `inline`; the
 // parsed document is thrown away, so the style reaches no output.
-const UNKNOWN_INLINE = 'bdi,bdo,big,button,data,dfn,font,mark,nobr,small,strike,wbr';
+// Form fields and media have no node either, and lose the spaces the same way.
+const UNKNOWN_INLINE =
+  'bdi,bdo,big,button,data,dfn,font,mark,nobr,small,strike,wbr,' +
+  'input,select,textarea,iframe,video,audio,object,svg,canvas,meter,progress';
 const HOLDS_LINES = `${BLOCK},table,pre,hr`;
 
 // A custom element is inline here once markInline() has said so.

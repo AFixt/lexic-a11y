@@ -145,3 +145,19 @@ it('gives a cell with a line break one paragraph', () => {
   const dom = parseHtml('<table><tr><td>aa<br>bb</td></tr></table>');
   expect(dom.body.querySelectorAll('td > p')).toHaveLength(1);
 });
+
+// Nothing of these reaches the editor, but the words around them stay apart (#252).
+it.each(['input', 'select', 'textarea', 'iframe', 'video', 'audio', 'object', 'svg', 'canvas'])(
+  'keeps the spaces around <%s>',
+  async (tag) => {
+    const element = tag === 'input' ? '<input>' : `<${tag}></${tag}>`;
+    expect((await words(`<p>aa ${element} bb</p>`)).split(' ').filter(Boolean)).toEqual([
+      'aa',
+      'bb',
+    ]);
+  },
+);
+
+it('keeps centred lines apart', async () => {
+  expect(await words('<center>aa</center><center>bb</center>')).toBe('aa|bb');
+});
