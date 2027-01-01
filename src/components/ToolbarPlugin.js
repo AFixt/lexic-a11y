@@ -17,7 +17,7 @@ import {
   $isQuoteNode,
 } from '@lexical/rich-text';
 import { $setBlocksType } from '@lexical/selection';
-import { INSERT_TABLE_COMMAND } from '@lexical/table';
+import { $isGridSelection, INSERT_TABLE_COMMAND } from '@lexical/table';
 import {
   $createParagraphNode,
   $createRangeSelection,
@@ -26,6 +26,7 @@ import {
   $insertNodes,
   $isDecoratorNode,
   $isElementNode,
+  $isParagraphNode,
   $isRangeSelection,
   $isTextNode,
   $setSelection,
@@ -90,6 +91,37 @@ function $unwrapQuote(quote) {
     }
   }
   quote.remove();
+}
+
+// The lines of a list and the lists in it, as paragraphs.
+function $listLines(list) {
+  return list.getChildren().flatMap((item) => {
+    const [first] = item.getChildren();
+    if ($isListNode(first)) return $listLines(first);
+    return [$createParagraphNode().append(...item.getChildren())];
+  });
+}
+
+// Make a block a plain paragraph: no list, code, heading, alignment or indent.
+function $resetBlock(node) {
+  // Gone with a list that an earlier node has taken away.
+  if (!node.isAttached()) return;
+  const list = [node, ...node.getParents()].filter($isListNode).pop();
+  if (list) {
+    for (const line of $listLines(list)) list.insertBefore(line);
+    list.remove();
+    return;
+  }
+  const block = $closest(
+    node,
+    (at) => $isParagraphNode(at) || $isHeadingNode(at) || $isCodeNode(at),
+  );
+  if (!block) return;
+  if (!$isParagraphNode(block)) {
+    block.replace($createParagraphNode(), true);
+  } else if (block.getFormatType() || block.getIndent()) {
+    block.setFormat('').setIndent(0);
+  }
 }
 
 // The first field of a dialog that has just opened. Not when the user has already
@@ -497,7 +529,7 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
 
     editor.update(() => {
       const selection = $getSelection();
-      if (!$isRangeSelection(selection)) return;
+      if (!$isRangeSelection(selection) && !$isGridSelection(selection)) return;
 
       try {
         // Clear inline text formats (bold/italic/underline/strikethrough/code)
@@ -515,7 +547,12 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
         // holds blocks of its own has to be unwrapped first.
         $quotesAt(selection.getNodes().concat(selection.anchor.getNode())).forEach($unwrapQuote);
         // Read again: taking an empty quote away puts a new selection in place.
-        $setBlocksType($getSelection(), () => $createParagraphNode());
+        // Selected cells are no line of text to turn into paragraphs.
+        if ($isRangeSelection($getSelection())) {
+          $setBlocksType($getSelection(), () => $createParagraphNode());
+        }
+        // $setBlocksType carries alignment and indent over.
+        $getSelection().getNodes().forEach($resetBlock);
       } catch (error) {
         console.error('Error clearing formatting:', error);
       }
@@ -1892,6 +1929,12 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
             }
           }}
           onKeyDown={(e) => onDialogKeyDown(e, closeImageDialog)}
+          // A file dropped beside the drop zone would open in place of the page.
+          onDragOver={(e) => {
+            if (e.defaultPrevented || !e.dataTransfer.types.includes('Files')) return;
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'none';
+          }}
           role="presentation"
         >
           <div

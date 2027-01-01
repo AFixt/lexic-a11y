@@ -7,11 +7,11 @@
 // shows the live serialized output, an output-format toggle, and a "Try this"
 // panel documenting keyboard shortcuts and Markdown triggers.
 import { useState } from 'react';
-import { I18nextProvider } from 'react-i18next';
 
 import Editor from '../src/components/Editor';
 import '../src/styles/Editor.css';
-import i18n from '../src/utils/i18n';
+// Starts the editor's own i18next instance. The editor needs no provider.
+import '../src/utils/i18n';
 
 import './example.css';
 import { SAMPLE_CONTENT } from './sample-content';
@@ -56,108 +56,106 @@ export default function FeatureTour() {
   const [outputFormat, setOutputFormat] = useState('html');
 
   return (
-    <I18nextProvider i18n={i18n}>
-      <main className="example-page">
-        <header>
-          <h1>lexic-a11y feature tour</h1>
-          <p>
-            An accessible, Lexical-based rich-text editor. The editor below is seeded with sample
-            content exercising every block type. Edit it, paste from another app, or clear it and
-            start your own document — the serialized output updates live underneath.
-          </p>
-        </header>
-
-        <fieldset className="output-format-control">
-          <legend>Output format</legend>
-          <label>
-            <input
-              type="radio"
-              name="output-format"
-              value="html"
-              checked={outputFormat === 'html'}
-              onChange={(e) => setOutputFormat(e.target.value)}
-            />{' '}
-            HTML
-          </label>
-          <label>
-            <input
-              type="radio"
-              name="output-format"
-              value="markdown"
-              checked={outputFormat === 'markdown'}
-              onChange={(e) => setOutputFormat(e.target.value)}
-            />{' '}
-            Markdown
-          </label>
-        </fieldset>
-
-        <Editor
-          initialValue={SAMPLE_CONTENT}
-          onContentChange={setContent}
-          outputFormat={outputFormat}
-          onImageUpload={readFileAsDataUrl}
-          showOutline
-        />
-
-        <p className="example-hint">
-          The heading <strong>outline</strong> and live <strong>word count</strong> render inside
-          the editor frame above and update as you type. The toolbar&rsquo;s <kbd>?</kbd> button
-          opens the full built-in shortcut reference.
+    <main className="example-page">
+      <header>
+        <h1>lexic-a11y feature tour</h1>
+        <p>
+          An accessible, Lexical-based rich-text editor. The editor below is seeded with sample
+          content exercising every block type. Edit it, paste from another app, or clear it and
+          start your own document — the serialized output updates live underneath.
         </p>
+      </header>
 
-        <section className="try-this" aria-labelledby="try-this-heading">
-          <h2 id="try-this-heading">Try this</h2>
-          <div className="try-this-columns">
-            <section aria-labelledby="shortcuts-heading">
-              <h3 id="shortcuts-heading">Keyboard shortcuts</h3>
-              <dl className="kv-list">
-                {SHORTCUTS.map(([keys, action]) => (
-                  <div className="kv-row" key={keys}>
-                    <dt>
-                      <kbd>{keys}</kbd>
-                    </dt>
-                    <dd>{action}</dd>
-                  </div>
-                ))}
-              </dl>
-            </section>
+      <fieldset className="output-format-control">
+        <legend>Output format</legend>
+        <label>
+          <input
+            type="radio"
+            name="output-format"
+            value="html"
+            checked={outputFormat === 'html'}
+            onChange={(e) => setOutputFormat(e.target.value)}
+          />{' '}
+          HTML
+        </label>
+        <label>
+          <input
+            type="radio"
+            name="output-format"
+            value="markdown"
+            checked={outputFormat === 'markdown'}
+            onChange={(e) => setOutputFormat(e.target.value)}
+          />{' '}
+          Markdown
+        </label>
+      </fieldset>
 
-            <section aria-labelledby="markdown-heading">
-              <h3 id="markdown-heading">Markdown shortcuts</h3>
-              <p className="kv-intro">Type these at the start of a line (or inline):</p>
-              <dl className="kv-list">
-                {MARKDOWN_TRIGGERS.map(([trigger, action]) => (
-                  <div className="kv-row" key={trigger}>
-                    <dt>
-                      <code>{trigger}</code>
-                    </dt>
-                    <dd>{action}</dd>
-                  </div>
-                ))}
-              </dl>
-            </section>
-          </div>
+      <Editor
+        initialValue={SAMPLE_CONTENT}
+        onContentChange={setContent}
+        outputFormat={outputFormat}
+        onImageUpload={readFileAsDataUrl}
+        showOutline
+      />
 
-          <section aria-labelledby="paste-heading" className="paste-demo">
-            <h3 id="paste-heading">See paste sanitization</h3>
-            <p>
-              Copy a few formatted paragraphs from Word, Google Docs, or a web page and paste them
-              into the editor. Pasted markup is stripped of inline styles, classes, and unsafe URLs
-              before it is inserted — watch the cleaned result appear in the output below. Use{' '}
-              <kbd>Ctrl/Cmd + Shift + V</kbd> to paste as plain text instead.
-            </p>
+      <p className="example-hint">
+        The heading <strong>outline</strong> and live <strong>word count</strong> render inside the
+        editor frame above and update as you type. The toolbar&rsquo;s <kbd>?</kbd> button opens the
+        full built-in shortcut reference.
+      </p>
+
+      <section className="try-this" aria-labelledby="try-this-heading">
+        <h2 id="try-this-heading">Try this</h2>
+        <div className="try-this-columns">
+          <section aria-labelledby="shortcuts-heading">
+            <h3 id="shortcuts-heading">Keyboard shortcuts</h3>
+            <dl className="kv-list">
+              {SHORTCUTS.map(([keys, action]) => (
+                <div className="kv-row" key={keys}>
+                  <dt>
+                    <kbd>{keys}</kbd>
+                  </dt>
+                  <dd>{action}</dd>
+                </div>
+              ))}
+            </dl>
           </section>
-        </section>
 
-        <section aria-labelledby="output-heading" className="output-container">
-          <h2 id="output-heading">
-            Live output ({outputFormat === 'markdown' ? 'Markdown' : 'HTML'})
-          </h2>
-          <pre className="html-output" tabIndex={0}>
-            {content || 'Start editing to see the serialized output.'}
-          </pre>
+          <section aria-labelledby="markdown-heading">
+            <h3 id="markdown-heading">Markdown shortcuts</h3>
+            <p className="kv-intro">Type these at the start of a line (or inline):</p>
+            <dl className="kv-list">
+              {MARKDOWN_TRIGGERS.map(([trigger, action]) => (
+                <div className="kv-row" key={trigger}>
+                  <dt>
+                    <code>{trigger}</code>
+                  </dt>
+                  <dd>{action}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+        </div>
+
+        <section aria-labelledby="paste-heading" className="paste-demo">
+          <h3 id="paste-heading">See paste sanitization</h3>
+          <p>
+            Copy a few formatted paragraphs from Word, Google Docs, or a web page and paste them
+            into the editor. Pasted markup is stripped of inline styles, classes, and unsafe URLs
+            before it is inserted — watch the cleaned result appear in the output below. Use{' '}
+            <kbd>Ctrl/Cmd + Shift + V</kbd> to paste as plain text instead.
+          </p>
         </section>
-      </main>
-    </I18nextProvider>
+      </section>
+
+      <section aria-labelledby="output-heading" className="output-container">
+        <h2 id="output-heading">
+          Live output ({outputFormat === 'markdown' ? 'Markdown' : 'HTML'})
+        </h2>
+        <pre className="html-output" tabIndex={0}>
+          {content || 'Start editing to see the serialized output.'}
+        </pre>
+      </section>
+    </main>
   );
 }

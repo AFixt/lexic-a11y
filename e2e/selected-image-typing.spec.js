@@ -202,3 +202,266 @@ for (const breaks of [1, 2]) {
     await expect.poll(() => paragraphs(editor)).toEqual(['severaXY[img]paragraphs']);
   });
 }
+
+// WebKit put what was typed after an image at the end of loaded text before the
+// image, and Enter took the image to the new line (#350).
+for (const [name, keys, after] of [
+  ['typing', ['Q', 'R'], /^text <img>QR$/],
+  ['Enter', ['Enter', 'Q'], /^text <img>\|Q$/],
+  ['Shift+Enter', ['Shift+Enter', 'Q'], /^text <img><br>Q$/],
+]) {
+  test(`${name} after an image at the end of a line acts behind it`, async ({ page }) => {
+    const src =
+      'data:image/gif;base64,R0lGODlhAQABAIAAAP8AAAAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==';
+    const html = `<p>text <img src="${src}" alt="pic" width="20" height="20"></p>`;
+    await page.goto(`/?seed=${encodeURIComponent(html)}`);
+    const editor = page.locator('.editor-input');
+    const line = editor.locator('p').first();
+    await expect(line.locator('img')).toBeVisible();
+
+    // Click behind the image.
+    const box = await line.boundingBox();
+    await line.click({ position: { x: box.width - 5, y: box.height - 5 } });
+    await page.waitForTimeout(100);
+    for (const key of keys) await page.keyboard.press(key);
+
+    // Text, images and line breaks of each paragraph, paragraphs joined by "|".
+    const outline = () =>
+      editor.evaluate((root) =>
+        [...root.querySelectorAll('p')]
+          .map((p) => {
+            const walk = (node) => {
+              if (node.nodeType === Node.TEXT_NODE) return node.textContent;
+              if (node.nodeName === 'IMG') return '<img>';
+              // The editor ends a line with a break of its own after an image.
+              if (node.nodeName === 'BR') return node.nextSibling ? '<br>' : '';
+              return [...node.childNodes].map(walk).join('');
+            };
+            return walk(p);
+          })
+          .join('|'),
+      );
+    await expect.poll(outline).toMatch(after);
+  });
+}
+
+// Firefox put the caret inside an image after Home, Lexical had no selection
+// then, and what was typed was lost (#354).
+test('typing after Home in front of an image lands before the image', async ({ page }) => {
+  const src = 'data:image/gif;base64,R0lGODlhAQABAIAAAP8AAAAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==';
+  const html = `<p><img src="${src}" alt="pic" width="20" height="20">t</p>`;
+  await page.goto(`/?seed=${encodeURIComponent(html)}`);
+  const line = page.locator('.editor-input p').first();
+  await expect(line.locator('img')).toBeVisible();
+
+  const box = await line.boundingBox();
+  await line.click({ position: { x: box.width - 5, y: box.height - 5 } });
+  await page.waitForTimeout(100);
+  await page.keyboard.press('Home');
+  await page.waitForTimeout(100);
+  await page.keyboard.type('QR');
+
+  await expect
+    .poll(() =>
+      line.evaluate((p) => {
+        const walk = (node) => {
+          if (node.nodeType === Node.TEXT_NODE) return node.textContent;
+          if (node.nodeName === 'IMG') return '<img>';
+          return [...node.childNodes].map(walk).join('');
+        };
+        return walk(p);
+      }),
+    )
+    .toBe('QR<img>t');
+});
+
+// The same for rules and tables, and for the arrow keys, which also took the
+// caret out of the editor altogether (#354).
+const PIXEL = 'data:image/gif;base64,R0lGODlhAQABAIAAAP8AAAAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==';
+const IMAGE_LINE = `<p><img src="${PIXEL}" alt="pic" width="20" height="20"></p>`;
+const TABLE = '<table><tbody><tr><td>c1</td></tr></tbody></table>';
+
+for (const [name, html, keys, order] of [
+  ['Ctrl+Home with a rule first', '<hr><p>mid</p>', ['ControlOrMeta+Home'], ['Q', 'HR', 'mid']],
+  ['Ctrl+End with a rule last', '<p>mid</p><hr>', ['ControlOrMeta+End'], ['mid', 'HR', 'Q']],
+  ['Arrow Up to a rule', '<hr><p>mid</p>', ['ArrowUp', 'ArrowUp'], ['Q', 'HR', 'mid']],
+  ['Arrow Up past a table', `${TABLE}<p>mid</p>`, Array(4).fill('ArrowUp'), ['Q', 'c1', 'mid']],
+  ['Arrow Up to an image', `${IMAGE_LINE}<p>mid</p>`, ['ArrowUp', 'ArrowUp'], ['Q<img>', 'mid']],
+  [
+    'Arrow Down to an image',
+    `<p>mid</p>${IMAGE_LINE}`,
+    ['ArrowDown', 'ArrowDown'],
+    ['mid', '<img>Q'],
+  ],
+]) {
+  test(`typing after ${name} is kept`, async ({ page }) => {
+    await page.goto(`/?seed=${encodeURIComponent(html)}`);
+    const editor = page.locator('.editor-input');
+    await expect(editor).toContainText('mid');
+
+    await editor.getByText('mid', { exact: true }).click({ delay: 80 });
+    await page.waitForTimeout(100);
+    for (const key of keys) {
+      await page.keyboard.press(key);
+      await page.waitForTimeout(100);
+    }
+    await page.keyboard.type('Q');
+
+    await expect.poll(() => readBlocks(editor)).toEqual(order);
+  });
+}
+
+// The blocks of the editor, with their images and rules.
+function readBlocks(editor) {
+  return editor.evaluate((root) => {
+    const walk = (node) => {
+      if (node.nodeType === Node.TEXT_NODE) return node.textContent;
+      if (node.nodeName === 'IMG') return '<img>';
+      if (node.nodeName === 'HR') return 'HR';
+      return [...node.childNodes].map(walk).join('');
+    };
+    return [...root.children].map(walk).filter(Boolean);
+  });
+}
+
+// With Shift the end of the selection goes to the same places (#354).
+for (const [name, html, first, keys] of [
+  ['Ctrl+Shift+End over a rule', '<p>mid</p><hr>', 'Home', 'ControlOrMeta+Shift+End'],
+  ['Ctrl+Shift+Home over a rule', '<hr><p>mid</p>', 'End', 'ControlOrMeta+Shift+Home'],
+]) {
+  test(`typing after ${name} replaces what is selected`, async ({ page }) => {
+    await page.goto(`/?seed=${encodeURIComponent(html)}`);
+    const editor = page.locator('.editor-input');
+    await expect(editor).toContainText('mid');
+
+    await editor.getByText('mid', { exact: true }).click({ delay: 80 });
+    await page.waitForTimeout(100);
+    await page.keyboard.press(first);
+    await page.waitForTimeout(100);
+    await page.keyboard.press(keys);
+    await page.waitForTimeout(100);
+    await page.keyboard.type('Q');
+
+    await expect(editor).toContainText('Q');
+    await expect(editor).not.toContainText('mid');
+  });
+}
+
+// In text from right to left the left arrow goes forward, and the left half of
+// an image is its far side (#357).
+const HEBREW_IMAGE = `<img src="${PIXEL}" alt="pic">`;
+
+async function openAt(page, html) {
+  await page.goto(`/?seed=${encodeURIComponent(html)}`);
+  const editor = page.locator('.editor-input');
+  await expect(editor).toContainText('אב');
+  await editor.getByText('אב').click({ delay: 80 });
+  await page.waitForTimeout(100);
+  return editor;
+}
+
+async function pressEach(page, keys) {
+  for (const key of keys) {
+    await page.keyboard.press(key);
+    await page.waitForTimeout(100);
+  }
+}
+
+for (const [half, x, order] of [
+  ['left', 8, ['אב<img>Qגד']],
+  ['right', 32, ['אבQ<img>גד']],
+]) {
+  test(`in Hebrew, a click on the ${half} half of an image lands on that side`, async ({
+    page,
+  }) => {
+    const editor = await openAt(page, `<p>אב${HEBREW_IMAGE}גד</p>`);
+    // The editor does not keep the size of the image: give it two halves to click.
+    await page.addStyleTag({ content: '.editor-input img { width: 40px; height: 20px }' });
+    await editor.locator('img').click({ position: { x, y: 10 } });
+    await page.waitForTimeout(100);
+    await page.keyboard.type('Q');
+
+    await expect.poll(() => readBlocks(editor)).toEqual(order);
+  });
+}
+
+test('in Hebrew, typing after Shift+Left Arrow onto a rule is kept', async ({ page }) => {
+  const editor = await openAt(page, '<p>אב</p><hr>');
+  await pressEach(page, ['End', 'Shift+ArrowLeft']);
+  await page.keyboard.type('Q');
+
+  await expect(editor).toContainText('Q');
+});
+
+test('in Hebrew, Left Arrow goes past an image at the end of a line', async ({ page }) => {
+  const editor = await openAt(page, `<p>אב${HEBREW_IMAGE}</p>`);
+  await pressEach(page, ['Home', 'ArrowLeft', 'ArrowLeft', 'ArrowLeft', 'ArrowLeft']);
+  await page.keyboard.type('Q');
+
+  await expect.poll(() => readBlocks(editor)).toEqual(['אב<img>Q']);
+});
+
+test('in Hebrew, Left Arrow at the end of a paragraph selects the rule after it', async ({
+  page,
+}) => {
+  const editor = await openAt(page, '<p>אב</p><hr><p>גד</p>');
+  await pressEach(page, ['End', 'ArrowLeft', 'Delete']);
+
+  await expect(editor.locator('hr')).toHaveCount(0);
+  await expect.poll(() => readBlocks(editor)).toEqual(['אב', 'גד']);
+});
+
+// A rule between two languages goes on in the direction that led to it (#357).
+for (const [name, html, from, arrow, order] of [
+  [
+    'Left Arrow from English to Hebrew',
+    '<p>אב</p><hr><p>ab</p>',
+    'ab',
+    'ArrowLeft',
+    ['אבQ', 'HR', 'ab'],
+  ],
+  [
+    'Right Arrow from Hebrew to English',
+    '<p>ab</p><hr><p>אב</p>',
+    'אב',
+    'ArrowRight',
+    ['abQ', 'HR', 'אב'],
+  ],
+]) {
+  test(`${name} gets past the rule between them`, async ({ page }) => {
+    await page.goto(`/?seed=${encodeURIComponent(html)}`);
+    const editor = page.locator('.editor-input');
+    await expect(editor).toContainText(from);
+
+    await editor.getByText(from, { exact: true }).click({ delay: 80 });
+    await page.waitForTimeout(100);
+    await pressEach(page, ['Home', arrow, arrow]);
+    await page.keyboard.type('Q');
+
+    await expect.poll(() => readBlocks(editor)).toEqual(order);
+  });
+}
+
+// Safari put a click behind an image at the end of a line in front of it, unless
+// the caret was there already (#359).
+for (const [name, html] of [
+  ['an image', HEBREW_IMAGE],
+  ['a linked image', `<a href="https://example.com">${HEBREW_IMAGE}</a>`],
+]) {
+  test(`after a click elsewhere, a click behind ${name} types behind it`, async ({ page }) => {
+    await page.goto(`/?seed=${encodeURIComponent(`<p>mid</p><p>text ${html}</p>`)}`);
+    const editor = page.locator('.editor-input');
+    const line = editor.locator('p').nth(1);
+    await expect(line.locator('img')).toBeVisible();
+    await page.addStyleTag({ content: '.editor-input img { width: 20px; height: 20px }' });
+
+    await editor.getByText('mid', { exact: true }).click({ delay: 80 });
+    await page.waitForTimeout(100);
+    const box = await line.boundingBox();
+    await line.click({ position: { x: box.width - 5, y: box.height / 2 }, delay: 80 });
+    await page.waitForTimeout(100);
+    await page.keyboard.type('Q');
+
+    await expect.poll(() => readBlocks(editor)).toEqual(['mid', 'text <img>Q']);
+  });
+}

@@ -172,6 +172,7 @@
 
 .editor-input {
   min-height: 250px;
+  overflow-x: auto; /* A wide table scrolls here, not across the page */
   outline: none;
   line-height: 1.6;
   color: var(--lexic-text-color);
@@ -181,6 +182,17 @@
     sans-serif;
   padding: 16px;
   font-size: 16px;
+}
+
+/* The look the browser gives these, which a CSS reset of the host page takes
+   away: without it a list or a heading looks like a paragraph. A host can still
+   style them with `.editor-input h2` and the like. */
+.editor-input :where(h1, h2, h3, h4, h5, h6, p, ul, ol, li, blockquote, hr, img) {
+  display: revert;
+  margin: revert;
+  padding: revert;
+  font-size: revert;
+  list-style: revert;
 }
 
 /* Links in content use the theme's link colour; the UA default (#0000ee)
@@ -420,6 +432,9 @@
    Tooltip.js sets top and left. The pointer can move onto it (WCAG 1.4.13). The
    dark surface on white text clears WCAG AA contrast. */
 .editor-tooltip {
+  inset: auto;
+  margin: 0;
+  border: 0;
   position: fixed;
   z-index: 1100;
   max-width: 16rem;
@@ -959,6 +974,9 @@
   cursor: pointer;
   text-decoration: underline;
   font-size: 1rem;
+
+  /* WCAG 2.2 SC 2.5.8: the headings are listed close together. */
+  min-height: 24px;
   padding: 2px 4px;
 }
 
@@ -1193,6 +1211,13 @@
 .format-controls select,
 .format-controls button {
   min-height: 24px;
+}
+
+/* A CSS reset of the host page takes these away too. */
+.format-controls select {
+  border: revert;
+  background-color: revert;
+  color: revert;
 }
 
 .format-controls button[aria-disabled='true'] {
