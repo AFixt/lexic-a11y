@@ -31,6 +31,7 @@ const otherEngines = [
   'format-controls.spec.js',
   'image-drop.spec.js',
   'css-reset.spec.js',
+  'insert-in-list.spec.js',
 ];
 
 export default defineConfig({
