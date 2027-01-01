@@ -2,6 +2,7 @@
 // selection, so typed text was lost or landed outside the table (#250).
 import {
   $isListItemNode,
+  $isListNode,
   INSERT_ORDERED_LIST_COMMAND,
   INSERT_UNORDERED_LIST_COMMAND,
 } from '@lexical/list';
@@ -42,7 +43,7 @@ import { useEffect } from 'react';
 import { $addCaretLine, $addLineAtCaret } from '../utils/caret-line';
 import { $turnForward } from '../utils/turn-forward';
 
-// Put a caret in a cell, and take the table's own highlight away. Lexical's
+// Put a caret in a cell or a line, and take the table's own highlight away. Lexical's
 // clearHighlight() removes the selection in an update of its own, so the caret
 // is set in one that runs after it.
 function caretInCell(editor, tableKey, cellKey, atEnd) {
@@ -54,13 +55,28 @@ function caretInCell(editor, tableKey, cellKey, atEnd) {
   });
 }
 
-// Empty the selected cells and leave the caret in the first. A selection of the
-// whole table is left to Lexical, which removes the table.
+// Remove a table and leave the caret where it stood: at the start of the text
+// behind it, or on a new line. Lexical puts it at the start of the document (#400).
+function $removeTable(editor, table) {
+  const next = table.getNextSibling();
+  const takesCaret = $isElementNode(next) && !$isTableNode(next) && !$isListNode(next);
+  const line = takesCaret ? next : $createParagraphNode();
+  if (!takesCaret) table.insertBefore(line);
+  caretInCell(editor, table.getKey(), line.getKey(), false);
+  table.remove();
+}
+
+// Empty the selected cells and leave the caret in the first. With every cell
+// selected the table goes.
 function $emptyCells(editor, selection) {
   const cells = selection.getNodes().filter($isTableCellNode);
   const table = $getNodeByKey(selection.gridKey);
   const all = table.getChildren().reduce((count, row) => count + row.getChildrenSize(), 0);
-  if (cells.length === 0 || cells.length === all) return false;
+  if (cells.length === 0) return false;
+  if (cells.length === all) {
+    $removeTable(editor, table);
+    return true;
+  }
   for (const cell of cells) {
     cell.clear().append($createParagraphNode());
   }
@@ -244,6 +260,8 @@ export function TableKeysPlugin() {
 
     const onDeleteCharacter = (isBackward) => {
       const selection = $getSelection();
+      // Ctrl, Option or Cmd with Backspace or Delete, on cells (#400).
+      if ($isGridSelection(selection)) return $emptyCells(editor, selection);
       if (!$isRangeSelection(selection)) return false;
       return isBackward ? $stopAtTable(selection) : $atEndBeforeTable(selection);
     };
