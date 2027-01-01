@@ -1358,6 +1358,106 @@ describe('ToolbarPlugin allowedFormats', () => {
     expect(mockEditor.update).toHaveBeenCalled();
   });
 
+  // With Shift or Option, a digit key sends another character (#330).
+  it('reads a digit shortcut from the key, not from the character', () => {
+    renderToolbar(['h1', 'bulletList', 'numberedList']);
+    const press = (init) => fireEvent.keyDown(screen.getByRole('toolbar'), init);
+
+    press({ key: '*', code: 'Digit8', ctrlKey: true, shiftKey: true });
+    press({ key: '&', code: 'Digit7', ctrlKey: true, shiftKey: true });
+    expect(mockEditor.dispatchCommand).toHaveBeenCalledWith('insert-unordered-list', undefined);
+    expect(mockEditor.dispatchCommand).toHaveBeenCalledWith('insert-ordered-list', undefined);
+
+    press({ key: '¡', code: 'Digit1', ctrlKey: true, altKey: true });
+    expect(mockEditor.update).toHaveBeenCalled();
+  });
+
+  // A Russian keyboard sends 'л' for the K key (#332).
+  it('reads a letter shortcut from the key when another script is typed', () => {
+    renderToolbar(['link', 'strikethrough']);
+    const press = (init) => fireEvent.keyDown(screen.getByRole('toolbar'), init);
+
+    press({ key: 'Ч', code: 'KeyX', ctrlKey: true, shiftKey: true });
+    expect(mockEditor.dispatchCommand).toHaveBeenCalledWith('format-text', 'strikethrough');
+
+    press({ key: 'л', code: 'KeyK', ctrlKey: true });
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('closes the help with its own key when another script is typed', () => {
+    const toggle = jest.fn();
+    renderWithI18n(
+      <div className="lexical-accessible-editor">
+        <ToolbarPlugin showDocs setShowDocs={toggle} />
+        <div className="editor-docs-content">
+          <button type="button">in the help</button>
+        </div>
+      </div>,
+    );
+
+    fireEvent.keyDown(screen.getByText('in the help'), { key: 'в', code: 'KeyD', ctrlKey: true });
+
+    expect(toggle).toHaveBeenCalled();
+  });
+
+  it('leaves a character typed with AltGr alone', () => {
+    renderToolbar(['h1']);
+
+    fireEvent.keyDown(screen.getByRole('toolbar'), {
+      key: '¹',
+      code: 'Digit1',
+      ctrlKey: true,
+      altKey: true,
+      modifierAltGraph: true,
+    });
+
+    expect(mockEditor.update).not.toHaveBeenCalled();
+  });
+
+  it('takes the heading shortcut on a Mac, where Firefox reports AltGr for Option', () => {
+    Object.defineProperty(navigator, 'platform', { value: 'MacIntel', configurable: true });
+    renderToolbar(['h1']);
+
+    fireEvent.keyDown(screen.getByRole('toolbar'), {
+      key: '¡',
+      code: 'Digit1',
+      metaKey: true,
+      altKey: true,
+      modifierAltGraph: true,
+    });
+    delete navigator.platform;
+
+    expect(mockEditor.update).toHaveBeenCalled();
+  });
+
+  // The Q key of a Greek keyboard types ';', and ':' with Shift (#332).
+  it('reads the quote shortcut from a Greek keyboard', () => {
+    renderToolbar(['blockquote']);
+
+    fireEvent.keyDown(screen.getByRole('toolbar'), {
+      key: ':',
+      code: 'KeyQ',
+      ctrlKey: true,
+      shiftKey: true,
+    });
+
+    expect(mockEditor.update).toHaveBeenCalled();
+  });
+
+  // Programmer Dvorak has its digits in another order.
+  it('takes a typed digit over the place of its key', () => {
+    renderToolbar(['h2']);
+
+    fireEvent.keyDown(screen.getByRole('toolbar'), {
+      key: '2',
+      code: 'Digit1',
+      ctrlKey: true,
+      altKey: true,
+    });
+
+    expect(mockEditor.update).toHaveBeenCalled();
+  });
+
   it('keeps only undo, redo, clear formatting and help for an empty allowlist', () => {
     renderToolbar([]);
 
