@@ -1369,6 +1369,18 @@ describe('ToolbarPlugin allowedFormats', () => {
     expect(mockEditor.update).toHaveBeenCalled();
   });
 
+  // A Russian keyboard sends 'л' for the K key (#332).
+  it('reads a letter shortcut from the key when another script is typed', () => {
+    renderToolbar(['link', 'strikethrough']);
+    const press = (init) => fireEvent.keyDown(screen.getByRole('toolbar'), init);
+
+    press({ key: 'Ч', code: 'KeyX', ctrlKey: true, shiftKey: true });
+    expect(mockEditor.dispatchCommand).toHaveBeenCalledWith('format-text', 'strikethrough');
+
+    press({ key: 'л', code: 'KeyK', ctrlKey: true });
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
   it('leaves a character typed with AltGr alone', () => {
     renderToolbar(['h1']);
 

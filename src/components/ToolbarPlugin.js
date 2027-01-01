@@ -556,8 +556,10 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
       if (from.closest?.('.editor-docs-content') && e.key.toLowerCase() !== 'd') return;
 
       // With Shift or Option, a digit key sends another character ('*' for 8, '¡'
-      // for 1), so digits are read from the key itself.
-      const key = /^Digit(\d)$/.exec(e.code)?.[1] ?? e.key.toLowerCase();
+      // for 1), so digits are read from the key itself. So are letters when the
+      // keyboard types another script, such as Cyrillic.
+      const pressed = e.key > '~' ? /^(?:Digit|Key)(.)$/ : /^Digit(\d)$/;
+      const key = (pressed.exec(e.code)?.[1] ?? e.key).toLowerCase();
 
       // Basic formatting shortcuts.
       // NOTE: Ctrl/Cmd+B, +I, and +U are intentionally NOT handled here —
