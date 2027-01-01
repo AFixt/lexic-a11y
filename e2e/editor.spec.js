@@ -580,3 +580,17 @@ test.describe('heading-button size floor (WCAG very-small-text, #135)', () => {
     expect((await settledMetrics(page, 'H6')).width).toBeCloseTo(inactive.width, 1);
   });
 });
+
+// Loading leaves the caret at the end of the text, so a click there moves
+// nothing; typing came out plain (#351).
+test('typing at the end of loaded bold text stays bold', async ({ page }) => {
+  await page.goto(`/?seed=${encodeURIComponent('<p>x <b>bold</b></p>')}`);
+  const editor = page.locator('.editor-input');
+  await expect(editor).toHaveText('x bold');
+  const line = editor.locator('p');
+  const box = await line.boundingBox();
+  await line.click({ position: { x: box.width - 5, y: box.height / 2 } });
+  await page.keyboard.type('er');
+
+  await expect(editor.locator('strong')).toHaveText('bolder');
+});
