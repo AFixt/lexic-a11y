@@ -36,7 +36,9 @@ function $leaveBlockStart(selection) {
  * @param {LexicalNode[]} nodes what `selection.insertNodes` gets; changed in place
  */
 function $splitListsForInsert(selection, nodes) {
-  if (!$findMatchingParent(selection.anchor.getNode(), $isListItemNode)) return;
+  // Only when the caret's own block is the item, not a cell or a heading in it
+  const $isBlock = (node) => $isElementNode(node) && !node.isInline();
+  if (!$isListItemNode($findMatchingParent(selection.anchor.getNode(), $isBlock))) return;
   let at = nodes.findIndex((node) => !$isInline(node));
   if (at === 0 && $joins(nodes[0])) at = 1;
   while (at >= 0 && $isListNode(nodes[at])) {
