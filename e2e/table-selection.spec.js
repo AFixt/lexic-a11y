@@ -140,3 +140,34 @@ test('Control+Delete with only spaces left before a table keeps its cells', asyn
   await expect(cells(page)).toHaveText(['h1', 'h2', 'c1', 'c2']);
   await expect(outside(page)).toHaveText(['aX', 'zz']);
 });
+
+// A table too wide for the editor scrolls in the editing area (#342).
+for (const [width, columns] of [
+  [1280, 14],
+  [320, 3],
+]) {
+  test(`${columns} columns at ${width}px do not scroll the page sideways`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    const row = Array.from({ length: columns }, (_, i) => `<td>column${i}</td>`).join('');
+    await page.goto(
+      `/?seed=${encodeURIComponent(`<table><tbody><tr>${row}</tr></tbody></table>`)}`,
+    );
+    const last = page.locator(`${EDITOR} td`).last();
+    await expect(page.locator(`${EDITOR} td`)).toHaveCount(columns);
+    // The demo page's output box shows the HTML as one long line.
+    await page.addStyleTag({ content: 'body > * pre { display: none }' });
+
+    // Typing in the last cell brings it into the editing area.
+    await last.click();
+    await page.keyboard.type('Z');
+    await expect(last).toContainText('Z');
+    await expect(last).toBeInViewport();
+    const area = await page.locator(EDITOR).boundingBox();
+    const cell = await last.boundingBox();
+    expect(cell.x + cell.width).toBeLessThanOrEqual(area.x + area.width + 1);
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(overflow).toBeLessThanOrEqual(0);
+  });
+}
