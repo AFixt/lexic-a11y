@@ -7,13 +7,16 @@ import { markHostStyles } from './mark-host-styles';
 
 // Blocks Lexical has no node for: their text joins what is around it.
 const PLAIN_BLOCK =
-  'div,dl,dt,dd,section,article,header,footer,nav,aside,main,figure,figcaption,address,fieldset,form,details,summary,legend';
+  'div,dl,dt,dd,section,article,header,footer,nav,aside,main,figure,figcaption,address,fieldset,form,details,summary,legend,center,dialog,search';
 const BLOCK = `${PLAIN_BLOCK},p,h1,h2,h3,h4,h5,h6,blockquote,ul,ol`;
 const INLINE = 'a,span,b,strong,i,em,u,s,code,sub,sup,mark,img';
 // Inline tags that Lexical 0.12 takes for blocks, and then drops the spaces
 // beside (#315). It also accepts an element whose own style says `inline`; the
 // parsed document is thrown away, so the style reaches no output.
-const UNKNOWN_INLINE = 'bdi,bdo,big,button,data,dfn,font,mark,nobr,small,strike,wbr';
+// Form fields and media have no node either, and lose the spaces the same way.
+const UNKNOWN_INLINE =
+  'bdi,bdo,big,button,data,dfn,font,mark,nobr,small,strike,wbr,' +
+  'input,select,textarea,iframe,video,audio,object,svg,canvas,meter,progress,embed';
 const HOLDS_LINES = `${BLOCK},table,pre,hr`;
 
 // A custom element is inline here once markInline() has said so.
@@ -49,12 +52,13 @@ function breakInItem(block) {
   if (joins(after)) block.after(br());
 }
 
-// A link cannot hold blocks: their words join, or paragraphs land inside the
-// link. Put the link around the text of each block instead, so that a heading
-// in a linked card stays a heading (#252).
+// A link, bold text and the like cannot hold blocks: their words join, or
+// paragraphs land inside the link. Put the element around the text of each block
+// instead, so that a heading in a linked card stays a heading (#252).
+const WRAPS_TEXT = 'a,b,strong,i,em,u,s,sub,sup,mark,span,font';
 const HOLDS_TEXT = `${BLOCK},li,table,thead,tbody,tfoot,tr,td,th,caption,pre,hr`;
-function linkInBlocks(link) {
-  if (!link.querySelector(HOLDS_TEXT) || link.closest('pre')) return;
+function inlineInBlocks(inline) {
+  if (!inline.querySelector(HOLDS_TEXT) || inline.closest('pre')) return;
   const wrap = (parent) => {
     let run = null;
     for (const node of [...parent.childNodes]) {
@@ -65,14 +69,14 @@ function linkInBlocks(link) {
       } else if (run) {
         run.append(node);
       } else if (element || (node.nodeType === 3 && node.data.trim())) {
-        run = link.cloneNode(false);
+        run = inline.cloneNode(false);
         node.before(run);
         run.append(node);
       }
     }
   };
-  wrap(link);
-  link.replaceWith(...link.childNodes);
+  wrap(inline);
+  inline.replaceWith(...inline.childNodes);
 }
 
 // Elsewhere, an unknown block with only text in it becomes a paragraph.
@@ -132,8 +136,12 @@ function wrapInline(cell) {
 
 // Keep apart what the HTML shows apart (#247).
 function keepApart(dom) {
+  // Only the image of a picture is kept.
+  for (const picture of dom.body.querySelectorAll('picture')) {
+    picture.replaceWith(...picture.querySelectorAll('img'));
+  }
   markInline(dom);
-  for (const link of dom.body.querySelectorAll('a')) linkInBlocks(link);
+  for (const inline of dom.body.querySelectorAll(WRAPS_TEXT)) inlineInBlocks(inline);
   for (const cell of dom.body.querySelectorAll('td,th')) wrapInline(cell);
   for (const block of dom.body.querySelectorAll(`${BLOCK},pre`)) {
     if (block.parentElement.closest('pre')) continue;
