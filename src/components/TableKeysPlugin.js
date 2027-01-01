@@ -27,6 +27,8 @@ import {
 } from 'lexical';
 import { useEffect } from 'react';
 
+import { $turnForward } from '../utils/turn-forward';
+
 // Put a caret in a cell, and take the table's own highlight away. Lexical's
 // clearHighlight() removes the selection in an update of its own, so the caret
 // is set in one that runs after it.
@@ -155,14 +157,8 @@ function $preparePaste(event) {
   const types = ['text/plain', 'text/html', 'text/uri-list'];
   const hasText = types.some((type) => data?.getData(type));
   const selection = $getSelection();
-  if (hasText && $endBeyondTable()) {
-    selection.removeText();
-  } else if ($isRangeSelection(selection) && selection.isBackward()) {
-    const { key, offset, type } = selection.anchor;
-    const { focus } = selection;
-    selection.anchor.set(focus.key, focus.offset, focus.type);
-    focus.set(key, offset, type);
-  }
+  if (hasText && $endBeyondTable()) selection.removeText();
+  else $turnForward(selection);
   return false;
 }
 
