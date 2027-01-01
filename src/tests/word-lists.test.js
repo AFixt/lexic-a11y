@@ -53,6 +53,40 @@ it('takes a selection that starts at the second level', () => {
   expect(sanitizePastedHtml(html).trim()).toBe('<ul><li>in</li><li>out</li></ul>');
 });
 
+const pasted = (html) => sanitizePastedHtml(html).replace(/\n/g, '');
+
+// A text that says "see step 2" must still point at step 2.
+it.each([
+  [
+    'items copied out of the middle of a list',
+    item('3.', 1, 'c') + item('4.', 1, 'd'),
+    '<ol start="3"><li>c</li><li>d</li></ol>',
+  ],
+  [
+    'a list that a note interrupts',
+    `${item('1.', 1, 'a')}<p>note</p>${item('2.', 1, 'b')}`,
+    '<ol><li>a</li></ol><p>note</p><ol start="2"><li>b</li></ol>',
+  ],
+  [
+    'two lists in a row',
+    item('1.', 1, 'a') + item('2.', 1, 'b') + item('1.', 1, 'c') + item('2.', 1, 'd'),
+    '<ol><li>a</li><li>b</li></ol><ol><li>c</li><li>d</li></ol>',
+  ],
+])('keeps the numbers of %s', (_what, html, expected) => {
+  expect(pasted(html)).toBe(expected);
+});
+
+it('keeps an item on its level when the kind of mark changes', () => {
+  const html = item('1.', 1, 'top') + item('·', 2, 'a') + item('a.', 2, 'b') + item('·', 2, 'c');
+  expect(pasted(html)).toBe(
+    '<ol><li>top<ul><li>a</li></ul><ol><li>b</li></ol><ul><li>c</li></ul></li></ol>',
+  );
+});
+
+it.each(['1', 'Step 1:'])('takes "%s" for a number too', (mark) => {
+  expect(pasted(item(mark, 1, 'x'))).toBe('<ol><li>x</li></ol>');
+});
+
 it('ends the list at a paragraph that is no item', () => {
   const html = `<p>before</p>${item('·', 1, 'a')}<p>between</p>${item('·', 1, 'b')}`;
   expect(sanitizePastedHtml(html).replace(/\n/g, '')).toBe(

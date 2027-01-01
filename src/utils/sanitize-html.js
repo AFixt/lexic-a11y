@@ -124,9 +124,11 @@ function sanitizeElement(element, doc) {
   }
 
   if (ALLOWED_TAGS.has(tag)) {
-    // Strip every attribute; keep only a safe href on links
+    // Strip every attribute; keep only a safe href on links, and a list's first number
     const href = tag === 'A' ? element.getAttribute('href') : null;
+    const start = tag === 'OL' ? element.start : 1;
     Array.from(element.attributes).forEach((attr) => element.removeAttribute(attr.name));
+    if (start !== 1) element.start = start;
     if (tag === 'A') {
       if (href && SAFE_HREF.test(href.trim())) {
         element.setAttribute('href', href.trim());
