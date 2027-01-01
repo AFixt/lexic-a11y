@@ -172,10 +172,8 @@ function $preparePaste(event) {
   const types = ['text/plain', 'text/html', 'text/uri-list'];
   const hasText = types.some((type) => data?.getData(type));
   const selection = $getSelection();
-  if (hasText) {
-    $readyForInsert();
-    $addCaretLine($getSelection());
-  } else $turnForward(selection);
+  if (hasText) $readyForInsert();
+  else $turnForward(selection);
   return false;
 }
 
