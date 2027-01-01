@@ -25,9 +25,24 @@ async function open(page, html) {
   await expect(page.locator(EDITOR)).toContainText('zz');
 }
 
+// Lexical learns of a new caret a moment after the browser: wait until it has.
+const caretKnownAfterDst = (page) =>
+  expect
+    .poll(() =>
+      page.locator(EDITOR).evaluate((root) => {
+        const editor = root.__lexicalEditor;
+        const selection = editor.getEditorState()._selection;
+        if (!selection?.isCollapsed?.()) return null;
+        const { key, offset } = selection.anchor;
+        return `${editor.getElementByKey(key)?.textContent} ${offset}`;
+      }),
+    )
+    .toBe('dst 3');
+
 async function caretAfterDst(page) {
   await page.locator(`${EDITOR} li`, { hasText: 'dst' }).click();
   await page.keyboard.press('End');
+  await caretKnownAfterDst(page);
 }
 
 // Select everything before the "sep" line, and wait until Lexical knows.
@@ -107,6 +122,7 @@ for (const [name, block, tag] of [
     await open(page, `<ul><li>${block}</li><li>zz</li></ul>`);
     await page.locator(`${EDITOR} ${tag}`).click();
     await page.keyboard.press('End');
+    await caretKnownAfterDst(page);
     await page.locator(EDITOR).evaluate((editor) => {
       const data = new DataTransfer();
       data.setData('text/html', '<ol><li>aa</li><li>bb</li></ol>');
