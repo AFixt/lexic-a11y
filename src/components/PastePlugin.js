@@ -120,7 +120,8 @@ function $dropSelection(editor, range, copy) {
 
   // A code block takes the text alone, as a paste does.
   const text = $inCodeBlock(target) ? source.getTextContent() : null;
-  const nodes = text === null ? htmlToNodes(editor, $generateHtmlFromNodes(editor, source)) : null;
+  const nodes =
+    text === null ? htmlToNodes(editor, $generateHtmlFromNodes(editor, source), true) : null;
   const insert = () => {
     $setSelection(target);
     if (nodes) target.insertNodes(nodes);

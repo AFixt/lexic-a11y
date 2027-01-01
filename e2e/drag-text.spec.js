@@ -225,3 +225,24 @@ test('with Ctrl the word is copied', async ({ page }) => {
 
   await expect.poll(() => lines(page)).toEqual([BEFORE[0], 'delta echobravo foxtrot']);
 });
+
+// The editor kept the colour, so the move does too.
+test('a coloured word keeps its colour', async ({ page }) => {
+  // The colour picker is opt-in.
+  await page.goto('/?formats=textColor');
+  await page.locator(EDITOR).click();
+  await page.keyboard.type(BEFORE[0]);
+  await page.keyboard.press('Enter');
+  await page.keyboard.type(BEFORE[1]);
+  const from = await placeOf(page, 'bravo');
+  await page.mouse.dblclick(from.x, from.y);
+  await page.getByRole('combobox', { name: 'Text colour' }).selectOption('#bf2600');
+  const colored = page.locator(`${EDITOR} span[style*="color"]`);
+  await expect(colored).toHaveText('bravo');
+  await page.waitForTimeout(600);
+
+  await drag(page, 'bravo', 'echo');
+
+  await expect.poll(() => lines(page)).toEqual(['alpha  charlie', 'delta echobravo foxtrot']);
+  await expect(colored).toHaveText('bravo');
+});
