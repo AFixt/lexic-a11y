@@ -23,6 +23,14 @@ const hostIsOpen = (page) => page.locator('#host').evaluate((dialog) => dialog.o
 for (const name of ['Insert Link', 'Insert Image', 'Insert Table', 'Show Help']) {
   test(`Escape in the dialog of ${name} leaves the dialog of the host open`, async ({ page }) => {
     await page.locator('.editor-input').click();
+    // Lexical learns of the click a moment later, and then takes the focus back.
+    await expect
+      .poll(() =>
+        page
+          .locator('.editor-input')
+          .evaluate((root) => Boolean(root.__lexicalEditor.getEditorState()._selection)),
+      )
+      .toBe(true);
     await button(page, name).focus();
     await page.keyboard.press('Enter');
     const own = page.locator('#root').getByRole('dialog');
