@@ -59,3 +59,27 @@ for (const key of ['Process', 'n']) {
     await expect.poll(() => blocks(page)).toEqual(['日', 'end']);
   });
 }
+
+// A shortcut that the input method takes is no typing: the selection stays.
+test('Control with a key of code 229 keeps the cells selected', async ({ page }) => {
+  await page.goto(`/?seed=${encodeURIComponent(TABLE)}`);
+  const cells = page.locator(`${EDITOR} td`);
+  await cells.first().click();
+  await press(page, 'End');
+  await press(page, 'Shift+ArrowDown');
+  await press(page, 'Shift+ArrowDown');
+  const highlighted = () =>
+    cells.evaluateAll((all) => all.filter((c) => c.style.backgroundColor).length);
+  await expect.poll(highlighted).toBe(2);
+
+  const input = await page.context().newCDPSession(page);
+  await input.send('Input.dispatchKeyEvent', {
+    type: 'keyDown',
+    key: 'Process',
+    windowsVirtualKeyCode: 229,
+    modifiers: 2,
+  });
+  await page.waitForTimeout(150);
+
+  expect(await highlighted()).toBe(2);
+});

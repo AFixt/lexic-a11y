@@ -199,8 +199,9 @@ export function TableKeysPlugin() {
       tripleClick = false;
       const selection = $getSelection();
       // An input method sends keyCode 229, on Windows with the key 'Process'.
-      const composes = event.keyCode === 229;
-      const typed = composes || (event.key.length === 1 && !event.ctrlKey && !event.metaKey);
+      const plain = !event.ctrlKey && !event.metaKey;
+      const composes = plain && event.keyCode === 229;
+      const typed = composes || (plain && event.key.length === 1);
       if (typed && $isGridSelection(selection)) {
         caretInCell(editor, selection.gridKey, selection.focus.key, true);
       }
