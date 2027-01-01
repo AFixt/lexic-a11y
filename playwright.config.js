@@ -21,9 +21,11 @@ export default defineConfig({
       name: 'firefox',
       testMatch: [
         'own-clipboard.spec.js',
+        'tooltips.spec.js',
         'selected-image-typing.spec.js',
         'tap-after-selection.spec.js',
         'drop.spec.js',
+        'drag-text.spec.js',
         'triple-click-cell.spec.js',
         'select-all.spec.js',
         'upward-insert.spec.js',
@@ -43,9 +45,11 @@ export default defineConfig({
       name: 'webkit',
       testMatch: [
         'own-clipboard.spec.js',
+        'tooltips.spec.js',
         'selected-image-typing.spec.js',
         'tap-after-selection.spec.js',
         'drop.spec.js',
+        'drag-text.spec.js',
         'triple-click-cell.spec.js',
         'select-all.spec.js',
         'upward-insert.spec.js',
