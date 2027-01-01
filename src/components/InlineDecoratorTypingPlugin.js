@@ -85,6 +85,16 @@ export function $insertTextBesideSelectedInline(text, before = false) {
   return true;
 }
 
+// The selection when it is a caret between the children of an element.
+function $getElementCaret() {
+  const selection = $getSelection();
+  if (!$isRangeSelection(selection) || !selection.isCollapsed()) return null;
+  const { anchor } = selection;
+  const parent = anchor.getNode();
+  if (anchor.type !== 'element' || !$isElementNode(parent)) return null;
+  return { selection, parent, offset: anchor.offset };
+}
+
 /**
  * The selection when it is a caret between a line break and an inline
  * decorator, as after Shift+Enter in front of an image. Chromium and WebKit
@@ -92,13 +102,11 @@ export function $insertTextBesideSelectedInline(text, before = false) {
  * @returns {object|null} the range selection
  */
 function $getCaretAfterLineBreak() {
-  const selection = $getSelection();
-  if (!$isRangeSelection(selection) || !selection.isCollapsed()) return null;
-  const { anchor } = selection;
-  const parent = anchor.getNode();
-  if (anchor.type !== 'element' || !$isElementNode(parent)) return null;
-  const next = parent.getChildAtIndex(anchor.offset);
-  if (!$isLineBreakNode(parent.getChildAtIndex(anchor.offset - 1))) return null;
+  const caret = $getElementCaret();
+  if (!caret) return null;
+  const { selection, parent, offset } = caret;
+  const next = parent.getChildAtIndex(offset);
+  if (!$isLineBreakNode(parent.getChildAtIndex(offset - 1))) return null;
   return next && isInlineDecorator(next) ? selection : null;
 }
 
@@ -111,15 +119,11 @@ function $getCaretAfterLineBreak() {
 function $getMisplacedCaret() {
   const afterBreak = $getCaretAfterLineBreak();
   if (afterBreak) return afterBreak;
-  const selection = $getSelection();
-  if (!$isRangeSelection(selection) || !selection.isCollapsed()) return null;
-  const { anchor } = selection;
-  const parent = anchor.getNode();
-  if (anchor.type !== 'element' || !$isElementNode(parent)) return null;
-  if (anchor.offset !== parent.getChildrenSize()) return null;
-  const last = parent.getLastChild();
+  const caret = $getElementCaret();
+  if (!caret || caret.offset !== caret.parent.getChildrenSize()) return null;
+  const last = caret.parent.getLastChild();
   const inner = $isElementNode(last) ? last.getLastDescendant() : last;
-  return inner && isInlineDecorator(inner) ? selection : null;
+  return inner && isInlineDecorator(inner) ? caret.selection : null;
 }
 
 /**
