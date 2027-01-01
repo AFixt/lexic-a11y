@@ -1,11 +1,15 @@
 // PastePlugin.js
+import { $generateHtmlFromNodes } from '@lexical/html';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import {
   $getSelection,
   $isRangeSelection,
+  $isTextNode,
+  $setSelection,
   COMMAND_PRIORITY_HIGH,
   CONTROLLED_TEXT_INSERTION_COMMAND,
   PASTE_COMMAND,
+  REMOVE_TEXT_COMMAND,
 } from 'lexical';
 import { useEffect, useRef } from 'react';
 
@@ -68,12 +72,85 @@ function $insertTransferred(editor, event) {
   const html = dataTransfer.getData('text/html');
 
   if (inputType === 'insertReplacementText') {
-    // A correction keeps the formatting of the word it replaces.
-    selection.insertText(text);
+    // A correction keeps the formatting and the link of the word it replaces.
+    // Lexical's insertText would put the first or last word of a link beside it.
+    const { anchor, focus } = selection;
+    const node = anchor.getNode();
+    if ($isTextNode(node) && node.is(focus.getNode())) {
+      const start = Math.min(anchor.offset, focus.offset);
+      node.spliceText(start, Math.abs(anchor.offset - focus.offset), text, true);
+    } else {
+      selection.insertText(text);
+    }
   } else if (html && !$inCodeBlock(selection)) {
     $insertSanitized(editor, html, text);
   } else if (text) {
     selection.insertRawText(text);
+  }
+  return true;
+}
+
+// The place in the text under the pointer of a drop
+function rangeAtDrop({ clientX, clientY }) {
+  if (document.caretRangeFromPoint) return document.caretRangeFromPoint(clientX, clientY);
+  const caret = document.caretPositionFromPoint?.(clientX, clientY);
+  if (!caret) return null;
+  const range = document.createRange();
+  range.setStart(caret.offsetNode, caret.offset);
+  return range;
+}
+
+/**
+ * Move or copy the selected text to where it was dropped, in one update. Left
+ * to the browser's `deleteByDrag` and `insertFromDrop`, Firefox and WebKit
+ * insert at the old selection and can lose a formatted word (#303). Must run
+ * inside an editor update.
+ * @param {object} editor the Lexical editor
+ * @param {Range|null} range the drop place
+ * @param {boolean} copy whether the text stays where it was as well
+ * @returns {boolean} whether the drop is dealt with
+ */
+function $dropSelection(editor, range, copy) {
+  const selection = $getSelection();
+  // A shadow root can name its host here: then the browser does the move.
+  if (!range || !editor.getRootElement()?.contains(range.startContainer)) return false;
+  if (!$isRangeSelection(selection) || selection.isCollapsed()) return false;
+  const target = selection.clone();
+  target.applyDOMRange(range);
+  const { anchor: at } = target;
+  target.focus.set(at.key, at.offset, at.type);
+  const source = selection.clone();
+  const [start, end] = source.isBackward()
+    ? [source.focus, source.anchor]
+    : [source.anchor, source.focus];
+  const later = end.isBefore(at);
+  // Dropped on itself: nothing happens.
+  if (!later && !at.isBefore(start)) return true;
+
+  // A code block takes the text alone, as a paste does.
+  const text = $inCodeBlock(target) ? source.getTextContent() : null;
+  const nodes =
+    text === null ? htmlToNodes(editor, $generateHtmlFromNodes(editor, source), true) : null;
+  const insert = () => {
+    $setSelection(target);
+    if (nodes) target.insertNodes(nodes);
+    else target.insertRawText(text);
+    return $getSelection().clone();
+  };
+  const remove = () => {
+    $setSelection(source);
+    source.removeText();
+  };
+  // The later place first, so that the points of the other one still hold.
+  if (copy) {
+    insert();
+  } else if (later) {
+    const caret = insert();
+    remove();
+    $setSelection(caret);
+  } else {
+    remove();
+    insert();
   }
   return true;
 }
@@ -112,7 +189,9 @@ function useOwnCopy(editor) {
     const remember = (event) => {
       const root = editor.getRootElement();
       // The path, not the target: a cut has removed the target by now.
-      if (root && event.composedPath().includes(root)) {
+      // Firefox sends a copy of table cells to the body (TableKeysPlugin).
+      const fromBody = event.target === document.body && document.activeElement === root;
+      if (root && (fromBody || event.composedPath().includes(root))) {
         const json = event.clipboardData?.getData(LEXICAL_TYPE);
         ownRef.current = json ? { json, html: event.clipboardData.getData('text/html') } : null;
       }
@@ -173,7 +252,10 @@ export function PastePlugin() {
   useEffect(() => {
     let dragId = null;
     let ownDrop = false;
+    // Whether the last drop moved or copied the text here already
+    let moved = false;
     const startDrag = (e) => {
+      moved = false;
       dragId = window.crypto.getRandomValues(new Uint32Array(2)).join('-');
       e.dataTransfer?.setData(DRAG_MARK, dragId);
     };
@@ -181,6 +263,15 @@ export function PastePlugin() {
     // follows.
     const drop = (e) => {
       ownDrop = dragId !== null && e.dataTransfer?.getData(DRAG_MARK) === dragId;
+      if (!ownDrop) return;
+      editor.update(
+        () => {
+          // With Ctrl, or Alt on a Mac, the drag copies.
+          moved = $dropSelection(editor, rangeAtDrop(e), e.ctrlKey || e.altKey);
+        },
+        { discrete: true },
+      );
+      if (moved) e.preventDefault();
     };
     const endDrag = () => {
       dragId = null;
@@ -210,9 +301,20 @@ export function PastePlugin() {
       },
       COMMAND_PRIORITY_HIGH,
     );
+    const offRemove = editor.registerCommand(
+      REMOVE_TEXT_COMMAND,
+      (event) => {
+        // After the move, the browser must not delete the source as well.
+        if (!moved || event?.inputType !== 'deleteByDrag') return false;
+        event.preventDefault();
+        return true;
+      },
+      COMMAND_PRIORITY_HIGH,
+    );
     return () => {
       offRoot();
       offInsert();
+      offRemove();
     };
   }, [editor]);
 

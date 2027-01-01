@@ -172,6 +172,7 @@
 
 .editor-input {
   min-height: 250px;
+  overflow-x: auto; /* A wide table scrolls here, not across the page */
   outline: none;
   line-height: 1.6;
   color: var(--lexic-text-color);
