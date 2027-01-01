@@ -47,6 +47,12 @@ test('a very short click does not select cells with the next mouse move', async 
   const rows = [0, 1, 2, 3].map((row) => [`r${row}`, `s${row}`]);
   await page.goto(`/?seed=${encodeURIComponent(table(...rows))}`);
   await expect(cells(page)).toHaveCount(8);
+  // A host page may look at the target of every mouseup.
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.evaluate(() =>
+    window.addEventListener('mouseup', (event) => event.target.closest('td')),
+  );
 
   const box = await cells(page).nth(2).boundingBox();
   const x = box.x + box.width / 2;
@@ -59,4 +65,5 @@ test('a very short click does not select cells with the next mouse move', async 
 
   await expect(cells(page).nth(2)).toContainText('Z');
   await expect(cells(page).filter({ hasText: 'Z' })).toHaveCount(1);
+  expect(errors).toEqual([]);
 });

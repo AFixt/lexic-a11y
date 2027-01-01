@@ -196,8 +196,9 @@ export function $readyForInsert() {
 // Lexical listens for the release of the mouse from the next task on. A tap on a
 // trackpad or a click by voice control can be over by then, and Lexical would
 // select cells with every later mouse move. Tell it about the release again.
-function endShortClick({ target }) {
-  if (!target.closest('td, th')) return;
+function endShortClick({ currentTarget, target }) {
+  // Not for a cell of the host page that the editor stands in.
+  if (!currentTarget.contains(target.closest('td, th'))) return;
   let released = false;
   const release = () => {
     released = true;
@@ -205,7 +206,8 @@ function endShortClick({ target }) {
   window.addEventListener('mouseup', release, { once: true });
   setTimeout(() => {
     window.removeEventListener('mouseup', release);
-    if (released) window.dispatchEvent(new MouseEvent('mouseup'));
+    // On an element: listeners of the host page may look at the target.
+    if (released) document.body.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
   });
 }
 
