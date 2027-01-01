@@ -1,6 +1,8 @@
 // html-to-nodes.js
 // Convert an HTML string into Lexical nodes for a given editor.
 import { $generateNodesFromDOM } from '@lexical/html';
+import { $isTableCellNode } from '@lexical/table';
+import { $createParagraphNode, $isElementNode } from 'lexical';
 
 import { keepCodeLanguages } from './code-language';
 import { markHostStyles } from './mark-host-styles';
@@ -197,6 +199,29 @@ export function parseHtml(html, keepFormatting = false) {
   return dom;
 }
 
+// Lexical gives a cell without content no paragraph. Enter in such a cell adds
+// paragraphs without end, and a paste or a list takes the cell's place (#388).
+function $giveCellsALine(nodes) {
+  for (const node of nodes) {
+    if (!$isElementNode(node)) continue;
+    if ($isTableCellNode(node) && node.isEmpty()) node.append($createParagraphNode());
+    else $giveCellsALine(node.getChildren());
+  }
+}
+
+/**
+ * `$generateNodesFromDOM`, for a document from `parseHtml`.
+ *
+ * @param {import('lexical').LexicalEditor} editor active editor
+ * @param {Document} dom the parsed HTML
+ * @returns {import('lexical').LexicalNode[]} generated nodes
+ */
+export function $domToNodes(editor, dom) {
+  const nodes = $generateNodesFromDOM(editor, dom);
+  $giveCellsALine(nodes);
+  return nodes;
+}
+
 /**
  * Parse an HTML string and convert it to Lexical nodes for the given editor.
  *
@@ -212,5 +237,5 @@ export function parseHtml(html, keepFormatting = false) {
  * @returns {import('lexical').LexicalNode[]} generated nodes
  */
 export function htmlToNodes(editor, html, keepFormatting = false) {
-  return $generateNodesFromDOM(editor, parseHtml(html, keepFormatting));
+  return $domToNodes(editor, parseHtml(html, keepFormatting));
 }
