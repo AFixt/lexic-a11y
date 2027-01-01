@@ -64,6 +64,8 @@ for (const [name, word, target, after] of [
 test('a bold word moves later in its line', async ({ page }) => {
   const from = await placeOf(page, 'bravo');
   await page.mouse.dblclick(from.x, from.y);
+  // The editor learns of the new selection a moment after the browser makes it.
+  await page.waitForTimeout(150);
   await page.keyboard.press('ControlOrMeta+b');
   await expect(page.locator(`${EDITOR} strong`)).toHaveText('bravo');
   await page.waitForTimeout(600);
