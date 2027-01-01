@@ -35,6 +35,7 @@ const otherEngines = [
   'empty-cell.spec.js',
   'empty-list.spec.js',
   'rule-in-selection.spec.js',
+  'list-rule-in-cell.spec.js',
   'insert-beside-rule.spec.js',
   'insert-at-block-start.spec.js',
   'word-before-break.spec.js',
