@@ -18,6 +18,7 @@ import {
   CLICK_COMMAND,
   COMMAND_PRIORITY_CRITICAL,
   COMMAND_PRIORITY_HIGH,
+  COMMAND_PRIORITY_LOW,
   COPY_COMMAND,
   CUT_COMMAND,
   DELETE_LINE_COMMAND,
@@ -28,6 +29,7 @@ import {
   KEY_DELETE_COMMAND,
   KEY_DOWN_COMMAND,
   KEY_ENTER_COMMAND,
+  SELECTION_CHANGE_COMMAND,
 } from 'lexical';
 import { useEffect, useRef } from 'react';
 
@@ -360,6 +362,22 @@ function registerSelectedImageKeys(editor, leftwardRef) {
   };
 }
 
+// Firefox ends a double click on the word before a line break after that text,
+// in the paragraph, and WebKit can end a selection after a table. Lexical then
+// takes the position in the paragraph for one in the text, and types or deletes
+// at the wrong place.
+function $endSelectionInText() {
+  const selection = $getSelection();
+  if (!$isRangeSelection(selection) || selection.isCollapsed()) return false;
+  const end = selection.isBackward() ? selection.anchor : selection.focus;
+  if (end.type !== 'element' || end.offset === 0) return false;
+  const before = end.getNode().getChildAtIndex(end.offset - 1);
+  // A table or another element ends with its last text.
+  const text = $isElementNode(before) ? before.getLastDescendant() : before;
+  if ($isTextNode(text)) end.set(text.getKey(), text.getTextContentSize(), 'text');
+  return false;
+}
+
 /**
  * Put the caret behind an inline decorator that ends a block after a click there.
  * WebKit puts it at the end of the text before the decorator, and so does Firefox
@@ -566,6 +584,12 @@ export function InlineDecoratorTypingPlugin() {
       document.removeEventListener('selectionchange', handleSelectionChange, true);
     };
   }, [editor]);
+
+  useEffect(
+    () =>
+      editor.registerCommand(SELECTION_CHANGE_COMMAND, $endSelectionInText, COMMAND_PRIORITY_LOW),
+    [editor],
+  );
 
   return null;
 }
