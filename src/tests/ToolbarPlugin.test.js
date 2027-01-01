@@ -53,6 +53,9 @@ const mockTextNodes = [
   },
 ];
 
+// Needs real nodes; e2e/upward-insert.spec.js covers it.
+jest.mock('../components/TableKeysPlugin', () => ({ $readyForInsert: jest.fn() }));
+
 const mockSelection = {
   isRange: true,
   isCollapsed: jest.fn(() => false),

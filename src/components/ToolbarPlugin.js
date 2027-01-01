@@ -45,9 +45,9 @@ import { useTranslation } from 'react-i18next';
 import { HEADING_FORMATS, TEXT_FORMATS, useAllowedFormats } from '../utils/allowed-formats';
 import { onDialogKeyDown } from '../utils/dialog-keys';
 import { completeUrl, isSafeUrl, sanitizeUrl } from '../utils/sanitize-url';
-import { $turnForward } from '../utils/turn-forward';
 
 import { $createImageNode } from './ImageNode';
+import { $readyForInsert } from './TableKeysPlugin';
 import { useTooltip } from './Tooltip';
 
 // The node of a kind that this node is, or sits in. A caret in a link, or in a
@@ -213,7 +213,7 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
           alt: imageDecorative ? '' : imageAlt.trim(),
           decorative: imageDecorative,
         });
-        $turnForward($getSelection());
+        $readyForInsert();
         $insertNodes([imageNode]);
       } catch (error) {
         console.error('Error inserting image:', error);
@@ -1849,8 +1849,8 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
                               target: '_blank',
                               rel: 'noreferrer',
                             }).append(text);
-                            $turnForward(selection);
-                            selection.insertNodes([node]);
+                            $readyForInsert();
+                            $getSelection().insertNodes([node]);
                             return;
                           }
                           editor.dispatchCommand(TOGGLE_LINK_COMMAND, link);
