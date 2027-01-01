@@ -218,7 +218,7 @@ export default function App() {
 | `onContentChange`      | `(content: string) => void`                                    | —        | Called on every edit with the serialized content, in the format chosen by `outputFormat`; not when only the caret or the selection moves. The first call comes when `initialValue` is loaded, before any edit. React 18's StrictMode, in development only, adds a call with `<p><br></p>` before it. |
 | `outputFormat`         | `'html' \| 'markdown'`                                         | `'html'` | Format passed to `onContentChange`: cleaned HTML or Markdown. Images and horizontal rules are omitted from Markdown output; the text of table cells is written cell by cell.                                                                                                                         |
 | `onImageUpload`        | `(file: File) => Promise<string>`                              | —        | Optional. When provided, the Insert Image dialog gains a drag-and-drop zone and file picker; the handler receives the chosen `File` and must resolve to the URL to embed.                                                                                                                            |
-| `initialValue`         | `string`                                                       | —        | Optional trusted HTML used to seed the editor once, on mount (e.g. a saved draft or template). Images, tables, and code blocks are preserved. Later changes to this prop are ignored so user edits are never clobbered.                                                                              |
+| `initialValue`         | `string`                                                       | —        | Optional trusted HTML used to seed the editor once, on mount (e.g. a saved draft or template). Images, tables, and code blocks are preserved. A value that arrives later loads only while the editor is still empty, and later changes are ignored, so user edits are never clobbered.               |
 | `showOutline`          | `boolean`                                                      | `false`  | Whether to render the Document Outline panel below the editing surface. Off by default, which suits short-form embedded fields (a reply box, a ticket description). Pass `true` for long-form authoring.                                                                                             |
 | `accessibilityChecker` | `(request: { html: string }) => Promise<AccessibilityIssue[]>` | —        | Optional. Adds an Accessibility check panel that sends the content to this function and shows the issues in context. See [Accessibility checking](#accessibility-checking-with-honu-engine).                                                                                                         |
 | `allowedFormats`       | `EditorFormat[]`                                               | all      | Optional. Limits the toolbar, keyboard shortcuts and Markdown shortcuts to these formats. Omit it for every format. See [Limiting the formatting](#limiting-the-formatting).                                                                                                                         |
@@ -482,7 +482,11 @@ legible. If you redefine the variables, re-check those pairings for your values.
   change it in source (or fork) to rename the classes.
 - **Custom Styling**: Customize colors, fonts, and spacing by overriding the CSS
   classes from `dist/styles.css` (built from `src/styles/Editor.css`) to match
-  your project's design guidelines.
+  your project's design guidelines. In the editing area, headings, paragraphs,
+  lists, quotes, rules and images keep the browser's own look even where your
+  page resets it (Tailwind does). So font size, spacing and list markers that
+  you set for plain `h2` or `ul` do not reach them; those for `.editor-input h2`
+  do.
 
 ### Extending the Editor
 

@@ -594,3 +594,15 @@ test('typing at the end of loaded bold text stays bold', async ({ page }) => {
 
   await expect(editor.locator('strong')).toHaveText('bolder');
 });
+
+// The headings of the outline sit directly under each other (WCAG 2.5.8, #367).
+test('each heading of the outline is at least 24 pixels high', async ({ page }) => {
+  await page.goto(`/?seed=${encodeURIComponent('<h1>One</h1><h2>Two</h2>')}`);
+
+  for (const name of [/One/, /Two/]) {
+    const heading = page.getByRole('button', { name });
+    await expect(heading).toBeVisible();
+    const box = await heading.boundingBox();
+    expect(box.height).toBeGreaterThanOrEqual(24);
+  }
+});

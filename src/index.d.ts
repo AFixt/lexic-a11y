@@ -68,8 +68,8 @@ export interface EditorProps {
   /**
    * Optional trusted HTML used to seed the editor once, on mount (e.g. a saved
    * draft or a pre-filled template). Images, tables, and code blocks are
-   * preserved. Later changes to this prop are ignored so user edits are never
-   * clobbered.
+   * preserved. A value that arrives later loads only while the editor is still
+   * empty, and later changes are ignored, so user edits are never clobbered.
    * A code block's language (`data-highlight-language` on `<pre>`, or a
    * `language-*` class on its `<code>`) is kept in the HTML output.
    * A name is 1 to 40 ASCII letters, digits or `_ # + . -`. Any other name is
