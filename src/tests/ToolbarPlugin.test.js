@@ -1381,6 +1381,22 @@ describe('ToolbarPlugin allowedFormats', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
 
+  it('closes the help with its own key when another script is typed', () => {
+    const toggle = jest.fn();
+    renderWithI18n(
+      <div className="lexical-accessible-editor">
+        <ToolbarPlugin showDocs setShowDocs={toggle} />
+        <div className="editor-docs-content">
+          <button type="button">in the help</button>
+        </div>
+      </div>,
+    );
+
+    fireEvent.keyDown(screen.getByText('in the help'), { key: 'в', code: 'KeyD', ctrlKey: true });
+
+    expect(toggle).toHaveBeenCalled();
+  });
+
   it('leaves a character typed with AltGr alone', () => {
     renderToolbar(['h1']);
 

@@ -550,16 +550,16 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
         toolbar?.closest('.lexical-accessible-editor'),
       ];
       if (!inside.some((element) => element?.contains(from))) return;
-      // Behind an open dialog the document stays as it is. In the help, its own
-      // key still closes it.
-      if (from.closest?.('.link-dialog')) return;
-      if (from.closest?.('.editor-docs-content') && e.key.toLowerCase() !== 'd') return;
-
       // With Shift or Option, a digit key sends another character ('*' for 8, '¡'
       // for 1), so digits are read from the key itself. So are letters when the
       // keyboard types another script, such as Cyrillic.
       const pressed = e.key > '~' ? /^(?:Digit|Key)(.)$/ : /^Digit(\d)$/;
       const key = (pressed.exec(e.code)?.[1] ?? e.key).toLowerCase();
+
+      // Behind an open dialog the document stays as it is. In the help, its own
+      // key still closes it.
+      if (from.closest?.('.link-dialog')) return;
+      if (from.closest?.('.editor-docs-content') && key !== 'd') return;
 
       // Basic formatting shortcuts.
       // NOTE: Ctrl/Cmd+B, +I, and +U are intentionally NOT handled here —
