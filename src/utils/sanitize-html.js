@@ -17,6 +17,7 @@ const ALLOWED_TAGS = new Set([
   'BLOCKQUOTE',
   'A',
   'BR',
+  'HR',
   'B',
   'STRONG',
   'I',

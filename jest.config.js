@@ -14,7 +14,9 @@ module.exports = {
   },
   // The @afixt packages (and their uuid dependency) ship ESM only —
   // let babel-jest transpile them
-  transformIgnorePatterns: ['/node_modules/(?!(@afixt/|uuid/))'],
+  transformIgnorePatterns: [
+    '/node_modules/(?!(?:.*/node_modules/)?(@afixt/|uuid/|@puppeteer/|parse5/|entities/))',
+  ],
   collectCoverage: true,
   coverageReporters: ['text', 'lcov'],
   coverageDirectory: 'coverage',

@@ -32,6 +32,7 @@ import { onDialogKeyDown } from '../utils/dialog-keys';
 import { HostStyleImport, keptAttributes } from '../utils/host-formatting';
 import { keptCellStyle } from '../utils/mark-host-styles';
 import { MARKDOWN_EXPORT } from '../utils/markdown-transformers';
+import { markRowHeaders, nestLists } from '../utils/output-structure';
 import { isSafeUrl } from '../utils/sanitize-url';
 
 import { AccessibilityCheckPlugin } from './AccessibilityCheckPlugin';
@@ -106,45 +107,6 @@ const editorConfig = {
 };
 
 /**
- * A header cell beside data cells heads its row. In the first row it heads its
- * column when any header cell there has a data cell directly below it.
- *
- * @param {HTMLTableCellElement} cell a <th>
- * @returns {boolean} whether the cell heads its row
- */
-function isRowHeader(cell) {
-  const row = cell.parentElement;
-  if (!row.querySelector(':scope > td')) return false;
-  const [first, second] = cell.closest('table').rows;
-  if (row !== first) return true;
-  // A cell that spans rows has itself below it.
-  return ![...row.cells].some(
-    ({ localName, rowSpan, cellIndex }) =>
-      localName === 'th' && rowSpan === 1 && second?.cells.item(cellIndex)?.localName === 'td',
-  );
-}
-
-/**
- * Lexical puts a nested list in a list item of its own, which assistive
- * technology announces as one more item, with no text, and unrelated to the item
- * above. Move such a list into that item. It stays where it is when there is no
- * item above, or one with no content of its own.
- *
- * @param {HTMLElement} body parsed content
- */
-function nestLists(body) {
-  const onlyLists = (item) =>
-    [...item.childNodes].every(({ nodeName }) => /^[OU]L$/.test(nodeName));
-  for (const item of body.querySelectorAll('li')) {
-    const above = item.previousElementSibling;
-    if (above && !onlyLists(above) && item.hasChildNodes() && onlyLists(item)) {
-      above.append(...item.childNodes);
-      item.remove();
-    }
-  }
-}
-
-/**
  * Drop every class attribute and mark the row header cells. Done on parsed
  * elements, never by pattern over the string: `class="..."` in the text is the
  * author's content.
@@ -155,9 +117,7 @@ function nestLists(body) {
 function withoutClasses(html) {
   const { body } = new DOMParser().parseFromString(html, 'text/html');
   for (const element of body.querySelectorAll('[class]')) element.removeAttribute('class');
-  for (const cell of body.querySelectorAll('th:not([scope])')) {
-    if (isRowHeader(cell)) cell.setAttribute('scope', 'row');
-  }
+  markRowHeaders(body);
   nestLists(body);
   return body.innerHTML;
 }
