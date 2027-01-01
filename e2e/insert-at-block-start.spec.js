@@ -20,6 +20,20 @@ const shapeOf = (page) =>
     return root.__lexicalEditor.getEditorState().toJSON().root.children.map(shape).join(' ');
   });
 
+// Lexical learns of a new caret a moment after the browser: wait until it has.
+const caretKnownAtStart = (page) =>
+  expect
+    .poll(() =>
+      page.locator(EDITOR).evaluate((root) => {
+        const editor = root.__lexicalEditor;
+        const selection = editor.getEditorState()._selection;
+        if (!selection?.isCollapsed?.()) return null;
+        const { key, offset } = selection.anchor;
+        return `${editor.getElementByKey(key)?.textContent} ${offset}`;
+      }),
+    )
+    .toBe('Title 0');
+
 async function open(page, html) {
   await page.goto(`/?seed=${encodeURIComponent(html)}`);
   await expect(page.locator(EDITOR)).toContainText('Title');
@@ -60,6 +74,7 @@ for (const [name, html, tag, target] of TARGETS) {
     await open(page, html);
     await page.locator(`${EDITOR} ${tag}`).click();
     await page.keyboard.press('Home');
+    await caretKnownAtStart(page);
     await paste(page, BLOCKS);
 
     await expect.poll(() => shapeOf(page)).toBe(`${PASTED} ${target}`);
@@ -82,6 +97,13 @@ for (const [name, html, tag, target] of TARGETS) {
       const to = root.querySelector('li span').firstChild;
       window.getSelection().setBaseAndExtent(from, 0, to, to.length);
     });
+    await expect
+      .poll(() =>
+        editor.evaluate(
+          (root) => root.__lexicalEditor.getEditorState()._selection?.isCollapsed?.() ?? true,
+        ),
+      )
+      .toBe(false);
     const from = await editor.locator('li').boundingBox();
     const to = await editor.locator(tag).evaluate((block) => {
       const range = document.createRange();
@@ -106,6 +128,7 @@ test('a paste at the start of a paragraph in a quote stays in the quote', async 
   await open(page, '<blockquote><p>Title</p><p>two</p></blockquote>');
   await page.locator(`${EDITOR} blockquote p`, { hasText: 'Title' }).click();
   await page.keyboard.press('Home');
+  await caretKnownAtStart(page);
   await paste(page, BLOCKS);
 
   await expect.poll(() => shapeOf(page)).toMatch(/^quote\[.*\*bold\*.*item.*Title.*two.*\]$/);
