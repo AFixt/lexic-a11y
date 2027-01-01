@@ -24,6 +24,7 @@ const otherEngines = [
   'visible-focus.spec.js',
   'cell-formatting.spec.js',
   'first-tab.spec.js',
+  'host-dialog.spec.js',
   'format-controls.spec.js',
 ];
 
