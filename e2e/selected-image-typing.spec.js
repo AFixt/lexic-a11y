@@ -274,3 +274,33 @@ test('typing after Home in front of an image lands before the image', async ({ p
     )
     .toBe('QR<img>t');
 });
+
+// The same for a rule, with the keys that go to the end of the text (#354).
+for (const [name, html, key, order] of [
+  ['Ctrl+Home with a rule first', '<hr><p>t</p>', 'ControlOrMeta+Home', ['Q', 'HR', 't']],
+  ['Ctrl+End with a rule last', '<p>t</p><hr>', 'ControlOrMeta+End', ['t', 'HR', 'Q']],
+]) {
+  test(`typing after ${name} is kept, beside the rule`, async ({ page }) => {
+    await page.goto(`/?seed=${encodeURIComponent(html)}`);
+    const editor = page.locator('.editor-input');
+    await expect(editor.locator('hr')).toBeVisible();
+
+    await editor.locator('p', { hasText: 't' }).click();
+    await page.waitForTimeout(100);
+    await page.keyboard.press(key);
+    await page.waitForTimeout(100);
+    await page.keyboard.type('Q');
+
+    await expect
+      .poll(() =>
+        editor.evaluate((root) =>
+          [...root.children]
+            .map((block) =>
+              block.querySelector('hr') || block.nodeName === 'HR' ? 'HR' : block.textContent,
+            )
+            .filter(Boolean),
+        ),
+      )
+      .toEqual(order);
+  });
+}

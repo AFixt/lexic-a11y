@@ -438,20 +438,28 @@ export function InlineDecoratorTypingPlugin() {
       }
     };
 
-    // Home in front of an image puts Firefox's caret inside the image. Lexical
-    // has no such place and drops the selection, and typing is lost. Move the
-    // caret before the image, ahead of Lexical's own listener.
+    // Home, End and the Page keys can put the caret inside an image or a rule,
+    // in Firefox mostly. Lexical has no such place and drops the selection, and
+    // typing is lost. Move the caret beside it, ahead of Lexical's own listener.
+    let forward = false;
+    const offDirection = editor.registerCommand(
+      KEY_DOWN_COMMAND,
+      ({ key }) => {
+        forward = key === 'End' || key === 'PageDown';
+        return false;
+      },
+      COMMAND_PRIORITY_CRITICAL,
+    );
     const handleSelectionChange = () => {
       const root = editor.getRootElement();
       const { anchorNode, isCollapsed } = window.getSelection();
       if (!isCollapsed || !root || document.activeElement !== root) return;
-      // On the wrapper of the image, or in the image: Firefox does either.
       const element = anchorNode instanceof Element ? anchorNode : anchorNode?.parentElement;
       const host = element?.closest('[data-lexical-decorator]');
-      if (!host || host.parentNode === root || !root.contains(host)) return;
-      window
-        .getSelection()
-        .collapse(host.parentNode, [...host.parentNode.childNodes].indexOf(host));
+      if (!host || !root.contains(host)) return;
+      const { parentNode } = host;
+      const index = [...parentNode.childNodes].indexOf(host);
+      window.getSelection().collapse(parentNode, forward ? index + 1 : index);
     };
     document.addEventListener('selectionchange', handleSelectionChange, true);
 
@@ -473,6 +481,7 @@ export function InlineDecoratorTypingPlugin() {
       offRight();
       offKeys();
       offRoot();
+      offDirection();
       document.removeEventListener('selectionchange', handleSelectionChange, true);
     };
   }, [editor]);
