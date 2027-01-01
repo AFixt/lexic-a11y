@@ -1,6 +1,7 @@
 // InlineDecoratorTypingPlugin.js
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import { $moveCharacter, $shouldOverrideDefaultCharacterSelection } from '@lexical/selection';
+import { mergeRegister } from '@lexical/utils';
 import {
   $createNodeSelection,
   $createParagraphNode,
@@ -362,6 +363,26 @@ function registerSelectedImageKeys(editor, leftwardRef) {
   };
 }
 
+// While Lexical shows its own caret beside a rule, anywhere, it takes 1 off the
+// offset of a caret between elements: the start of the content becomes -1, and an
+// insert there replaces all of it (#413). Put the browser's offset back.
+function $keepElementOffset(editor) {
+  const selection = $getSelection();
+  const cursor = editor.getRootElement()?.querySelector('[data-lexical-cursor]');
+  if (!cursor || !$isRangeSelection(selection)) return false;
+  const dom = window.getSelection();
+  for (const [point, node, offset] of [
+    [selection.anchor, dom.anchorNode, dom.anchorOffset],
+    [selection.focus, dom.focusNode, dom.focusOffset],
+  ]) {
+    if (point.type !== 'element' || node !== editor.getElementByKey(point.key)) continue;
+    // Behind that caret in the same element, the 1 is rightly off.
+    const isBehind = [...node.childNodes].slice(0, offset).includes(cursor);
+    if (!isBehind && point.offset === offset - 1) point.set(point.key, offset, 'element');
+  }
+  return false;
+}
+
 // Firefox ends a double click on the word before a line break after that text,
 // in the paragraph, and WebKit can end a selection after a table. Lexical then
 // takes the position in the paragraph for one in the text, and types or deletes
@@ -587,7 +608,15 @@ export function InlineDecoratorTypingPlugin() {
 
   useEffect(
     () =>
-      editor.registerCommand(SELECTION_CHANGE_COMMAND, $endSelectionInText, COMMAND_PRIORITY_LOW),
+      mergeRegister(
+        // First, so that the other listeners get the offset as it is.
+        editor.registerCommand(
+          SELECTION_CHANGE_COMMAND,
+          () => $keepElementOffset(editor),
+          COMMAND_PRIORITY_CRITICAL,
+        ),
+        editor.registerCommand(SELECTION_CHANGE_COMMAND, $endSelectionInText, COMMAND_PRIORITY_LOW),
+      ),
     [editor],
   );
 

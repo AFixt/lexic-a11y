@@ -1,8 +1,9 @@
 // html-to-nodes.js
 // Convert an HTML string into Lexical nodes for a given editor.
 import { $generateNodesFromDOM } from '@lexical/html';
+import { $isListItemNode, $isListNode } from '@lexical/list';
 import { $isTableCellNode } from '@lexical/table';
-import { $createParagraphNode, $isElementNode } from 'lexical';
+import { $createParagraphNode, $isDecoratorNode, $isElementNode, $isParagraphNode } from 'lexical';
 
 import { keepCodeLanguages } from './code-language';
 import { markHostStyles } from './mark-host-styles';
@@ -199,14 +200,32 @@ export function parseHtml(html, keepFormatting = false) {
   return dom;
 }
 
-// Lexical gives a cell without content no paragraph. Enter in such a cell adds
-// paragraphs without end, and a paste or a list takes the cell's place (#388).
-function $giveCellsALine(nodes) {
-  for (const node of nodes) {
-    if (!$isElementNode(node)) continue;
-    if ($isTableCellNode(node) && node.isEmpty()) node.append($createParagraphNode());
-    else $giveCellsALine(node.getChildren());
+const $isBlockDecorator = (node) => $isDecoratorNode(node) && !node.isInline();
+
+// Lexical gives a cell without content no paragraph, and puts a rule in a cell
+// into one. The rule gets its place, and the cell a line.
+function $mendCell(cell) {
+  for (const line of cell.getChildren()) {
+    if (!$isParagraphNode(line) || line.isEmpty()) continue;
+    if (!line.getChildren().every($isBlockDecorator)) continue;
+    for (const rule of line.getChildren()) line.insertBefore(rule);
+    line.remove();
   }
+  if (cell.getChildren().every($isBlockDecorator)) cell.append($createParagraphNode());
+}
+
+// Mends the node and what is in it, and says whether it is left over: a list
+// without items, or an item that held nothing but one. Enter in such a list, in
+// an empty cell or beside a rule in a paragraph adds paragraphs without end
+// (#388, #390).
+function $isLeftOver(node) {
+  if (!$isElementNode(node)) return false;
+  const hadContent = !node.isEmpty();
+  for (const child of node.getChildren()) {
+    if ($isLeftOver(child)) child.remove();
+  }
+  if ($isTableCellNode(node)) $mendCell(node);
+  return node.isEmpty() && ($isListNode(node) || (hadContent && $isListItemNode(node)));
 }
 
 /**
@@ -217,9 +236,7 @@ function $giveCellsALine(nodes) {
  * @returns {import('lexical').LexicalNode[]} generated nodes
  */
 export function $domToNodes(editor, dom) {
-  const nodes = $generateNodesFromDOM(editor, dom);
-  $giveCellsALine(nodes);
-  return nodes;
+  return $generateNodesFromDOM(editor, dom).filter((node) => !$isLeftOver(node));
 }
 
 /**

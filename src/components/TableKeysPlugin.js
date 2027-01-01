@@ -1,6 +1,10 @@
 // TableKeysPlugin.js — Lexical 0.12 leaves no caret behind a table cell
 // selection, so typed text was lost or landed outside the table (#250).
-import { $isListItemNode } from '@lexical/list';
+import {
+  $isListItemNode,
+  INSERT_ORDERED_LIST_COMMAND,
+  INSERT_UNORDERED_LIST_COMMAND,
+} from '@lexical/list';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import {
   $getTableCellNodeFromLexicalNode,
@@ -25,6 +29,7 @@ import {
   DELETE_LINE_COMMAND,
   DELETE_WORD_COMMAND,
   INSERT_LINE_BREAK_COMMAND,
+  INSERT_PARAGRAPH_COMMAND,
   KEY_BACKSPACE_COMMAND,
   KEY_DELETE_COMMAND,
   KEY_DOWN_COMMAND,
@@ -34,6 +39,7 @@ import {
 } from 'lexical';
 import { useEffect } from 'react';
 
+import { $addCaretLine, $addLineAtCaret } from '../utils/caret-line';
 import { $turnForward } from '../utils/turn-forward';
 
 // Put a caret in a cell, and take the table's own highlight away. Lexical's
@@ -347,7 +353,11 @@ export function TableKeysPlugin() {
 
     const unregister = [
       [KEY_TAB_COMMAND, onTab],
-      [INSERT_LINE_BREAK_COMMAND, onLineBreak],
+      // The new line is the break that was asked for.
+      [INSERT_LINE_BREAK_COMMAND, (arg) => $addCaretLine($getSelection()) || onLineBreak(arg)],
+      [INSERT_PARAGRAPH_COMMAND, () => $addCaretLine($getSelection())],
+      [INSERT_UNORDERED_LIST_COMMAND, $addLineAtCaret],
+      [INSERT_ORDERED_LIST_COMMAND, $addLineAtCaret],
       [SELECTION_CHANGE_COMMAND, onSelectionChange],
       [COPY_COMMAND, onCopy],
       [CUT_COMMAND, onCut],
