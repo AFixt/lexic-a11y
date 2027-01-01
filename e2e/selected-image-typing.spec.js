@@ -275,31 +275,50 @@ test('typing after Home in front of an image lands before the image', async ({ p
     .toBe('QR<img>t');
 });
 
-// The same for a rule, with the keys that go to the end of the text (#354).
-for (const [name, html, key, order] of [
-  ['Ctrl+Home with a rule first', '<hr><p>t</p>', 'ControlOrMeta+Home', ['Q', 'HR', 't']],
-  ['Ctrl+End with a rule last', '<p>t</p><hr>', 'ControlOrMeta+End', ['t', 'HR', 'Q']],
+// The same for rules and tables, and for the arrow keys, which also took the
+// caret out of the editor altogether (#354).
+const PIXEL = 'data:image/gif;base64,R0lGODlhAQABAIAAAP8AAAAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==';
+const IMAGE_LINE = `<p><img src="${PIXEL}" alt="pic" width="20" height="20"></p>`;
+const TABLE = '<table><tbody><tr><td>c1</td></tr></tbody></table>';
+
+for (const [name, html, keys, order] of [
+  ['Ctrl+Home with a rule first', '<hr><p>mid</p>', ['ControlOrMeta+Home'], ['Q', 'HR', 'mid']],
+  ['Ctrl+End with a rule last', '<p>mid</p><hr>', ['ControlOrMeta+End'], ['mid', 'HR', 'Q']],
+  ['Arrow Up to a rule', '<hr><p>mid</p>', ['ArrowUp', 'ArrowUp'], ['Q', 'HR', 'mid']],
+  ['Arrow Up past a table', `${TABLE}<p>mid</p>`, Array(4).fill('ArrowUp'), ['Q', 'c1', 'mid']],
+  ['Arrow Up to an image', `${IMAGE_LINE}<p>mid</p>`, ['ArrowUp', 'ArrowUp'], ['Q<img>', 'mid']],
+  [
+    'Arrow Down to an image',
+    `<p>mid</p>${IMAGE_LINE}`,
+    ['ArrowDown', 'ArrowDown'],
+    ['mid', '<img>Q'],
+  ],
 ]) {
-  test(`typing after ${name} is kept, beside the rule`, async ({ page }) => {
+  test(`typing after ${name} is kept`, async ({ page }) => {
     await page.goto(`/?seed=${encodeURIComponent(html)}`);
     const editor = page.locator('.editor-input');
-    await expect(editor.locator('hr')).toBeVisible();
+    await expect(editor).toContainText('mid');
 
-    await editor.locator('p', { hasText: 't' }).click();
+    await editor.getByText('mid', { exact: true }).click({ delay: 80 });
     await page.waitForTimeout(100);
-    await page.keyboard.press(key);
-    await page.waitForTimeout(100);
+    for (const key of keys) {
+      await page.keyboard.press(key);
+      await page.waitForTimeout(100);
+    }
     await page.keyboard.type('Q');
 
+    // The blocks of the editor, with their images and rules.
     await expect
       .poll(() =>
-        editor.evaluate((root) =>
-          [...root.children]
-            .map((block) =>
-              block.querySelector('hr') || block.nodeName === 'HR' ? 'HR' : block.textContent,
-            )
-            .filter(Boolean),
-        ),
+        editor.evaluate((root) => {
+          const walk = (node) => {
+            if (node.nodeType === Node.TEXT_NODE) return node.textContent;
+            if (node.nodeName === 'IMG') return '<img>';
+            if (node.nodeName === 'HR') return 'HR';
+            return [...node.childNodes].map(walk).join('');
+          };
+          return [...root.children].map(walk).filter(Boolean);
+        }),
       )
       .toEqual(order);
   });

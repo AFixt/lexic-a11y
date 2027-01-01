@@ -438,28 +438,35 @@ export function InlineDecoratorTypingPlugin() {
       }
     };
 
-    // Home, End and the Page keys can put the caret inside an image or a rule,
-    // in Firefox mostly. Lexical has no such place and drops the selection, and
-    // typing is lost. Move the caret beside it, ahead of Lexical's own listener.
-    let forward = false;
-    const offDirection = editor.registerCommand(
+    // The keys that move the caret can put it inside an image or a rule, or, past
+    // a rule or a table at the edge, into the text of the host page while the
+    // editor keeps the focus. Lexical drops or keeps its selection then, and
+    // typing is lost. Put the caret back, ahead of Lexical's own listener.
+    let lastKey = '';
+    const offLastKey = editor.registerCommand(
       KEY_DOWN_COMMAND,
       ({ key }) => {
-        forward = key === 'End' || key === 'PageDown';
+        lastKey = key;
         return false;
       },
       COMMAND_PRIORITY_CRITICAL,
     );
     const handleSelectionChange = () => {
       const root = editor.getRootElement();
-      const { anchorNode, isCollapsed } = window.getSelection();
-      if (!isCollapsed || !root || document.activeElement !== root) return;
-      const element = anchorNode instanceof Element ? anchorNode : anchorNode?.parentElement;
-      const host = element?.closest('[data-lexical-decorator]');
+      const selection = window.getSelection();
+      const { anchorNode } = selection;
+      if (!anchorNode || !selection.isCollapsed || document.activeElement !== root) return;
+      const forward = /^(ArrowDown|ArrowRight|End|PageDown)$/.test(lastKey);
+      if (!root.contains(anchorNode)) {
+        if (forward) selection.collapse(root, root.childNodes.length);
+        else if (/^(ArrowUp|ArrowLeft|Home|PageUp)$/.test(lastKey)) selection.collapse(root, 0);
+        return;
+      }
+      const element = anchorNode instanceof Element ? anchorNode : anchorNode.parentElement;
+      const host = element.closest('[data-lexical-decorator]');
       if (!host || !root.contains(host)) return;
-      const { parentNode } = host;
-      const index = [...parentNode.childNodes].indexOf(host);
-      window.getSelection().collapse(parentNode, forward ? index + 1 : index);
+      const index = [...host.parentNode.childNodes].indexOf(host);
+      selection.collapse(host.parentNode, forward ? index + 1 : index);
     };
     document.addEventListener('selectionchange', handleSelectionChange, true);
 
@@ -481,7 +488,7 @@ export function InlineDecoratorTypingPlugin() {
       offRight();
       offKeys();
       offRoot();
-      offDirection();
+      offLastKey();
       document.removeEventListener('selectionchange', handleSelectionChange, true);
     };
   }, [editor]);
