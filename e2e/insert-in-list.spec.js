@@ -97,3 +97,26 @@ test('dragged content keeps its order', async ({ page }) => {
 
   await expect.poll(() => textOf(page)).toBe('sepdstaabbcczz');
 });
+
+// A cell or a heading in an item takes the blocks itself: a list stays whole.
+for (const [name, block, tag] of [
+  ['a table cell', '<table><tbody><tr><td>dst</td></tr></tbody></table>', 'td'],
+  ['a heading', '<h2>dst</h2>', 'h2'],
+]) {
+  test(`a numbered list pasted into ${name} in an item stays one list`, async ({ page }) => {
+    await open(page, `<ul><li>${block}</li><li>zz</li></ul>`);
+    await page.locator(`${EDITOR} ${tag}`).click();
+    await page.keyboard.press('End');
+    await page.locator(EDITOR).evaluate((editor) => {
+      const data = new DataTransfer();
+      data.setData('text/html', '<ol><li>aa</li><li>bb</li></ol>');
+      data.setData('text/plain', 'x');
+      const event = new ClipboardEvent('paste', { bubbles: true, cancelable: true });
+      Object.defineProperty(event, 'clipboardData', { value: data });
+      editor.dispatchEvent(event);
+    });
+
+    await expect(page.locator(`${EDITOR} ol`)).toHaveCount(1);
+    await expect(page.locator(`${EDITOR} ol > li`)).toHaveText(['aa', 'bb']);
+  });
+}
