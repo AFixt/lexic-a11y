@@ -15,7 +15,7 @@ import {
 import { useEffect, useRef } from 'react';
 
 import { htmlToNodes } from '../utils/html-to-nodes';
-import { $splitListsForInsert } from '../utils/insert-in-list';
+import { $prepareInsert } from '../utils/insert-in-list';
 import { sanitizePastedHtml } from '../utils/sanitize-html';
 
 // Marks a drag that starts in this editor, so moving its own content is left to
@@ -45,7 +45,7 @@ function $insertSanitized(editor, html, text) {
     const nodes = htmlToNodes(editor, sanitizePastedHtml(html));
     const selection = $getSelection();
     if ($isRangeSelection(selection)) {
-      $splitListsForInsert(selection, nodes);
+      $prepareInsert(selection, nodes);
       selection.insertNodes(nodes);
     }
   } catch (error) {
@@ -137,7 +137,7 @@ function $dropSelection(editor, range, copy) {
   const insert = () => {
     $setSelection(target);
     if (nodes) {
-      $splitListsForInsert(target, nodes);
+      $prepareInsert(target, nodes);
       target.insertNodes(nodes);
     } else target.insertRawText(text);
     return $getSelection().clone();
@@ -329,7 +329,7 @@ export function PastePlugin() {
       editor.registerCommand(
         SELECTION_INSERT_CLIPBOARD_NODES_COMMAND,
         ({ nodes, selection }) => {
-          if ($isRangeSelection(selection)) $splitListsForInsert(selection, nodes);
+          if ($isRangeSelection(selection)) $prepareInsert(selection, nodes);
           return false;
         },
         COMMAND_PRIORITY_HIGH,
