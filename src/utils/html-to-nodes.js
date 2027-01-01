@@ -7,7 +7,7 @@ import { markHostStyles } from './mark-host-styles';
 
 // Blocks Lexical has no node for: their text joins what is around it.
 const PLAIN_BLOCK =
-  'div,dl,dt,dd,section,article,header,footer,nav,aside,main,figure,figcaption,address,fieldset,form,details,summary';
+  'div,dl,dt,dd,section,article,header,footer,nav,aside,main,figure,figcaption,address,fieldset,form,details,summary,legend';
 const BLOCK = `${PLAIN_BLOCK},p,h1,h2,h3,h4,h5,h6,blockquote,ul,ol`;
 const INLINE = 'a,span,b,strong,i,em,u,s,code,sub,sup,mark,img';
 // Inline tags that Lexical 0.12 takes for blocks, and then drops the spaces
@@ -47,6 +47,32 @@ function breakInItem(block) {
   const joins = (other) => other && !/^(BR|UL|OL)$/.test(other.nodeName);
   if (joins(before)) block.before(br());
   if (joins(after)) block.after(br());
+}
+
+// A link cannot hold blocks: their words join, or paragraphs land inside the
+// link. Put the link around the text of each block instead, so that a heading
+// in a linked card stays a heading (#252).
+const HOLDS_TEXT = `${BLOCK},li,table,thead,tbody,tfoot,tr,td,th,caption,pre,hr`;
+function linkInBlocks(link) {
+  if (!link.querySelector(HOLDS_TEXT) || link.closest('pre')) return;
+  const wrap = (parent) => {
+    let run = null;
+    for (const node of [...parent.childNodes]) {
+      const element = node.nodeType === 1;
+      if (element && (node.matches(HOLDS_TEXT) || node.querySelector(HOLDS_TEXT))) {
+        run = null;
+        wrap(node);
+      } else if (run) {
+        run.append(node);
+      } else if (element || (node.nodeType === 3 && node.data.trim())) {
+        run = link.cloneNode(false);
+        node.before(run);
+        run.append(node);
+      }
+    }
+  };
+  wrap(link);
+  link.replaceWith(...link.childNodes);
 }
 
 // Elsewhere, an unknown block with only text in it becomes a paragraph.
@@ -107,9 +133,10 @@ function wrapInline(cell) {
 // Keep apart what the HTML shows apart (#247).
 function keepApart(dom) {
   markInline(dom);
+  for (const link of dom.body.querySelectorAll('a')) linkInBlocks(link);
   for (const cell of dom.body.querySelectorAll('td,th')) wrapInline(cell);
-  for (const block of dom.body.querySelectorAll(BLOCK)) {
-    if (block.closest('pre')) continue;
+  for (const block of dom.body.querySelectorAll(`${BLOCK},pre`)) {
+    if (block.parentElement.closest('pre')) continue;
     if (block.parentElement.closest('li,td,th')?.localName === 'li') breakInItem(block);
     else if (block.matches(PLAIN_BLOCK)) toParagraph(block);
   }
