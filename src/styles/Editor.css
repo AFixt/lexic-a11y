@@ -184,6 +184,17 @@
   font-size: 16px;
 }
 
+/* The look the browser gives these, which a CSS reset of the host page takes
+   away: without it a list or a heading looks like a paragraph. A host can still
+   style them with `.editor-input h2` and the like. */
+.editor-input :where(h1, h2, h3, h4, h5, h6, p, ul, ol, li, blockquote, hr, img) {
+  display: revert;
+  margin: revert;
+  padding: revert;
+  font-size: revert;
+  list-style: revert;
+}
+
 /* Links in content use the theme's link colour; the UA default (#0000ee)
    is 2.0:1 on the dark theme's background. */
 .editor-input a {

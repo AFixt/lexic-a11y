@@ -483,7 +483,10 @@ legible. If you redefine the variables, re-check those pairings for your values.
   change it in source (or fork) to rename the classes.
 - **Custom Styling**: Customize colors, fonts, and spacing by overriding the CSS
   classes from `dist/styles.css` (built from `src/styles/Editor.css`) to match
-  your project's design guidelines.
+  your project's design guidelines. In the editing area, headings, paragraphs,
+  lists, quotes, rules and images keep the browser's own look even where your
+  page resets it (Tailwind does). So your rules for plain `h2` or `ul` do not
+  reach them; `.editor-input h2` does.
 
 ### Extending the Editor
 
