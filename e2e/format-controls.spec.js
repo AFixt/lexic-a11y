@@ -75,3 +75,23 @@ for (const [name, control, value] of [
     await expectReadableText(page, `${EDITOR} span[style]`);
   });
 }
+
+// The caret of loaded content is at its end, so focus there moves nothing (#348).
+test('Tab into loaded text reads its alignment and indent', async ({ page }) => {
+  const html = '<p style="text-align: center;">loaded</p>';
+  await page.goto(
+    `/?formats=textColor,highlightColor,align,indent&seed=${encodeURIComponent(html)}`,
+  );
+  const editor = page.locator(EDITOR);
+  await expect(editor).toHaveText('loaded');
+  for (let i = 0; i < 40; i += 1) {
+    await page.keyboard.press('Tab');
+    if (await editor.evaluate((el) => el === document.activeElement)) break;
+  }
+  await expect(editor).toBeFocused();
+
+  const alignment = page.getByRole('combobox', { name: 'Alignment' });
+  await expect(alignment).toBeEnabled();
+  await expect(alignment).toHaveValue('center');
+  await expect(page.getByRole('button', { name: 'Increase indent' })).toBeEnabled();
+});

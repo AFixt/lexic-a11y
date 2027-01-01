@@ -1,7 +1,7 @@
 // InitialContentPlugin.js
 import { $generateNodesFromDOM } from '@lexical/html';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
-import { $getRoot, $getSelection, $isRangeSelection, $isTextNode } from 'lexical';
+import { $getRoot, $getSelection, $isParagraphNode, $isRangeSelection, $isTextNode } from 'lexical';
 import { useEffect, useRef } from 'react';
 
 import { parseHtml } from '../utils/html-to-nodes';
@@ -35,6 +35,14 @@ export function InitialContentPlugin({ html, keepFormatting }) {
     editor.update(
       () => {
         const root = $getRoot();
+        // A value that arrives late must not replace what the user already wrote.
+        const [first] = root.getChildren();
+        if (
+          root.getChildrenSize() > 1 ||
+          (first && !($isParagraphNode(first) && first.isEmpty()))
+        ) {
+          return;
+        }
         // Replace the default empty paragraph, then insert the parsed nodes at a
         // root selection so inline/text nodes are wrapped into blocks correctly.
         const nodes = $generateNodesFromDOM(editor, dom);

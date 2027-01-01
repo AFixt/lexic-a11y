@@ -27,6 +27,7 @@ const otherEngines = [
   'long-list.spec.js',
   'first-tab.spec.js',
   'host-dialog.spec.js',
+  'format-controls.spec.js',
 ];
 
 export default defineConfig({
