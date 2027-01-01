@@ -17,6 +17,9 @@ import {
   $getNodeByKey,
   $getRoot,
   $getSelection,
+  $isDecoratorNode,
+  $isElementNode,
+  $isParagraphNode,
   $isRangeSelection,
   $isTextNode,
   COMMAND_PRIORITY_CRITICAL,
@@ -65,21 +68,27 @@ function $emptyCells(editor, selection) {
   return true;
 }
 
-// Deleting backwards at the start of a block with text that follows a table: the
-// block would move into the last cell. It does what it does without the table (a
-// list item, quote or code block becomes a paragraph), and stays where it is.
+// An image or a rule has no text, but is content (#399).
+const $holdsDecorator = (node) =>
+  $isDecoratorNode(node) || ($isElementNode(node) && node.getChildren().some($holdsDecorator));
+
+// Deleting backwards at the start of a block with content that follows a table:
+// the block would move into the last cell. It does what it does without the table
+// (a list item, quote or code block becomes a paragraph), and stays where it is.
 function $stopAtTable(selection) {
   if (!selection.isCollapsed() || selection.anchor.offset !== 0) return false;
   let node = selection.anchor.getNode();
   const block = node.getTopLevelElement();
-  if (!block || block.getTextContentSize() === 0) return false;
+  if (!block || (block.getTextContentSize() === 0 && !$holdsDecorator(block))) return false;
   let item = block;
   for (; !node.is(block); node = node.getParent()) {
     if (node.getPreviousSibling()) return false;
     if ($isListItemNode(node)) item = node;
   }
   if (!$isTableNode(block.getPreviousSibling())) return false;
-  item.collapseAtStart(selection);
+  // A paragraph's collapseAtStart only removes it, with all of its text, when it
+  // starts with white space (#399).
+  if (!$isParagraphNode(item)) item.collapseAtStart(selection);
   return true;
 }
 
