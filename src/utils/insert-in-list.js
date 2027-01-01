@@ -12,7 +12,9 @@ const $isInline = (node) =>
 // a block that holds text, such as a paragraph or a heading.
 const $joins = (node) => $isElementNode(node) && !node.isEmpty() && $isInline(node.getFirstChild());
 
-const $isHeadingOrQuote = (node) => $isHeadingNode(node) || $isQuoteNode(node);
+// The caret's own block: a heading in a list item, not the item around it
+const $ownBlock = (point) =>
+  $findMatchingParent(point.getNode(), (node) => $isElementNode(node) && !node.isInline());
 
 // Blocks at the start of a heading or a quote go in front of it. Lexical would
 // replace the heading and then fail, and would make the quote a paragraph.
@@ -20,8 +22,9 @@ function $leaveBlockStart(selection) {
   if (!selection.isCollapsed()) selection.removeText();
   const { anchor, focus } = selection;
   const at = anchor.getNode();
-  const block = $findMatchingParent(at, $isHeadingOrQuote);
-  if (!block || block.isEmpty() || anchor.offset !== 0) return;
+  const block = $ownBlock(anchor);
+  if (!$isHeadingNode(block) && !$isQuoteNode(block)) return;
+  if (block.isEmpty() || anchor.offset !== 0) return;
   if (!at.is(block) && !at.is(block.getFirstDescendant())) return;
   const paragraph = $createParagraphNode();
   block.insertBefore(paragraph);
@@ -36,9 +39,7 @@ function $leaveBlockStart(selection) {
  * @param {LexicalNode[]} nodes what `selection.insertNodes` gets; changed in place
  */
 function $splitListsForInsert(selection, nodes) {
-  // Only when the caret's own block is the item, not a cell or a heading in it
-  const $isBlock = (node) => $isElementNode(node) && !node.isInline();
-  if (!$isListItemNode($findMatchingParent(selection.anchor.getNode(), $isBlock))) return;
+  if (!$isListItemNode($ownBlock(selection.anchor))) return;
   let at = nodes.findIndex((node) => !$isInline(node));
   if (at === 0 && $joins(nodes[0])) at = 1;
   while (at >= 0 && $isListNode(nodes[at])) {

@@ -100,3 +100,13 @@ for (const [name, html, tag, target] of TARGETS) {
       .toBe(`paragraph[] paragraph[sep] paragraph[*bold*] ul[listitem[item]] ${target}`);
   });
 }
+
+// The caret's own block is the paragraph, not the quote around it.
+test('a paste at the start of a paragraph in a quote stays in the quote', async ({ page }) => {
+  await open(page, '<blockquote><p>Title</p><p>two</p></blockquote>');
+  await page.locator(`${EDITOR} blockquote p`, { hasText: 'Title' }).click();
+  await page.keyboard.press('Home');
+  await paste(page, BLOCKS);
+
+  await expect.poll(() => shapeOf(page)).toMatch(/^quote\[.*\*bold\*.*item.*Title.*two.*\]$/);
+});
