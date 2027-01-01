@@ -59,6 +59,11 @@ describe('joined words', () => {
       '<p><b>see</b> <img src="/a.png" alt="x"></p>',
       'see [image]',
     ],
+    [
+      'spaces around an image in <small>',
+      '<p>aa <small><img src="/a.png" alt="x"></small> bb</p>',
+      'aa [image] bb',
+    ],
   ])('keeps %s', async (_what, html, expected) => {
     expect(await words(html)).toBe(expected);
   });
@@ -104,4 +109,39 @@ it.each(['h2', 'blockquote'])('keeps a <%s> in a linked card', async (tag) => {
   const html = await load(`<a href="https://example.com"><${tag}>head</${tag}><p>para</p></a>`);
   const dom = new DOMParser().parseFromString(html, 'text/html');
   expect(dom.querySelector(`${tag} a`)?.textContent).toBe('head');
+});
+
+// Lexical takes these inline tags for blocks, and drops the spaces beside (#315).
+it.each([
+  'bdi',
+  'bdo',
+  'big',
+  'button',
+  'data',
+  'dfn',
+  'font',
+  'mark',
+  'nobr',
+  'small',
+  'strike',
+  'wbr',
+  'custom-tag',
+])('keeps the spaces around <%s>', async (tag) => {
+  expect(await words(`<p>aa <${tag}>bb</${tag}> cc</p>`)).toBe('aa bb cc');
+});
+
+// Lexical split a cell at every formatted piece (#319).
+it.each([
+  ['a bold word', 'aa <b>bb</b> cc', 'aa bb cc'],
+  ['a link', 'aa <a href="https://example.com">bb</a> cc', 'aa bb cc'],
+  ['a small word', 'aa <small>bb</small> cc', 'aa bb cc'],
+  ['an image', 'aa <img src="/a.png" alt="x"> bb', 'aa [image] bb'],
+  ['a line break', 'aa<br>bb', 'aa|bb'],
+])('keeps a cell with %s together', async (_what, cell, expected) => {
+  expect(await words(`<table><tbody><tr><td>${cell}</td></tr></tbody></table>`)).toBe(expected);
+});
+
+it('gives a cell with a line break one paragraph', () => {
+  const dom = parseHtml('<table><tr><td>aa<br>bb</td></tr></table>');
+  expect(dom.body.querySelectorAll('td > p')).toHaveLength(1);
 });
