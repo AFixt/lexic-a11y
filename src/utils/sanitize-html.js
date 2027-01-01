@@ -1,6 +1,7 @@
 // sanitize-html.js
 // Sanitize pasted HTML down to the node set the editor supports.
 import { languageOf } from './code-language';
+import { listsFromWord } from './word-lists';
 
 // Tags kept as-is (attributes stripped, except a[href])
 const ALLOWED_TAGS = new Set([
@@ -188,6 +189,7 @@ function unwrap(element) {
  */
 export function sanitizePastedHtml(html) {
   const doc = new DOMParser().parseFromString(html, 'text/html');
+  listsFromWord(doc);
   Array.from(doc.body.childNodes).forEach((child) => {
     if (child.nodeType === 1) {
       sanitizeElement(child, doc);
