@@ -68,8 +68,23 @@ function keepSpace(node, side) {
   else node.after(space);
 }
 
+// Inline tags that Lexical 0.12 takes for blocks, and then drops the spaces
+// beside (#315). It also accepts an element whose own style says `inline`; the
+// parsed document is thrown away, so the style reaches no output.
+const UNKNOWN_INLINE = 'bdi,bdo,big,button,data,dfn,font,mark,nobr,small,strike,wbr';
+
+// Those, and custom elements, which are inline unless they hold blocks.
+function markInline(dom) {
+  for (const element of dom.body.querySelectorAll('*')) {
+    const custom =
+      element.localName.includes('-') && !element.querySelector(`${BLOCK},li,table,pre`);
+    if (custom || element.matches(UNKNOWN_INLINE)) element.style.display = 'inline';
+  }
+}
+
 // Keep apart what the HTML shows apart (#247).
 function keepApart(dom) {
+  markInline(dom);
   for (const block of dom.body.querySelectorAll(BLOCK)) {
     if (block.closest('pre')) continue;
     if (block.parentElement.closest('li,td,th')?.localName === 'li') breakInItem(block);

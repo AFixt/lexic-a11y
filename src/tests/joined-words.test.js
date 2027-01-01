@@ -67,3 +67,22 @@ it('adds no empty line between two lists in one item', () => {
 it('takes an attribute name that setAttribute refuses', () => {
   expect(() => parseHtml('<div @click="x">one</div>')).not.toThrow();
 });
+
+// Lexical takes these inline tags for blocks, and drops the spaces beside (#315).
+it.each([
+  'bdi',
+  'bdo',
+  'big',
+  'button',
+  'data',
+  'dfn',
+  'font',
+  'mark',
+  'nobr',
+  'small',
+  'strike',
+  'wbr',
+  'custom-tag',
+])('keeps the spaces around <%s>', async (tag) => {
+  expect(await words(`<p>aa <${tag}>bb</${tag}> cc</p>`)).toBe('aa bb cc');
+});
