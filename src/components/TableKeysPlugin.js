@@ -198,11 +198,15 @@ export function TableKeysPlugin() {
     const onKeyDown = (event) => {
       tripleClick = false;
       const selection = $getSelection();
-      const typed = event.key.length === 1 && !event.ctrlKey && !event.metaKey;
+      // An input method sends keyCode 229, on Windows with the key 'Process'.
+      const composes = event.keyCode === 229;
+      const typed = composes || (event.key.length === 1 && !event.ctrlKey && !event.metaKey);
       if (typed && $isGridSelection(selection)) {
         caretInCell(editor, selection.gridKey, selection.focus.key, true);
       }
       if (typed || ['Backspace', 'Delete', 'Enter'].includes(event.key)) $endBeyondTable();
+      // Over an upward selection Lexical leaves its zero-width space in the text.
+      if (composes) $turnForward($getSelection());
       return false;
     };
 
