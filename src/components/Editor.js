@@ -43,6 +43,7 @@ import { HeadingOutlinePlugin } from './HeadingOutlinePlugin';
 import { ImageNode } from './ImageNode';
 import { InitialContentPlugin } from './InitialContentPlugin';
 import { InlineDecoratorTypingPlugin } from './InlineDecoratorTypingPlugin';
+import { ListNumbersPlugin } from './ListNumbersPlugin';
 import { PastePlugin } from './PastePlugin';
 import { TableKeysPlugin } from './TableKeysPlugin';
 import { ToolbarPlugin } from './ToolbarPlugin';
@@ -407,6 +408,7 @@ export default function Editor({
             <HistoryPlugin />
             <HorizontalRulePlugin />
             <LinkPlugin validateUrl={isSafeUrl} />
+            <ListNumbersPlugin />
             <ListPlugin />
             <MarkdownShortcutPlugin transformers={shortcutTransformers} />
             <PastePlugin />

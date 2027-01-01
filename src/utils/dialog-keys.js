@@ -5,7 +5,12 @@
 // Safari would skip the buttons and leave the dialog.
 export function onDialogKeyDown(event, close) {
   if (event.key === 'Enter' && event.target.tagName === 'INPUT') event.preventDefault();
-  if (event.key === 'Escape') close();
+  if (event.key === 'Escape') {
+    // For this dialog only: the editor may itself be in a dialog of the host.
+    event.preventDefault();
+    event.stopPropagation();
+    close();
+  }
   if (event.key !== 'Tab') return;
   event.preventDefault();
   const items = [
