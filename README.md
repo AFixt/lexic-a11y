@@ -176,8 +176,8 @@ and whose editing box has no border.
 
 Import the stylesheet yourself only when loading the CommonJS build
 (`require('@afixt/lexic-a11y')`), since Node cannot `require()` a stylesheet.
-Both bundles expect a bundler either way: they import `react` and the Lexical
-packages by bare specifier, which a browser cannot resolve on its own.
+Both bundles expect a bundler either way: they import `react` and `react-dom` by
+bare specifier, which a browser cannot resolve on its own.
 
 ```javascript
 import React, { useState } from 'react';
@@ -420,24 +420,23 @@ exports.
 
 #### 2. i18n Setup
 
-The package exports its configured `i18next` instance as a **named** export
-alongside the default `Editor` export. Wrap your application with an i18n
-provider:
+The editor brings its own `i18next` instance with English texts, and needs no
+provider. Do not wrap your app in an `I18nextProvider` with this instance: your
+own components would then get the editor's texts instead of yours.
+
+To show the editor in another language, add the texts to the exported instance:
 
 ```javascript
-import React from 'react';
-import ReactDOM from 'react-dom/client';
-import App from './App';
-import { I18nextProvider } from 'react-i18next';
 import { i18n } from '@afixt/lexic-a11y';
 
-const root = ReactDOM.createRoot(document.getElementById('root'));
-root.render(
-  <I18nextProvider i18n={i18n}>
-    <App />
-  </I18nextProvider>,
-);
+i18n.addResourceBundle('de', 'translation', {
+  undo: 'Rückgängig',
+  redo: 'Wiederholen',
+});
+i18n.changeLanguage('de');
 ```
+
+The keys are in `src/utils/i18n.js`. Keys without a text stay English.
 
 #### 3. Styling
 
