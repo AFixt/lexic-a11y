@@ -46,6 +46,7 @@ import { InitialContentPlugin } from './InitialContentPlugin';
 import { InlineDecoratorTypingPlugin } from './InlineDecoratorTypingPlugin';
 import { InsertBlockPlugin } from './InsertBlockPlugin';
 import { ListNumbersPlugin } from './ListNumbersPlugin';
+import { ListRulesPlugin } from './ListRulesPlugin';
 import { PastePlugin } from './PastePlugin';
 import { TableKeysPlugin } from './TableKeysPlugin';
 import { ToolbarPlugin } from './ToolbarPlugin';
@@ -419,6 +420,7 @@ export default function Editor({
             <LinkPlugin validateUrl={isSafeUrl} />
             <ListNumbersPlugin />
             <ListPlugin />
+            <ListRulesPlugin />
             <MarkdownShortcutPlugin transformers={shortcutTransformers} />
             <PastePlugin />
             <InlineDecoratorTypingPlugin />

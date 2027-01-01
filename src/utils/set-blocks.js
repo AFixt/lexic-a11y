@@ -6,9 +6,13 @@ import { $isDecoratorNode, $isElementNode } from 'lexical';
 // A rule, which Lexical takes for a block to change.
 const $isRule = (node) => $isDecoratorNode(node) && !node.isInline();
 
-// A quote may hold a rule, a heading or a paragraph may not: a rule that came
-// with a list item or a quote goes between two of them.
-function $moveRulesOut(block, create) {
+/**
+ * A quote may hold a rule, a heading or a paragraph may not: a rule that came
+ * with a list item or a quote goes between two of them.
+ * @param {object} block the block that may hold rules
+ * @param {Function} create makes the block for what follows a rule
+ */
+export function $moveRulesOut(block, create) {
   const rule = block.getChildren().find($isRule);
   if (!rule) return;
   const rest = rule.getNextSiblings();
