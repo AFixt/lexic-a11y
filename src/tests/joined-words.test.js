@@ -8,8 +8,8 @@ import { parseHtml } from '../utils/html-to-nodes';
 import i18n from '../utils/i18n';
 import { sanitizePastedHtml } from '../utils/sanitize-html';
 
-// The output's text, with a `|` at every line break and block end.
-async function words(initialValue) {
+// What the editor puts out for the given content, and a last paragraph.
+async function load(initialValue) {
   const onContentChange = jest.fn();
   render(
     <I18nextProvider i18n={i18n}>
@@ -17,7 +17,12 @@ async function words(initialValue) {
     </I18nextProvider>,
   );
   await waitFor(() => expect(onContentChange.mock.lastCall?.[0]).toContain('END'));
-  const html = onContentChange.mock.lastCall[0]
+  return onContentChange.mock.lastCall[0];
+}
+
+// The output's text, with a `|` at every line break and block end.
+async function words(initialValue) {
+  const html = (await load(initialValue))
     // A nested list sits inside its item, so its start ends the item's text.
     .replace(/<br>|<\/(p|li|td|th|h\d|div)>|(?=<[ou]l)/g, '|')
     .replace(/<img[^>]*>/g, '[image]')
@@ -89,6 +94,14 @@ it.each([
 
 it('puts no paragraph inside a pasted link', () => {
   const html = '<a href="/x"><div>one</div><div>two</div></a>';
-  const link = parseHtml(sanitizePastedHtml(html)).body.querySelector('a');
-  expect(link.innerHTML).toBe('one<br>two');
+  const dom = parseHtml(sanitizePastedHtml(html));
+  expect(dom.body.querySelector('a p, a div')).toBeNull();
+  expect([...dom.body.querySelectorAll('a')].map((a) => a.textContent)).toEqual(['one', 'two']);
+});
+
+// Headings are how screen reader users find their way (#252).
+it.each(['h2', 'blockquote'])('keeps a <%s> in a linked card', async (tag) => {
+  const html = await load(`<a href="https://example.com"><${tag}>head</${tag}><p>para</p></a>`);
+  const dom = new DOMParser().parseFromString(html, 'text/html');
+  expect(dom.querySelector(`${tag} a`)?.textContent).toBe('head');
 });

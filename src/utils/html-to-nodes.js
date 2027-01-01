@@ -39,21 +39,30 @@ function breakInItem(block) {
   if (joins(after)) block.after(br());
 }
 
-// A link holds one run of text, so the blocks in a link around a whole card
-// become lines of it (#252). Left as blocks their words join, and a paste puts
-// paragraphs inside the link.
-function linesInLink(link) {
-  const blocks = link.querySelectorAll(`${PLAIN_BLOCK},p,h1,h2,h3,h4,h5,h6,blockquote`);
-  if (blocks.length === 0 || link.closest('pre')) return;
-  const br = () => link.ownerDocument.createElement('br');
-  // Text or another link beside it would meet its words; a block would not.
-  const joins = (other) => other && !other.matches?.(`${BLOCK},br,table,pre,hr`);
-  if (joins(neighbour(link, 'previousSibling'))) link.before(br());
-  if (joins(neighbour(link, 'nextSibling'))) link.after(br());
-  for (const block of blocks) {
-    breakInItem(block);
-    block.replaceWith(...block.childNodes);
-  }
+// A link cannot hold blocks: their words join, or paragraphs land inside the
+// link. Put the link around the text of each block instead, so that a heading
+// in a linked card stays a heading (#252).
+const HOLDS_TEXT = `${BLOCK},li,table,thead,tbody,tfoot,tr,td,th,caption,pre,hr`;
+function linkInBlocks(link) {
+  if (!link.querySelector(HOLDS_TEXT) || link.closest('pre')) return;
+  const wrap = (parent) => {
+    let run = null;
+    for (const node of [...parent.childNodes]) {
+      const element = node.nodeType === 1;
+      if (element && (node.matches(HOLDS_TEXT) || node.querySelector(HOLDS_TEXT))) {
+        run = null;
+        wrap(node);
+      } else if (run) {
+        run.append(node);
+      } else if (element || (node.nodeType === 3 && node.data.trim())) {
+        run = link.cloneNode(false);
+        node.before(run);
+        run.append(node);
+      }
+    }
+  };
+  wrap(link);
+  link.replaceWith(...link.childNodes);
 }
 
 // Elsewhere, an unknown block with only text in it becomes a paragraph.
@@ -87,7 +96,7 @@ function keepSpace(node, side) {
 
 // Keep apart what the HTML shows apart (#247).
 function keepApart(dom) {
-  for (const link of dom.body.querySelectorAll('a')) linesInLink(link);
+  for (const link of dom.body.querySelectorAll('a')) linkInBlocks(link);
   for (const block of dom.body.querySelectorAll(`${BLOCK},pre`)) {
     if (block.parentElement.closest('pre')) continue;
     if (block.parentElement.closest('li,td,th')?.localName === 'li') breakInItem(block);
