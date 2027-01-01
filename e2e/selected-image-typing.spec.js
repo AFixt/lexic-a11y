@@ -244,3 +244,33 @@ for (const [name, keys, after] of [
     await expect.poll(outline).toMatch(after);
   });
 }
+
+// Firefox put the caret inside an image after Home, Lexical had no selection
+// then, and what was typed was lost (#354).
+test('typing after Home in front of an image lands before the image', async ({ page }) => {
+  const src = 'data:image/gif;base64,R0lGODlhAQABAIAAAP8AAAAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==';
+  const html = `<p><img src="${src}" alt="pic" width="20" height="20">t</p>`;
+  await page.goto(`/?seed=${encodeURIComponent(html)}`);
+  const line = page.locator('.editor-input p').first();
+  await expect(line.locator('img')).toBeVisible();
+
+  const box = await line.boundingBox();
+  await line.click({ position: { x: box.width - 5, y: box.height - 5 } });
+  await page.waitForTimeout(100);
+  await page.keyboard.press('Home');
+  await page.waitForTimeout(100);
+  await page.keyboard.type('QR');
+
+  await expect
+    .poll(() =>
+      line.evaluate((p) => {
+        const walk = (node) => {
+          if (node.nodeType === Node.TEXT_NODE) return node.textContent;
+          if (node.nodeName === 'IMG') return '<img>';
+          return [...node.childNodes].map(walk).join('');
+        };
+        return walk(p);
+      }),
+    )
+    .toBe('QR<img>t');
+});

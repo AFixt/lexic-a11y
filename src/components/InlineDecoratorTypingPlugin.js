@@ -438,6 +438,23 @@ export function InlineDecoratorTypingPlugin() {
       }
     };
 
+    // Home in front of an image puts Firefox's caret inside the image. Lexical
+    // has no such place and drops the selection, and typing is lost. Move the
+    // caret before the image, ahead of Lexical's own listener.
+    const handleSelectionChange = () => {
+      const root = editor.getRootElement();
+      const { anchorNode, isCollapsed } = window.getSelection();
+      if (!isCollapsed || !root || document.activeElement !== root) return;
+      // On the wrapper of the image, or in the image: Firefox does either.
+      const element = anchorNode instanceof Element ? anchorNode : anchorNode?.parentElement;
+      const host = element?.closest('[data-lexical-decorator]');
+      if (!host || host.parentNode === root || !root.contains(host)) return;
+      window
+        .getSelection()
+        .collapse(host.parentNode, [...host.parentNode.childNodes].indexOf(host));
+    };
+    document.addEventListener('selectionchange', handleSelectionChange, true);
+
     const offRoot = editor.registerRootListener((rootElement, prevRootElement) => {
       if (prevRootElement) {
         prevRootElement.removeEventListener('beforeinput', handleBeforeInput, true);
@@ -456,6 +473,7 @@ export function InlineDecoratorTypingPlugin() {
       offRight();
       offKeys();
       offRoot();
+      document.removeEventListener('selectionchange', handleSelectionChange, true);
     };
   }, [editor]);
 
