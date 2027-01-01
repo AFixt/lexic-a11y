@@ -24,6 +24,7 @@ import {
   KEY_BACKSPACE_COMMAND,
   KEY_DELETE_COMMAND,
   KEY_DOWN_COMMAND,
+  KEY_TAB_COMMAND,
   PASTE_COMMAND,
   SELECTION_CHANGE_COMMAND,
 } from 'lexical';
@@ -257,7 +258,20 @@ export function TableKeysPlugin() {
       return false;
     };
 
+    // Tab moves the caret to the next cell, but nothing scrolls a wide table to it.
+    const onTab = () => {
+      const show = () => {
+        const { anchorNode } = window.getSelection();
+        // In an empty cell the caret is on the cell itself.
+        const element = anchorNode instanceof Element ? anchorNode : anchorNode?.parentElement;
+        element?.closest('td, th')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+      };
+      editor.update(() => {}, { onUpdate: show });
+      return false;
+    };
+
     const unregister = [
+      [KEY_TAB_COMMAND, onTab],
       [INSERT_LINE_BREAK_COMMAND, onLineBreak],
       [SELECTION_CHANGE_COMMAND, onSelectionChange],
       [CUT_COMMAND, onCut],

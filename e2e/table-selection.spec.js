@@ -171,3 +171,27 @@ for (const [width, columns] of [
     expect(overflow).toBeLessThanOrEqual(0);
   });
 }
+
+test('Tab and Shift+Tab bring the cell into view', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  const row = Array.from({ length: 6 }, (_, i) => `<td>column${i}</td>`).join('');
+  const table = `<table><tbody><tr>${row}</tr><tr>${row}</tr></tbody></table>`;
+  await page.goto(`/?seed=${encodeURIComponent(table)}`);
+  await page.locator(`${EDITOR} td`).first().click();
+  await press(page, 'End');
+
+  // How far the cell with the caret sticks out of the editing area, at most.
+  const outOfView = () =>
+    page.evaluate((selector) => {
+      const node = window.getSelection().anchorNode;
+      const cell = (node instanceof Element ? node : node.parentElement).closest('td, th');
+      const area = document.querySelector(selector).getBoundingClientRect();
+      const box = cell.getBoundingClientRect();
+      return Math.max(area.left - box.left, box.right - area.right);
+    }, EDITOR);
+
+  for (const key of [...Array(11).fill('Tab'), ...Array(11).fill('Shift+Tab')]) {
+    await press(page, key);
+    await expect.poll(outOfView).toBeLessThanOrEqual(1);
+  }
+});
