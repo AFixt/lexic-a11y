@@ -417,12 +417,10 @@
 }
 
 /* Real tooltip shown on toolbar button hover/focus (not a title attribute).
-   Positioned via inline top/left (the button's center, just below it); the
-   transform centers it horizontally. pointer-events:none so it never steals the
-   hover. The dark surface on white text clears WCAG AA contrast. */
+   Tooltip.js sets top and left. The pointer can move onto it (WCAG 1.4.13). The
+   dark surface on white text clears WCAG AA contrast. */
 .editor-tooltip {
   position: fixed;
-  transform: translateX(-50%);
   z-index: 1100;
   max-width: 16rem;
   padding: 4px 8px;
@@ -432,7 +430,6 @@
   font-size: 0.8125rem;
   line-height: 1.4;
   white-space: nowrap;
-  pointer-events: none;
   box-shadow: 0 2px 8px rgb(0 0 0 / 25%);
 }
 
