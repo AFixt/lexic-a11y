@@ -260,6 +260,13 @@
   user-select: none;
 }
 
+/* A selected image or rule has no caret: the outline shows where the user is
+   (#276). :where() keeps the accessibility checker's mark on a rule stronger. */
+.editor-input :where(img.selected, hr.selected) {
+  outline: 2px solid var(--lexic-focus-color);
+  outline-offset: 2px;
+}
+
 /* Forced-colors mode drops the custom border colors above; fall back to the
    system colors so the grid stays visible. */
 @media (forced-colors: active) {
@@ -410,12 +417,10 @@
 }
 
 /* Real tooltip shown on toolbar button hover/focus (not a title attribute).
-   Positioned via inline top/left (the button's center, just below it); the
-   transform centers it horizontally. pointer-events:none so it never steals the
-   hover. The dark surface on white text clears WCAG AA contrast. */
+   Tooltip.js sets top and left. The pointer can move onto it (WCAG 1.4.13). The
+   dark surface on white text clears WCAG AA contrast. */
 .editor-tooltip {
   position: fixed;
-  transform: translateX(-50%);
   z-index: 1100;
   max-width: 16rem;
   padding: 4px 8px;
@@ -425,7 +430,6 @@
   font-size: 0.8125rem;
   line-height: 1.4;
   white-space: nowrap;
-  pointer-events: none;
   box-shadow: 0 2px 8px rgb(0 0 0 / 25%);
 }
 
@@ -591,7 +595,8 @@
    the toolbar's #f8f9fa measured 1.51:1. Solid --lexic-focus-color is ~5:1.
    Regression-tested in e2e/editor.spec.js ("focus indicators"). */
 .editor-toolbar button:focus {
-  outline: none;
+  /* Forced colors remove box shadows, and show a transparent outline (#275). */
+  outline: 2px solid transparent;
   box-shadow: 0 0 0 2px var(--lexic-focus-color);
 }
 
@@ -747,7 +752,8 @@
 
 /* As above: at 20% alpha this ring measured 1.32:1 on white. */
 :where(.link-dialog) .form-group input:focus {
-  outline: none;
+  /* Forced colors remove box shadows, and show a transparent outline (#275). */
+  outline: 2px solid transparent;
   border-color: var(--lexic-primary-color);
   box-shadow: 0 0 0 2px var(--lexic-focus-color);
 }
@@ -797,7 +803,8 @@
    separated from the fill by a white gap; that keeps the indicator visible
    against both the button and the surface behind it. */
 .upload-button:focus {
-  outline: none;
+  /* Forced colors remove box shadows, and show a transparent outline (#275). */
+  outline: 2px solid transparent;
   box-shadow:
     0 0 0 2px var(--lexic-background),
     0 0 0 4px var(--lexic-focus-color);

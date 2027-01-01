@@ -292,7 +292,10 @@ const settledIndicator = async (page, selector) => {
  */
 const indicatorColor = (styles) => {
   if (styles.outlineStyle !== 'none' && Number.parseFloat(styles.outlineWidth) > 0) {
-    return parseColor(styles.outlineColor);
+    // A transparent outline is only for Windows contrast themes (#275): in
+    // normal colors the box shadow is what shows.
+    const outline = parseColor(styles.outlineColor);
+    if (outline?.a !== 0) return outline;
   }
   if (styles.boxShadow && styles.boxShadow !== 'none') {
     return parseColor(styles.boxShadow);

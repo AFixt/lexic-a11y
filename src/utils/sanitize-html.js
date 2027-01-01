@@ -17,6 +17,7 @@ const ALLOWED_TAGS = new Set([
   'BLOCKQUOTE',
   'A',
   'BR',
+  'HR',
   'B',
   'STRONG',
   'I',
@@ -69,6 +70,8 @@ const BLOCK_TO_PARAGRAPH = new Set([
   'CAPTION',
   'TD',
   'TH',
+  'SUMMARY',
+  'LEGEND',
 ]);
 
 const HOLDS_BLOCK = 'p,h1,h2,h3,h4,h5,h6,ul,ol,li,blockquote,pre,hr';

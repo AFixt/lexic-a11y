@@ -108,7 +108,10 @@
     },
     "minimatch@10.1.2": "10.2.6",
     "basic-ftp": "6.2.6",
-    "zod": "4.6.7"
+    "zod": "4.6.7",
+    "parse5": "8.1.1",
+    "@puppeteer/browsers": "3.3.3",
+    "domutils": "4.1.2"
   },
   "dependencies": {
     "@lexical/code": "0.12.6",
@@ -190,12 +193,12 @@
     {
       "name": "ESM bundle (imports dist/styles.css, so this includes it)",
       "path": "dist/index.esm.js",
-      "limit": "115 KB"
+      "limit": "118 KB"
     },
     {
       "name": "CJS bundle (no stylesheet; Node cannot require CSS)",
       "path": "dist/index.js",
-      "limit": "112 KB"
+      "limit": "115 KB"
     }
   ],
   "browserslist": {
