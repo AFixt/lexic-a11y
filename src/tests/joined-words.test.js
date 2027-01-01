@@ -161,3 +161,27 @@ it.each(['input', 'select', 'textarea', 'iframe', 'video', 'audio', 'object', 's
 it('keeps centred lines apart', async () => {
   expect(await words('<center>aa</center><center>bb</center>')).toBe('aa|bb');
 });
+
+// The paste cleaner has its own list of blocks (#252).
+it.each(['center', 'dialog', 'search'])('keeps pasted <%s> blocks apart', async (tag) => {
+  const html = sanitizePastedHtml(`<${tag}>aa</${tag}><${tag}>bb</${tag}>`);
+  expect(await words(html)).toBe('aa|bb');
+});
+
+// Bold text and the like hold blocks no better than a link does (#252).
+it.each(['b', 'strong', 'em', 'u', 'span', 'font'])(
+  'keeps the blocks in <%s> apart',
+  async (tag) => {
+    expect(await words(`<${tag}><div>one</div><div>two</div></${tag}>`)).toBe('one|two');
+  },
+);
+
+it.each(['<embed>', '<picture><source srcset="/a.webp"></picture>'])(
+  'keeps the spaces around %s',
+  async (element) => {
+    expect((await words(`<p>aa ${element} bb</p>`)).split(' ').filter(Boolean)).toEqual([
+      'aa',
+      'bb',
+    ]);
+  },
+);
