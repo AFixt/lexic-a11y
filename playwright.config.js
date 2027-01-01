@@ -22,6 +22,7 @@ const otherEngines = [
   'dialog-fit.spec.js',
   'selected-rule-keys.spec.js',
   'visible-focus.spec.js',
+  'cell-formatting.spec.js',
 ];
 
 export default defineConfig({
