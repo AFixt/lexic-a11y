@@ -33,7 +33,17 @@ async function words(initialValue) {
 describe('joined words', () => {
   it.each([
     ['paragraphs in a list item', '<ul><li><p>one</p><p>two</p></li></ul>', 'one|two'],
-    ['text around a nested list', '<ul><li>one<ul><li>in</li></ul>two</li></ul>', 'one|two|in'],
+    ['text around a nested list', '<ul><li>one<ul><li>in</li></ul>two</li></ul>', 'one|in|two'],
+    [
+      'an image after a nested list',
+      '<ul><li>one<ul><li>in</li></ul><img src="/a.png" alt="x"></li></ul>',
+      'one|in|[image]',
+    ],
+    [
+      'text after two nested lists',
+      '<ol><li>a<ul><li>b</li></ul>c<ul><li>d</li></ul>e</li></ol>',
+      'a|b|c|d|e',
+    ],
     ['a description list', '<dl><dt>Term</dt><dd>Text</dd></dl>', 'Term|Text'],
     ['a div in a div', '<div>one<div>two</div></div>', 'one|two'],
     ['divs in a cell', '<table><tr><td><div>one</div><div>two</div></td></tr></table>', 'one|two'],
@@ -144,4 +154,57 @@ it.each([
 it('gives a cell with a line break one paragraph', () => {
   const dom = parseHtml('<table><tr><td>aa<br>bb</td></tr></table>');
   expect(dom.body.querySelectorAll('td > p')).toHaveLength(1);
+});
+
+it('keeps a rule after a nested list behind it', () => {
+  const list = parseHtml('<ul><li>one<ul><li>in</li></ul><hr></li></ul>').body.firstElementChild;
+  expect(list.children).toHaveLength(2);
+  expect(list.lastElementChild.querySelector('hr')).not.toBeNull();
+});
+
+// Nothing of these reaches the editor, but the words around them stay apart (#252).
+it.each(['input', 'select', 'textarea', 'iframe', 'video', 'audio', 'object', 'svg', 'canvas'])(
+  'keeps the spaces around <%s>',
+  async (tag) => {
+    const element = tag === 'input' ? '<input>' : `<${tag}></${tag}>`;
+    expect((await words(`<p>aa ${element} bb</p>`)).split(' ').filter(Boolean)).toEqual([
+      'aa',
+      'bb',
+    ]);
+  },
+);
+
+it('keeps centred lines apart', async () => {
+  expect(await words('<center>aa</center><center>bb</center>')).toBe('aa|bb');
+});
+
+// The paste cleaner has its own list of blocks (#252).
+it.each(['center', 'dialog', 'search'])('keeps pasted <%s> blocks apart', async (tag) => {
+  const html = sanitizePastedHtml(`<${tag}>aa</${tag}><${tag}>bb</${tag}>`);
+  expect(await words(html)).toBe('aa|bb');
+});
+
+// Bold text and the like hold blocks no better than a link does (#252).
+it.each(['b', 'strong', 'em', 'u', 'span', 'font'])(
+  'keeps the blocks in <%s> apart',
+  async (tag) => {
+    expect(await words(`<${tag}><div>one</div><div>two</div></${tag}>`)).toBe('one|two');
+  },
+);
+
+it.each(['<embed>', '<picture><source srcset="/a.webp"></picture>'])(
+  'keeps the spaces around %s',
+  async (element) => {
+    expect((await words(`<p>aa ${element} bb</p>`)).split(' ').filter(Boolean)).toEqual([
+      'aa',
+      'bb',
+    ]);
+  },
+);
+
+// Fails if the lists are split before the bold text around them is (#320, #252).
+it('keeps the text after a list inside bold text behind the list', () => {
+  const html = '<ul><li>one<b><ul><li>in</li></ul>after</b></li></ul>';
+  const list = parseHtml(html).body.firstElementChild;
+  expect(list.lastElementChild.textContent).toBe('after');
 });

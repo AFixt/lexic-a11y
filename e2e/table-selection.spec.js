@@ -140,3 +140,59 @@ test('Control+Delete with only spaces left before a table keeps its cells', asyn
   await expect(cells(page)).toHaveText(['h1', 'h2', 'c1', 'c2']);
   await expect(outside(page)).toHaveText(['aX', 'zz']);
 });
+
+// A table too wide for the editor scrolls in the editing area (#342).
+for (const [width, columns] of [
+  [1280, 14],
+  [320, 3],
+]) {
+  test(`${columns} columns at ${width}px do not scroll the page sideways`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    const row = Array.from({ length: columns }, (_, i) => `<td>column${i}</td>`).join('');
+    await page.goto(
+      `/?seed=${encodeURIComponent(`<table><tbody><tr>${row}</tr></tbody></table>`)}`,
+    );
+    const last = page.locator(`${EDITOR} td`).last();
+    await expect(page.locator(`${EDITOR} td`)).toHaveCount(columns);
+    // The demo page's output box shows the HTML as one long line.
+    await page.addStyleTag({ content: 'body > * pre { display: none }' });
+
+    // Typing in the last cell brings it into the editing area.
+    await last.click();
+    await page.keyboard.type('Z');
+    await expect(last).toContainText('Z');
+    await expect(last).toBeInViewport();
+    const area = await page.locator(EDITOR).boundingBox();
+    const cell = await last.boundingBox();
+    expect(cell.x + cell.width).toBeLessThanOrEqual(area.x + area.width + 1);
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(overflow).toBeLessThanOrEqual(0);
+  });
+}
+
+test('Tab and Shift+Tab bring the cell into view', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  const row = Array.from({ length: 6 }, (_, i) => `<td>column${i}</td>`).join('');
+  const table = `<table><tbody><tr>${row}</tr><tr>${row}</tr></tbody></table>`;
+  await page.goto(`/?seed=${encodeURIComponent(table)}`);
+  // A very short click can leave a cell selection behind (#346).
+  await page.locator(`${EDITOR} td`).first().click({ delay: 80 });
+  await press(page, 'End');
+
+  // How far the cell with the caret sticks out of the editing area, at most.
+  const outOfView = () =>
+    page.evaluate((selector) => {
+      const node = window.getSelection().anchorNode;
+      const cell = (node instanceof Element ? node : node.parentElement).closest('td, th');
+      const area = document.querySelector(selector).getBoundingClientRect();
+      const box = cell.getBoundingClientRect();
+      return Math.max(area.left - box.left, box.right - area.right);
+    }, EDITOR);
+
+  for (const key of [...Array(11).fill('Tab'), ...Array(11).fill('Shift+Tab')]) {
+    await press(page, key);
+    await expect.poll(outOfView).toBeLessThanOrEqual(1);
+  }
+});

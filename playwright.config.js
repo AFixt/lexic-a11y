@@ -22,6 +22,15 @@ const otherEngines = [
   'dialog-fit.spec.js',
   'selected-rule-keys.spec.js',
   'visible-focus.spec.js',
+  'cell-formatting.spec.js',
+  'joined-words.spec.js',
+  'paste-file.spec.js',
+  'long-list.spec.js',
+  'first-tab.spec.js',
+  'host-dialog.spec.js',
+  'format-controls.spec.js',
+  'image-drop.spec.js',
+  'css-reset.spec.js',
   'word-before-break.spec.js',
 ];
 

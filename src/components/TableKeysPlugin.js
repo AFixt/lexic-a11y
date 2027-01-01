@@ -25,6 +25,7 @@ import {
   KEY_BACKSPACE_COMMAND,
   KEY_DELETE_COMMAND,
   KEY_DOWN_COMMAND,
+  KEY_TAB_COMMAND,
   PASTE_COMMAND,
   SELECTION_CHANGE_COMMAND,
 } from 'lexical';
@@ -193,6 +194,24 @@ export function $readyForInsert() {
   else $turnForward($getSelection());
 }
 
+// Lexical listens for the release of the mouse from the next task on. A tap on a
+// trackpad or a click by voice control can be over by then, and Lexical would
+// select cells with every later mouse move. Tell it about the release again.
+function endShortClick({ currentTarget, target }) {
+  // Not for a cell of the host page that the editor stands in.
+  if (!currentTarget.contains(target.closest('td, th'))) return;
+  let released = false;
+  const release = () => {
+    released = true;
+  };
+  window.addEventListener('mouseup', release, { once: true });
+  setTimeout(() => {
+    window.removeEventListener('mouseup', release);
+    // On an element: listeners of the host page may look at the target.
+    if (released) document.body.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+  });
+}
+
 /**
  * Keys that Lexical's table selection handles badly. It must be mounted before
  * the table plugins, so that its commands run first.
@@ -254,7 +273,9 @@ export function TableKeysPlugin() {
     };
     const offRoot = editor.registerRootListener((root, previous) => {
       previous?.removeEventListener('mousedown', onMouseDown);
+      previous?.removeEventListener('mousedown', endShortClick);
       root?.addEventListener('mousedown', onMouseDown);
+      root?.addEventListener('mousedown', endShortClick);
     });
     const onSelectionChange = () => {
       if (tripleClick) $keepToClickedCell();
@@ -299,7 +320,24 @@ export function TableKeysPlugin() {
       return false;
     };
 
+    // Tab moves the caret to the next cell, but nothing scrolls a wide table to it.
+    const onTab = () => {
+      const show = () => {
+        const { anchorNode } = window.getSelection();
+        // In an empty cell the caret is on the cell itself.
+        const element = anchorNode instanceof Element ? anchorNode : anchorNode?.parentElement;
+        const cell = element?.closest('td, th');
+        // The editor itself can be in a table cell of the host page.
+        if (editor.getRootElement()?.contains(cell)) {
+          cell.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+        }
+      };
+      editor.update(() => {}, { onUpdate: show });
+      return false;
+    };
+
     const unregister = [
+      [KEY_TAB_COMMAND, onTab],
       [INSERT_LINE_BREAK_COMMAND, onLineBreak],
       [SELECTION_CHANGE_COMMAND, onSelectionChange],
       [COPY_COMMAND, onCopy],
