@@ -15,12 +15,14 @@ import {
   $isRangeSelection,
   $isTextNode,
   COMMAND_PRIORITY_CRITICAL,
+  CUT_COMMAND,
   DELETE_CHARACTER_COMMAND,
   DELETE_LINE_COMMAND,
   DELETE_WORD_COMMAND,
   KEY_BACKSPACE_COMMAND,
   KEY_DELETE_COMMAND,
   KEY_DOWN_COMMAND,
+  PASTE_COMMAND,
   SELECTION_CHANGE_COMMAND,
 } from 'lexical';
 import { useEffect } from 'react';
@@ -117,6 +119,32 @@ function $keepToClickedCell() {
   else selection.focus.set(cell.getKey(), cell.getChildrenSize(), 'element');
 }
 
+// A selection that goes from the text into a table holds the whole table, but
+// ends inside it: Lexical then leaves the last cell's text, or a table without
+// rows. End it in an empty paragraph on the table's far side instead, and
+// return whether that was done.
+function $endBeyondTable() {
+  const selection = $getSelection();
+  if (!$isRangeSelection(selection) || selection.isCollapsed()) return false;
+  const [start, end] = selection.isBackward()
+    ? [selection.focus, selection.anchor]
+    : [selection.anchor, selection.focus];
+  const first = start.getNode().getTopLevelElement();
+  const last = end.getNode().getTopLevelElement();
+  if (!first || !last || first.is(last)) return false;
+  if ($isTableNode(last)) {
+    const after = $createParagraphNode();
+    last.insertAfter(after);
+    end.set(after.getKey(), 0, 'element');
+  }
+  if ($isTableNode(first)) {
+    const before = $createParagraphNode();
+    first.insertBefore(before);
+    start.set(before.getKey(), 0, 'element');
+  }
+  return $isTableNode(first) || $isTableNode(last);
+}
+
 /**
  * Keys that Lexical's table selection handles badly. It must be mounted before
  * the table plugins, so that its commands run first.
@@ -157,6 +185,7 @@ export function TableKeysPlugin() {
       if (typed && $isGridSelection(selection)) {
         caretInCell(editor, selection.gridKey, selection.focus.key, true);
       }
+      if (typed || ['Backspace', 'Delete', 'Enter'].includes(event.key)) $endBeyondTable();
       return false;
     };
 
@@ -173,8 +202,26 @@ export function TableKeysPlugin() {
       return false;
     };
 
+    // Cut and paste replace the selection too, without a key that says so.
+    const onCut = () => {
+      $endBeyondTable();
+      return false;
+    };
+
+    // Lexical loses the selection when it inserts over a stretched one that runs
+    // backwards, so that one is emptied first, if there is text to put in.
+    const onPaste = (event) => {
+      const data = event?.clipboardData;
+      const types = ['text/plain', 'text/html', 'text/uri-list'];
+      const hasText = types.some((type) => data?.getData(type));
+      if (hasText && $endBeyondTable()) $getSelection().removeText();
+      return false;
+    };
+
     const unregister = [
       [SELECTION_CHANGE_COMMAND, onSelectionChange],
+      [CUT_COMMAND, onCut],
+      [PASTE_COMMAND, onPaste],
       [KEY_BACKSPACE_COMMAND, onDelete],
       [KEY_DELETE_COMMAND, onDelete],
       [KEY_DOWN_COMMAND, onKeyDown],
