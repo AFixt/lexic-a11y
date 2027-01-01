@@ -56,6 +56,7 @@ const mockTextNodes = [
 const mockSelection = {
   isRange: true,
   isCollapsed: jest.fn(() => false),
+  isBackward: jest.fn(() => false),
   getTextContent: jest.fn(() => 'selected text'),
   getNodes: jest.fn(() => mockTextNodes),
   insertText: jest.fn(),
