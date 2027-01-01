@@ -410,7 +410,7 @@ is JavaScript — see [ADR 0002](./docs/adr/0002-remain-on-javascript.md)). No
 `@types/...` package is needed:
 
 ```typescript
-import Editor, { ToolbarPlugin, i18n } from '@afixt/lexic-a11y';
+import Editor, { i18n } from '@afixt/lexic-a11y';
 import type { EditorProps, OutputFormat } from '@afixt/lexic-a11y';
 ```
 

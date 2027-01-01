@@ -189,17 +189,19 @@ export interface ToolbarPluginProps {
 }
 
 /**
- * The editor toolbar, exported for advanced use. It reads the active editor
- * from Lexical's composer context, so it must be rendered inside a
- * `LexicalComposer`. Most consumers should render {@link Editor} instead, which
- * already includes it.
+ * The editor toolbar.
+ *
+ * @deprecated It works only inside this package's {@link Editor}, which already
+ * includes it. Lexical is bundled into the package, so a host's own
+ * `LexicalComposer` is not found and the toolbar throws.
  */
 export declare function ToolbarPlugin(props: ToolbarPluginProps): ReactElement;
 
 /**
  * The package's pre-configured `i18next` instance, with the editor's English
- * strings registered. Call `addResourceBundle` on it to add languages. The
- * editor needs no `I18nextProvider`; do not wrap your app in one with this
- * instance, or your own components get the editor's texts.
+ * strings registered. The editor uses it without a provider. Call
+ * `addResourceBundle` and `changeLanguage` on it for another language. Do not
+ * pass it to an `I18nextProvider` around your app: your own components would
+ * get the editor's texts.
  */
 export declare const i18n: I18n;
