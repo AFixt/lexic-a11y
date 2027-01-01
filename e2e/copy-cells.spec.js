@@ -12,9 +12,9 @@ const ALL = ['a1', 'a two', 'a3', 'b1', 'x y', 'b3'];
 const cells = (page) => page.locator(`${EDITOR} td`);
 
 // Drag the mouse from one cell to another.
-async function select(page, from, to) {
-  await page.goto(`/?seed=${encodeURIComponent(TABLE)}`);
-  await expect(cells(page)).toHaveCount(6);
+async function select(page, from, to, table = TABLE, count = 6) {
+  await page.goto(`/?seed=${encodeURIComponent(table)}`);
+  await expect(cells(page)).toHaveCount(count);
   const middle = async (index) => {
     const { x, y, width, height } = await cells(page).nth(index).boundingBox();
     return [x + width / 2, y + height / 2];
@@ -59,5 +59,40 @@ for (const [name, from, to, text, left] of [
     await page.keyboard.press('ControlOrMeta+z');
     await expect(cells(page)).toHaveText(ALL);
     expect(await pasted(page)).toBe(text);
+  });
+}
+
+// The editor knows these as its own copies, so a paste gives the table back.
+const PICTURE = '<img src="https://example.com/a.png" alt="picture">';
+const WITH_IMAGE =
+  `<p>top</p><table><tbody><tr><td>a1</td><td>${PICTURE}</td></tr>` +
+  '<tr><td>b1</td><td>b2</td></tr></tbody></table><p>end</p>';
+
+const pasteAtEnd = async (page) => {
+  // The editor learns of a new caret a moment after the browser moves it.
+  const settle = () =>
+    page.evaluate(
+      () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+    );
+  await settle();
+  await page.locator(`${EDITOR} > p`, { hasText: 'end' }).click();
+  await page.keyboard.press('End');
+  await settle();
+  await page.keyboard.press('ControlOrMeta+v');
+};
+
+for (const [name, last, key, tables, images] of [
+  ['cut of all cells', 3, 'ControlOrMeta+x', 1, 1],
+  ['copy of a row', 1, 'ControlOrMeta+c', 2, 2],
+  ['cut of a row', 1, 'ControlOrMeta+x', 2, 1],
+]) {
+  test(`${name} with an image pastes as a table`, async ({ page }) => {
+    await select(page, 0, last, WITH_IMAGE, 4);
+    await page.keyboard.press(key);
+
+    await pasteAtEnd(page);
+
+    await expect(page.locator(`${EDITOR} table`)).toHaveCount(tables);
+    await expect(page.locator(`${EDITOR} table img`)).toHaveCount(images);
   });
 }

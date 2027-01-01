@@ -243,7 +243,10 @@ export function TableKeysPlugin() {
       if (!$isGridSelection($getSelection())) return false;
       // Lexical copies selected cells on cut, but leaves their text.
       editor.dispatchCommand(COPY_COMMAND, event);
-      editor.update(() => editor.dispatchCommand(KEY_DELETE_COMMAND, event));
+      // Not the cut event itself: Lexical stops it when a whole table goes, and
+      // the editor would not remember what it cut (PastePlugin).
+      const key = { preventDefault() {}, stopPropagation() {} };
+      editor.update(() => editor.dispatchCommand(KEY_DELETE_COMMAND, key));
       return true;
     };
     // Firefox has no browser selection over cells in a row, so it sends copy and
@@ -256,8 +259,8 @@ export function TableKeysPlugin() {
         editor.dispatchCommand(event.type === 'cut' ? CUT_COMMAND : COPY_COMMAND, event);
       });
     };
-    document.addEventListener('copy', onBodyClipboard);
-    document.addEventListener('cut', onBodyClipboard);
+    document.addEventListener('copy', onBodyClipboard, true);
+    document.addEventListener('cut', onBodyClipboard, true);
 
     const unregister = [
       [SELECTION_CHANGE_COMMAND, onSelectionChange],
@@ -274,8 +277,8 @@ export function TableKeysPlugin() {
       editor.registerCommand(command, handler, COMMAND_PRIORITY_CRITICAL),
     );
     return () => {
-      document.removeEventListener('copy', onBodyClipboard);
-      document.removeEventListener('cut', onBodyClipboard);
+      document.removeEventListener('copy', onBodyClipboard, true);
+      document.removeEventListener('cut', onBodyClipboard, true);
       offRoot();
       unregister.forEach((off) => off());
     };
