@@ -15,6 +15,7 @@ const mockEditor = {
   update: jest.fn((callback) => callback()),
   dispatchCommand: jest.fn(),
   registerCommand: jest.fn(() => () => {}),
+  registerRootListener: jest.fn(() => () => {}),
   registerUpdateListener: jest.fn(() => () => {}),
   focus: jest.fn(),
   getEditorState: jest.fn().mockReturnValue({ read: jest.fn((cb) => cb()) }),
