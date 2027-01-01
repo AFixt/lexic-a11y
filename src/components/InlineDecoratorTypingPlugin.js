@@ -397,10 +397,13 @@ export function InlineDecoratorTypingPlugin() {
       );
     };
 
+    let lastKey = '';
+
     // Give up a selected image or rule when a press starts on text, before the
     // browser places the caret. Otherwise Lexical keeps the old selection for a
     // tap or an instant click, and the caret is lost (#286).
     const handleMouseDown = ({ target, shiftKey }) => {
+      lastKey = '';
       if (shiftKey || target.closest('[data-lexical-decorator]')) return;
       editor.update(
         () => {
@@ -442,7 +445,6 @@ export function InlineDecoratorTypingPlugin() {
     // a rule or a table at the edge, into the text of the host page while the
     // editor keeps the focus. Lexical drops or keeps its selection then, and
     // typing is lost. Put the caret back, ahead of Lexical's own listener.
-    let lastKey = '';
     const offLastKey = editor.registerCommand(
       KEY_DOWN_COMMAND,
       ({ key }) => {
@@ -454,19 +456,24 @@ export function InlineDecoratorTypingPlugin() {
     const handleSelectionChange = () => {
       const root = editor.getRootElement();
       const selection = window.getSelection();
-      const { anchorNode } = selection;
-      if (!anchorNode || !selection.isCollapsed || document.activeElement !== root) return;
+      // The end that moves. With Shift it leaves the other one where it is.
+      const { focusNode, isCollapsed } = selection;
+      if (!focusNode || document.activeElement !== root) return;
+      const put = (parent, offset) =>
+        isCollapsed ? selection.collapse(parent, offset) : selection.extend(parent, offset);
       const forward = /^(ArrowDown|ArrowRight|End|PageDown)$/.test(lastKey);
-      if (!root.contains(anchorNode)) {
-        if (forward) selection.collapse(root, root.childNodes.length);
-        else if (/^(ArrowUp|ArrowLeft|Home|PageUp)$/.test(lastKey)) selection.collapse(root, 0);
+      const moved = forward || /^(ArrowUp|ArrowLeft|Home|PageUp)$/.test(lastKey);
+      // A selection made with the mouse is right as it is.
+      if (!moved && !isCollapsed) return;
+      if (!root.contains(focusNode)) {
+        if (moved) put(root, forward ? root.childNodes.length : 0);
         return;
       }
-      const element = anchorNode instanceof Element ? anchorNode : anchorNode.parentElement;
+      const element = focusNode instanceof Element ? focusNode : focusNode.parentElement;
       const host = element.closest('[data-lexical-decorator]');
       if (!host || !root.contains(host)) return;
       const index = [...host.parentNode.childNodes].indexOf(host);
-      selection.collapse(host.parentNode, forward ? index + 1 : index);
+      put(host.parentNode, forward ? index + 1 : index);
     };
     document.addEventListener('selectionchange', handleSelectionChange, true);
 

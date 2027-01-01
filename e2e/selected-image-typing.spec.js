@@ -323,3 +323,26 @@ for (const [name, html, keys, order] of [
       .toEqual(order);
   });
 }
+
+// With Shift the end of the selection goes to the same places (#354).
+for (const [name, html, first, keys] of [
+  ['Ctrl+Shift+End over a rule', '<p>mid</p><hr>', 'Home', 'ControlOrMeta+Shift+End'],
+  ['Ctrl+Shift+Home over a rule', '<hr><p>mid</p>', 'End', 'ControlOrMeta+Shift+Home'],
+]) {
+  test(`typing after ${name} replaces what is selected`, async ({ page }) => {
+    await page.goto(`/?seed=${encodeURIComponent(html)}`);
+    const editor = page.locator('.editor-input');
+    await expect(editor).toContainText('mid');
+
+    await editor.getByText('mid', { exact: true }).click({ delay: 80 });
+    await page.waitForTimeout(100);
+    await page.keyboard.press(first);
+    await page.waitForTimeout(100);
+    await page.keyboard.press(keys);
+    await page.waitForTimeout(100);
+    await page.keyboard.type('Q');
+
+    await expect(editor).toContainText('Q');
+    await expect(editor).not.toContainText('mid');
+  });
+}
