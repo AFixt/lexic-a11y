@@ -84,6 +84,35 @@ for (const [name, block] of [
   }
 }
 
+// Backspace at the start of what follows a table takes nothing away (#399).
+const DOT = '<img src="https://example.com/dot.png" alt="dot">';
+for (const [name, block, text] of [
+  ['a paragraph that starts with a space', '<p>&nbsp;<b>words</b></p>', '\u00a0words'],
+  ['a list item that starts with a space', '<ul><li>&nbsp;<b>words</b></li></ul>', '\u00a0words'],
+  [
+    'a quote that starts with a space',
+    '<blockquote>&nbsp;<b>words</b></blockquote>',
+    '\u00a0words',
+  ],
+  ['an image alone', `<p>${DOT}</p>`, ''],
+  ['an image in a list item', `<ul><li>${DOT}</li></ul>`, ''],
+]) {
+  for (const key of ['Backspace', 'Control+Backspace']) {
+    test(`${key} keeps ${name} that follows a table`, async ({ page }) => {
+      await open(page, TABLE.replace('<p>zz</p>', block));
+      const last = page.locator(`${EDITOR} > :last-child`);
+      await last.click({ position: { x: 2, y: 2 } });
+      await press(page, 'Home');
+      await press(page, key);
+
+      await expect(cells(page)).toHaveText(['h1', 'h2', 'c1', 'c2']);
+      await expect(page.locator(`${EDITOR} table + *`)).toHaveText(text);
+      await expect(page.locator(`${EDITOR} img`)).toHaveCount(block.includes('<img') ? 1 : 0);
+      await expect(page.locator(`${EDITOR} table img`)).toHaveCount(0);
+    });
+  }
+}
+
 test('typing after the help closes stays in the selected cells', async ({ page }) => {
   await open(page);
   await press(page, 'Shift+ArrowDown');
