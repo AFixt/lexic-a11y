@@ -1210,6 +1210,13 @@
   min-height: 24px;
 }
 
+/* A CSS reset of the host page takes these away too. */
+.format-controls select {
+  border: revert;
+  background-color: revert;
+  color: revert;
+}
+
 .format-controls button[aria-disabled='true'] {
   opacity: 60%;
 }

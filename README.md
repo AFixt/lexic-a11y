@@ -485,8 +485,9 @@ legible. If you redefine the variables, re-check those pairings for your values.
   classes from `dist/styles.css` (built from `src/styles/Editor.css`) to match
   your project's design guidelines. In the editing area, headings, paragraphs,
   lists, quotes, rules and images keep the browser's own look even where your
-  page resets it (Tailwind does). So your rules for plain `h2` or `ul` do not
-  reach them; `.editor-input h2` does.
+  page resets it (Tailwind does). So font size, spacing and list markers that
+  you set for plain `h2` or `ul` do not reach them; those for `.editor-input h2`
+  do.
 
 ### Extending the Editor
 

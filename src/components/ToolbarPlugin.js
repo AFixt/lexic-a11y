@@ -1917,6 +1917,12 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
             }
           }}
           onKeyDown={(e) => onDialogKeyDown(e, closeImageDialog)}
+          // A file dropped beside the drop zone would open in place of the page.
+          onDragOver={(e) => {
+            if (e.defaultPrevented || !e.dataTransfer.types.includes('Files')) return;
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'none';
+          }}
           role="presentation"
         >
           <div
