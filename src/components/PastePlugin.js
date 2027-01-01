@@ -189,7 +189,9 @@ function useOwnCopy(editor) {
     const remember = (event) => {
       const root = editor.getRootElement();
       // The path, not the target: a cut has removed the target by now.
-      if (root && event.composedPath().includes(root)) {
+      // Firefox sends a copy of table cells to the body (TableKeysPlugin).
+      const fromBody = event.target === document.body && document.activeElement === root;
+      if (root && (fromBody || event.composedPath().includes(root))) {
         const json = event.clipboardData?.getData(LEXICAL_TYPE);
         ownRef.current = json ? { json, html: event.clipboardData.getData('text/html') } : null;
       }
