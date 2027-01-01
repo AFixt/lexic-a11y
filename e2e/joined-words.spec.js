@@ -36,9 +36,9 @@ test('pasting keeps words apart', async ({ page }) => {
     const data = new DataTransfer();
     data.setData('text/html', html);
     data.setData('text/plain', 'x');
-    editor.dispatchEvent(
-      new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }),
-    );
+    const event = new ClipboardEvent('paste', { bubbles: true, cancelable: true });
+    Object.defineProperty(event, 'clipboardData', { value: data });
+    editor.dispatchEvent(event);
   }, HTML);
   await check(page);
 });
@@ -54,9 +54,9 @@ test('cells pasted into a cell stay apart', async ({ page }) => {
     const data = new DataTransfer();
     data.setData('text/html', '<table><tbody><tr><td>n1</td><td>n2</td></tr></tbody></table>');
     data.setData('text/plain', 'x');
-    element.dispatchEvent(
-      new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }),
-    );
+    const event = new ClipboardEvent('paste', { bubbles: true, cancelable: true });
+    Object.defineProperty(event, 'clipboardData', { value: data });
+    element.dispatchEvent(event);
   });
   await expect(cell).toContainText('n2');
   expect(await cell.innerText()).not.toContain('n1n2');

@@ -43,6 +43,7 @@ import { HeadingOutlinePlugin } from './HeadingOutlinePlugin';
 import { ImageNode } from './ImageNode';
 import { InitialContentPlugin } from './InitialContentPlugin';
 import { InlineDecoratorTypingPlugin } from './InlineDecoratorTypingPlugin';
+import { ListNumbersPlugin } from './ListNumbersPlugin';
 import { PastePlugin } from './PastePlugin';
 import { TableKeysPlugin } from './TableKeysPlugin';
 import { ToolbarPlugin } from './ToolbarPlugin';
@@ -276,8 +277,8 @@ function DocsDialog({ onClose, children }) {
  * @param {string} [props.initialValue] Optional trusted HTML used to seed the
  *   editor once, on mount (e.g. a saved draft or a pre-filled template). The
  *   content is converted faithfully — images, tables, and code blocks are
- *   preserved. Later changes to this prop are ignored so user edits are never
- *   clobbered.
+ *   preserved. A value that arrives later loads only while the editor is still
+ *   empty, and later changes are ignored, so user edits are never clobbered.
  * @param {boolean} [props.showOutline] Whether to render the Document Outline
  *   panel below the editing surface. Defaults to `false`, so the editor stays
  *   minimal chrome by default and suits short-form embedded fields (a reply
@@ -357,7 +358,11 @@ export default function Editor({
           <div className="editor-content-area">
             <RichTextPlugin
               contentEditable={
-                <ContentEditable className="editor-input" ariaLabel={t('editorContent')} />
+                <ContentEditable
+                  className="editor-input"
+                  ariaLabel={t('editorContent')}
+                  ariaMultiline
+                />
               }
               placeholder={<div className="editor-placeholder">{t('placeholder')}</div>}
               ErrorBoundary={LexicalErrorBoundary}
@@ -365,6 +370,7 @@ export default function Editor({
             <HistoryPlugin />
             <HorizontalRulePlugin />
             <LinkPlugin validateUrl={isSafeUrl} />
+            <ListNumbersPlugin />
             <ListPlugin />
             <MarkdownShortcutPlugin transformers={shortcutTransformers} />
             <PastePlugin />

@@ -5,7 +5,16 @@
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import { $isHeadingNode } from '@lexical/rich-text';
 import { $getSelectionStyleValueForProperty, $patchStyleText } from '@lexical/selection';
-import { $getSelection, $isElementNode, $isParagraphNode, $isRangeSelection } from 'lexical';
+import { $isGridSelection } from '@lexical/table';
+import { mergeRegister } from '@lexical/utils';
+import {
+  $getSelection,
+  $isElementNode,
+  $isParagraphNode,
+  $isRangeSelection,
+  COMMAND_PRIORITY_LOW,
+  FOCUS_COMMAND,
+} from 'lexical';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -26,10 +35,13 @@ function $selectedBlocks(selection) {
   return [...blocks];
 }
 
+// Text, or selected table cells.
+const $isFormattable = (selection) => $isRangeSelection(selection) || $isGridSelection(selection);
+
 /** What the controls show for the current selection. */
 function $readSelection() {
   const selection = $getSelection();
-  if (!$isRangeSelection(selection)) return null;
+  if (!$isFormattable(selection)) return null;
   const [block] = $selectedBlocks(selection);
   return {
     color: $getSelectionStyleValueForProperty(selection, 'color', ''),
@@ -82,15 +94,20 @@ export function FormatControls({ can }) {
   // A press in an editor that no selectionchange has followed yet.
   const pressed = useRef(false);
 
-  useEffect(
-    () =>
-      editor.registerUpdateListener(({ editorState }) => {
-        const next = editorState.read($readSelection);
-        // Focus on a control can clear the selection; keep showing the last one.
-        if (next) setState(next);
-      }),
-    [editor],
-  );
+  useEffect(() => {
+    const show = () => {
+      const next = editor.getEditorState().read($readSelection);
+      // Focus on a control can clear the selection; keep showing the last one.
+      if (next) setState(next);
+      return false;
+    };
+    // The caret of loaded content is at its end. Focus that leaves it there is
+    // no update.
+    return mergeRegister(
+      editor.registerUpdateListener(show),
+      editor.registerCommand(FOCUS_COMMAND, show, COMMAND_PRIORITY_LOW),
+    );
+  }, [editor]);
 
   useEffect(() => {
     const press = ({ target, pointerType }) => {
@@ -122,7 +139,7 @@ export function FormatControls({ can }) {
     editor.update(
       () => {
         const selection = $getSelection();
-        if ($isRangeSelection(selection)) apply(selection);
+        if ($isFormattable(selection)) apply(selection);
       },
       { onUpdate: () => control.focus() },
     );
