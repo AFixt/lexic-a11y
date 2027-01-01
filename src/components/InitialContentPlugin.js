@@ -1,7 +1,7 @@
 // InitialContentPlugin.js
 import { $generateNodesFromDOM } from '@lexical/html';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
-import { $getRoot, $getSelection, $isRangeSelection } from 'lexical';
+import { $getRoot, $getSelection, $isRangeSelection, $isTextNode } from 'lexical';
 import { useEffect, useRef } from 'react';
 
 import { parseHtml } from '../utils/html-to-nodes';
@@ -42,6 +42,13 @@ export function InitialContentPlugin({ html, keepFormatting }) {
       const selection = $getSelection();
       if ($isRangeSelection(selection)) {
         selection.insertNodes(nodes);
+        // The caret is at the end now. Typing goes on in the format of the text
+        // there, as it does after any other move.
+        const last = selection.anchor.getNode();
+        if ($isTextNode(last)) {
+          selection.format = last.getFormat();
+          selection.style = last.getStyle();
+        }
       } else {
         root.append(...nodes);
       }
