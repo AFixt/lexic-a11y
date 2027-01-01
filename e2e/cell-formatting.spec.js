@@ -12,8 +12,8 @@ const seeded = (html) => `${PAGE}&seed=${encodeURIComponent(html)}`;
 const cellText = (page) => page.locator(`${EDITOR} td p`);
 
 // Both cells of the first row, chosen with the keyboard.
-const selectRow = async (page) => {
-  await page.goto(seeded(TABLE));
+const selectRow = async (page, html = TABLE) => {
+  await page.goto(seeded(html));
   await page.locator(`${EDITOR} td`).first().click();
   for (const key of ['End', 'Shift+ArrowRight', 'Shift+ArrowRight']) {
     await page.keyboard.press(key);
@@ -66,4 +66,29 @@ test('Clear Formatting takes alignment and indent away from a paragraph', async 
   await expect(paragraph).not.toHaveCSS('text-align', 'center');
   await expect(paragraph).toHaveCSS('padding-inline-start', '0px');
   await expect(paragraph).toHaveText('one');
+});
+
+test('Clear Formatting turns lists and code in selected cells into paragraphs', async ({
+  page,
+}) => {
+  await page.goto(
+    seeded(
+      TABLE.replace('<p>h1</p>', '<ul><li>h1</li></ul>').replace('<p>c2</p>', '<pre>c2</pre>'),
+    ),
+  );
+  // Drag over all four cells: Firefox does not extend from inside a list item.
+  const cells = page.locator(`${EDITOR} td`);
+  const from = await cells.first().boundingBox();
+  const to = await cells.last().boundingBox();
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.waitForTimeout(100);
+  await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 10 });
+  await page.mouse.up();
+  await expect
+    .poll(() => cells.evaluateAll((all) => all.filter((c) => c.style.backgroundColor).length))
+    .toBe(4);
+  await page.getByRole('button', { name: 'Clear Formatting' }).click();
+  await expect(cellText(page)).toHaveText(['h1', 'h2', 'c1', 'c2']);
+  await expect(page.locator(`${EDITOR} td ul, ${EDITOR} td code`)).toHaveCount(0);
 });
