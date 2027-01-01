@@ -55,6 +55,12 @@ describe('sanitizePastedHtml', () => {
     expect(sanitizePastedHtml(html)).toBe('<p><b>b</b><i>i</i><u>u</u><s>s</s>n</p>');
   });
 
+  // In code such a style is the highlighting of the page it comes from (#335).
+  it('adds no format tags inside a code block', () => {
+    const html = '<pre><span style="font-weight:bold;font-style:italic">const</span> a</pre>';
+    expect(sanitizePastedHtml(html)).toBe('<pre>const a</pre>');
+  });
+
   it('adds no underline to a styled span in a link', () => {
     const html =
       '<a href="https://example.com"><span style="text-decoration:underline">link</span></a>';

@@ -63,3 +63,15 @@ it('keeps the formats of a Google Docs paste and adds no bold', async () => {
   expect(textOf('u, .editor-text-underline')).toContain('under');
   expect(textOf('s, strike, .editor-text-strikethrough')).toContain('struck');
 });
+
+// Web pages write bold text this way. The cleaned HTML alone looks right with a
+// <b> in the <strong>, but Lexical then switches bold off again (#335).
+it('keeps a bold span inside <strong> bold', async () => {
+  const { onContentChange, root } = await open('<p>dst</p>');
+  const html = '<p><strong><span style="font-weight:700">heavy</span></strong></p>';
+  await paste(root, { 'text/html': html, 'text/plain': 'heavy' });
+
+  await waitFor(() => expect(onContentChange.mock.lastCall[0]).toContain('heavy'));
+  const { body } = new DOMParser().parseFromString(onContentChange.mock.lastCall[0], 'text/html');
+  expect(body.querySelector('strong, b')?.textContent).toBe('heavy');
+});

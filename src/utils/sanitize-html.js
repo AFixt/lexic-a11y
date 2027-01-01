@@ -102,9 +102,12 @@ function looksPlain(element, tag) {
 // It marks bold words and the like with a style on a <span>. Styles are
 // stripped, so put the words in the matching tag.
 function keepSpanFormats(span, doc) {
+  // In code such a style is the highlighting of the page it comes from.
+  if (span.closest('pre')) return;
   const { fontWeight, fontStyle, textDecoration } = span.style;
   const formats = {
-    b: isBold(fontWeight),
+    // Lexical switches bold off again for a <b> inside a <strong>.
+    b: isBold(fontWeight) && !span.closest('strong'),
     i: fontStyle === 'italic',
     // A link is underlined anyway.
     u: textDecoration.includes('underline') && !span.closest('a'),
