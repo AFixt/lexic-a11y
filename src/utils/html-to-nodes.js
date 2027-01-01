@@ -10,6 +10,16 @@ const PLAIN_BLOCK =
   'div,dl,dt,dd,section,article,header,footer,nav,aside,main,figure,figcaption,address,fieldset,form,details,summary';
 const BLOCK = `${PLAIN_BLOCK},p,h1,h2,h3,h4,h5,h6,blockquote,ul,ol`;
 const INLINE = 'a,span,b,strong,i,em,u,s,code,sub,sup,mark,img';
+// Inline tags that Lexical 0.12 takes for blocks, and then drops the spaces
+// beside (#315). It also accepts an element whose own style says `inline`; the
+// parsed document is thrown away, so the style reaches no output.
+const UNKNOWN_INLINE = 'bdi,bdo,big,button,data,dfn,font,mark,nobr,small,strike,wbr';
+const HOLDS_LINES = `${BLOCK},table,pre,hr`;
+
+// A custom element is inline here once markInline() has said so.
+const isInline = (element) =>
+  element.matches(`${INLINE},${UNKNOWN_INLINE}`) ||
+  (element.localName.includes('-') && element.style.display === 'inline');
 
 // The node beside `node` that shows something: not a comment or plain white space.
 function neighbour(node, side) {
@@ -57,9 +67,8 @@ function keepSpace(node, side) {
   if (text?.nodeType !== 3) return;
   const edge = side === 'previousSibling' ? /[ \t\r\n]+$/ : /^[ \t\r\n]+/;
   // At the start or end of a line there is no space to keep.
-  if (!edge.test(text.data) || !(/[^ \t\r\n]/.test(text.data) || text[side]?.matches?.(INLINE))) {
-    return;
-  }
+  const more = text[side]?.nodeType === 1 && isInline(text[side]);
+  if (!edge.test(text.data) || !(/[^ \t\r\n]/.test(text.data) || more)) return;
   text.data = text.data.replace(edge, '');
   const space = node.ownerDocument.createElement('span');
   space.style.whiteSpace = 'pre';
@@ -68,8 +77,37 @@ function keepSpace(node, side) {
   else node.after(space);
 }
 
+// The unknown inline tags, and custom elements, which are inline unless they hold blocks.
+function markInline(dom) {
+  for (const element of dom.body.querySelectorAll('*')) {
+    const custom =
+      element.localName.includes('-') && !element.querySelector(`${BLOCK},li,table,pre`);
+    if (custom || element.matches(UNKNOWN_INLINE)) element.style.display = 'inline';
+  }
+}
+
+// Lexical puts each piece of text in a cell in a paragraph of its own, so a cell
+// with one bold word becomes three lines (#319). Give each run of text one.
+function wrapInline(cell) {
+  let line = null;
+  for (const node of [...cell.childNodes]) {
+    const element = node.nodeType === 1;
+    if (element && (node.matches(HOLDS_LINES) || node.querySelector(HOLDS_LINES))) {
+      line = null;
+    } else if (line) {
+      line.append(node);
+    } else if (element || (node.nodeType === 3 && node.data.trim())) {
+      line = cell.ownerDocument.createElement('p');
+      node.before(line);
+      line.append(node);
+    }
+  }
+}
+
 // Keep apart what the HTML shows apart (#247).
 function keepApart(dom) {
+  markInline(dom);
+  for (const cell of dom.body.querySelectorAll('td,th')) wrapInline(cell);
   for (const block of dom.body.querySelectorAll(BLOCK)) {
     if (block.closest('pre')) continue;
     if (block.parentElement.closest('li,td,th')?.localName === 'li') breakInItem(block);
@@ -78,7 +116,7 @@ function keepApart(dom) {
   for (const image of dom.body.querySelectorAll('img')) {
     let node = image;
     // A link around the image alone stands where the image would.
-    while (node.parentElement.matches(INLINE) && node.parentElement.childNodes.length === 1) {
+    while (isInline(node.parentElement) && node.parentElement.childNodes.length === 1) {
       node = node.parentElement;
     }
     keepSpace(node, 'previousSibling');
