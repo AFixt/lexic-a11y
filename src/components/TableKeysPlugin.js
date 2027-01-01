@@ -233,11 +233,16 @@ export function TableKeysPlugin() {
         selectedAll = $selectsAllFromTable(event);
       }
       const selection = $getSelection();
-      const typed = event.key.length === 1 && !event.ctrlKey && !event.metaKey;
+      // An input method sends keyCode 229, on Windows with the key 'Process'.
+      const plain = !event.ctrlKey && !event.metaKey;
+      const composes = plain && event.keyCode === 229;
+      const typed = composes || (plain && event.key.length === 1);
       if (typed && $isGridSelection(selection)) {
         caretInCell(editor, selection.gridKey, selection.focus.key, true);
       }
       if (typed || ['Backspace', 'Delete', 'Enter'].includes(event.key)) $endBeyondTable();
+      // Over an upward selection Lexical leaves its zero-width space in the text.
+      if (composes) $turnForward($getSelection());
       return false;
     };
 
