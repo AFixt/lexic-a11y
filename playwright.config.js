@@ -22,6 +22,7 @@ export default defineConfig({
       testMatch: [
         'own-clipboard.spec.js',
         'tooltips.spec.js',
+        'list-shortcuts.spec.js',
         'selected-image-typing.spec.js',
         'tap-after-selection.spec.js',
         'drop.spec.js',
@@ -44,6 +45,7 @@ export default defineConfig({
       testMatch: [
         'own-clipboard.spec.js',
         'tooltips.spec.js',
+        'list-shortcuts.spec.js',
         'selected-image-typing.spec.js',
         'tap-after-selection.spec.js',
         'drop.spec.js',

@@ -555,13 +555,17 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
       if (from.closest?.('.link-dialog')) return;
       if (from.closest?.('.editor-docs-content') && e.key.toLowerCase() !== 'd') return;
 
+      // With Shift or Option, a digit key sends another character ('*' for 8, '¡'
+      // for 1), so digits are read from the key itself.
+      const key = /^Digit(\d)$/.exec(e.code)?.[1] ?? e.key.toLowerCase();
+
       // Basic formatting shortcuts.
       // NOTE: Ctrl/Cmd+B, +I, and +U are intentionally NOT handled here —
       // Lexical's RichTextPlugin already handles them natively. Dispatching
       // FORMAT_TEXT_COMMAND again from this document-level listener applied
       // the format a second time (a net no-op), a bug caught by the E2E suite.
       if (mod && !e.altKey) {
-        switch (e.key.toLowerCase()) {
+        switch (key) {
           case 'k':
             // Open the same accessible dialog as the toolbar button
             // (replaces the old, far less accessible window.prompt)
@@ -583,14 +587,12 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
             break;
           case '8':
             if (e.shiftKey && can('bulletList')) {
-              // For * (Shift+8)
               e.preventDefault();
               editor.dispatchCommand(INSERT_UNORDERED_LIST_COMMAND, undefined);
             }
             break;
           case '7':
             if (e.shiftKey && can('numberedList')) {
-              // For & (Shift+7)
               e.preventDefault();
               editor.dispatchCommand(INSERT_ORDERED_LIST_COMMAND, undefined);
             }
@@ -647,8 +649,9 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
       }
 
       // Heading shortcuts with Ctrl/Cmd + Alt + [1-6]
-      if (mod && e.altKey) {
-        const tag = `h${e.key}`;
+      // AltGr can count as Ctrl+Alt, but types a character.
+      if (mod && e.altKey && !e.getModifierState('AltGraph')) {
+        const tag = `h${key}`;
         if (HEADING_FORMATS.includes(tag) && can(tag)) {
           e.preventDefault();
           setHeading(tag);
