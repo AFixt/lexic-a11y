@@ -32,6 +32,7 @@ const otherEngines = [
   'image-drop.spec.js',
   'css-reset.spec.js',
   'insert-in-list.spec.js',
+  'empty-cell.spec.js',
   'insert-at-block-start.spec.js',
 ];
 
