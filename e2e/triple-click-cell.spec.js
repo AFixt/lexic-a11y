@@ -40,3 +40,23 @@ for (const [name, html, keys, after] of [
     await expect(page.locator(`${EDITOR} > p`)).toHaveText(['zz']);
   });
 }
+
+// A click can be over before Lexical listens for its release, and then every
+// mouse move selected cells (#346).
+test('a very short click does not select cells with the next mouse move', async ({ page }) => {
+  const rows = [0, 1, 2, 3].map((row) => [`r${row}`, `s${row}`]);
+  await page.goto(`/?seed=${encodeURIComponent(table(...rows))}`);
+  await expect(cells(page)).toHaveCount(8);
+
+  const box = await cells(page).nth(2).boundingBox();
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  await page.mouse.click(x, y);
+  await page.waitForTimeout(100);
+  await page.mouse.move(x + 10, y + 80, { steps: 8 });
+  await page.waitForTimeout(300);
+  await page.keyboard.type('Z');
+
+  await expect(cells(page).nth(2)).toContainText('Z');
+  await expect(cells(page).filter({ hasText: 'Z' })).toHaveCount(1);
+});
