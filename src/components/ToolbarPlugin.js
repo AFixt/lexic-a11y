@@ -44,6 +44,7 @@ import { useTranslation } from 'react-i18next';
 
 import { HEADING_FORMATS, TEXT_FORMATS, useAllowedFormats } from '../utils/allowed-formats';
 import { $addLineAtCaret } from '../utils/caret-line';
+import { $cellsAreIn, $kindsInCells } from '../utils/cell-blocks';
 import { $cellsHaveFormat, $formatCells } from '../utils/cell-formats';
 import { onDialogKeyDown } from '../utils/dialog-keys';
 import { completeUrl, isSafeUrl, sanitizeUrl } from '../utils/sanitize-url';
@@ -392,6 +393,12 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
       editor.update(() => {
         $addLineAtCaret();
         const selection = $getSelection();
+        if ($isGridSelection(selection)) {
+          const isIt = (node) => $isHeadingNode(node) && node.getTag() === tag;
+          const back = $cellsAreIn(selection, isIt);
+          $setBlocks(selection, () => (back ? $createParagraphNode() : $createHeadingNode(tag)));
+          return;
+        }
         if (!$isRangeSelection(selection)) return;
 
         // Check if selection is already the same heading type
@@ -489,6 +496,11 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
     editor.update(() => {
       $addLineAtCaret();
       const selection = $getSelection();
+      if ($isGridSelection(selection)) {
+        const back = $cellsAreIn(selection, $isCodeNode);
+        $setBlocks(selection, () => (back ? $createParagraphNode() : $createCodeNode()));
+        return;
+      }
       if (!$isRangeSelection(selection)) return;
 
       // Determine whether the selection is already inside a code block
@@ -573,6 +585,13 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
     editor.update(() => {
       $addLineAtCaret();
       const selection = $getSelection();
+      if ($isGridSelection(selection)) {
+        const back = $cellsAreIn(selection, $isQuoteNode);
+        // Also before quoting all: a quote would go into the quote.
+        $kindsInCells(selection, $isQuoteNode).forEach($unwrapQuote);
+        if (!back) $setBlocks($getSelection(), () => $createQuoteNode());
+        return;
+      }
       if (!$isRangeSelection(selection)) return;
 
       try {
@@ -860,7 +879,13 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
             if (!selection || !$isRangeSelection(selection)) {
               const has = (format) =>
                 $isGridSelection(selection) && $cellsHaveFormat(selection, format);
-              setActiveHeadingTag(null);
+              const inAll = (isKind) =>
+                $isGridSelection(selection) && $cellsAreIn(selection, isKind);
+              setActiveHeadingTag(
+                HEADING_FORMATS.find((tag) =>
+                  inAll((node) => $isHeadingNode(node) && node.getTag() === tag),
+                ) ?? null,
+              );
               setIsOrderedListActive(false);
               setIsUnorderedListActive(false);
               setIsBold(has('bold'));
@@ -869,8 +894,8 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
               setIsStrikethrough(has('strikethrough'));
               setIsLinkActive(false);
               setIsInlineCode(has('code'));
-              setIsCodeBlockActive(false);
-              setIsQuoteActive(false);
+              setIsCodeBlockActive(inAll($isCodeNode));
+              setIsQuoteActive(inAll($isQuoteNode));
               return;
             }
 
