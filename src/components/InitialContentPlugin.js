@@ -1,17 +1,16 @@
 // InitialContentPlugin.js
-import { $generateNodesFromDOM } from '@lexical/html';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import { $getRoot, $getSelection, $isParagraphNode, $isRangeSelection, $isTextNode } from 'lexical';
 import { useEffect, useRef } from 'react';
 
-import { parseHtml } from '../utils/html-to-nodes';
+import { $domToNodes, parseHtml } from '../utils/html-to-nodes';
 
 /**
  * Seeds the editor with initial HTML content exactly once, on mount.
  *
  * The host application supplies trusted HTML (e.g. a saved draft or a
  * pre-filled template), so the content is converted faithfully via
- * `$generateNodesFromDOM` without the strict paste sanitizer — preserving
+ * `$domToNodes` without the strict paste sanitizer — preserving
  * images, tables, and code blocks. The seed runs a single time; later changes
  * to `html` are ignored so a user's edits are never clobbered by a re-render.
  *
@@ -45,7 +44,7 @@ export function InitialContentPlugin({ html, keepFormatting }) {
         }
         // Replace the default empty paragraph, then insert the parsed nodes at a
         // root selection so inline/text nodes are wrapped into blocks correctly.
-        const nodes = $generateNodesFromDOM(editor, dom);
+        const nodes = $domToNodes(editor, dom);
         root.clear();
         root.select();
         const selection = $getSelection();

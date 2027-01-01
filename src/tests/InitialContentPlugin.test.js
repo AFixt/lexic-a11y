@@ -25,18 +25,14 @@ jest.mock('lexical', () => ({
   $isTextNode: jest.fn((node) => node === mockLast),
 }));
 
-jest.mock('@lexical/html', () => ({
-  $generateNodesFromDOM: jest.fn(() => ['node-1', 'node-2']),
-}));
-
 jest.mock('../utils/html-to-nodes', () => ({
   parseHtml: jest.fn(() => 'dom'),
+  $domToNodes: jest.fn(() => ['node-1', 'node-2']),
 }));
 
-const { $generateNodesFromDOM } = require('@lexical/html');
 const { $isRangeSelection } = require('lexical');
 
-const { parseHtml } = require('../utils/html-to-nodes');
+const { $domToNodes, parseHtml } = require('../utils/html-to-nodes');
 
 describe('InitialContentPlugin', () => {
   beforeEach(() => {
@@ -46,7 +42,7 @@ describe('InitialContentPlugin', () => {
     mockRoot.append.mockClear();
     mockSelection.insertNodes.mockClear();
     parseHtml.mockClear();
-    $generateNodesFromDOM.mockClear();
+    $domToNodes.mockClear();
     $isRangeSelection.mockReturnValue(true);
   });
 
@@ -54,7 +50,7 @@ describe('InitialContentPlugin', () => {
     render(<InitialContentPlugin html="<p>Hello</p>" />);
 
     expect(parseHtml).toHaveBeenCalledWith('<p>Hello</p>', undefined);
-    expect($generateNodesFromDOM).toHaveBeenCalledWith(mockEditor, 'dom');
+    expect($domToNodes).toHaveBeenCalledWith(mockEditor, 'dom');
     expect(mockRoot.clear).toHaveBeenCalledTimes(1);
     expect(mockRoot.select).toHaveBeenCalledTimes(1);
     expect(mockSelection.insertNodes).toHaveBeenCalledWith(['node-1', 'node-2']);
