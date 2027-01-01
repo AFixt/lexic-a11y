@@ -89,7 +89,7 @@ function asShown(declaration) {
  * @returns {string} what to write after the tag name
  */
 export function keptAttributes(tag, attributes) {
-  if (tag === 'ol') return attributes.match(/ start="\d+"/)?.[0] ?? '';
+  if (tag === 'ol') return attributes.match(/ start="-?\d+"/)?.[0] ?? '';
   if (!/^(p|h[1-6]|blockquote)$/.test(tag)) return '';
   const style = attributes.match(/ style="([^"<>]*)"/)?.[1] ?? '';
   const kept = style
