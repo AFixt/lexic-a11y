@@ -10,10 +10,12 @@ import {
   CONTROLLED_TEXT_INSERTION_COMMAND,
   PASTE_COMMAND,
   REMOVE_TEXT_COMMAND,
+  SELECTION_INSERT_CLIPBOARD_NODES_COMMAND,
 } from 'lexical';
 import { useEffect, useRef } from 'react';
 
 import { htmlToNodes } from '../utils/html-to-nodes';
+import { $splitListsForInsert } from '../utils/insert-in-list';
 import { sanitizePastedHtml } from '../utils/sanitize-html';
 
 // Marks a drag that starts in this editor, so moving its own content is left to
@@ -43,6 +45,7 @@ function $insertSanitized(editor, html, text) {
     const nodes = htmlToNodes(editor, sanitizePastedHtml(html));
     const selection = $getSelection();
     if ($isRangeSelection(selection)) {
+      $splitListsForInsert(selection, nodes);
       selection.insertNodes(nodes);
     }
   } catch (error) {
@@ -133,8 +136,10 @@ function $dropSelection(editor, range, copy) {
     text === null ? htmlToNodes(editor, $generateHtmlFromNodes(editor, source), true) : null;
   const insert = () => {
     $setSelection(target);
-    if (nodes) target.insertNodes(nodes);
-    else target.insertRawText(text);
+    if (nodes) {
+      $splitListsForInsert(target, nodes);
+      target.insertNodes(nodes);
+    } else target.insertRawText(text);
     return $getSelection().clone();
   };
   const remove = () => {
@@ -317,6 +322,20 @@ export function PastePlugin() {
       offRemove();
     };
   }, [editor]);
+
+  // What the editor itself copied, which Lexical inserts
+  useEffect(
+    () =>
+      editor.registerCommand(
+        SELECTION_INSERT_CLIPBOARD_NODES_COMMAND,
+        ({ nodes, selection }) => {
+          if ($isRangeSelection(selection)) $splitListsForInsert(selection, nodes);
+          return false;
+        },
+        COMMAND_PRIORITY_HIGH,
+      ),
+    [editor],
+  );
 
   useEffect(() => {
     return editor.registerCommand(

@@ -30,6 +30,7 @@ const mockEditor = {
   update: jest.fn((cb) => cb()),
 };
 
+jest.mock('../utils/insert-in-list', () => ({ $splitListsForInsert: jest.fn() }));
 jest.mock('@lexical/react/LexicalComposerContext', () => ({
   useLexicalComposerContext: () => [mockEditor],
 }));
