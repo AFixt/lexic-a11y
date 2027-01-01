@@ -11,14 +11,17 @@ import {
 import {
   $createParagraphNode,
   $getNodeByKey,
+  $getRoot,
   $getSelection,
   $isRangeSelection,
   $isTextNode,
   COMMAND_PRIORITY_CRITICAL,
+  COPY_COMMAND,
   CUT_COMMAND,
   DELETE_CHARACTER_COMMAND,
   DELETE_LINE_COMMAND,
   DELETE_WORD_COMMAND,
+  INSERT_LINE_BREAK_COMMAND,
   KEY_BACKSPACE_COMMAND,
   KEY_DELETE_COMMAND,
   KEY_DOWN_COMMAND,
@@ -149,6 +152,15 @@ function $endBeyondTable() {
   return $isTableNode(first) || $isTableNode(last);
 }
 
+// Is this Ctrl+A, or Cmd+A, on a content that starts with a table, with the
+// caret outside any table?
+function $selectsAllFromTable(event) {
+  if (event.keyCode !== 65 || !(event.ctrlKey || event.metaKey) || event.altKey) return false;
+  const selection = $getSelection();
+  if (!$isRangeSelection(selection) || !$isTableNode($getRoot().getFirstChild())) return false;
+  return !$getTableCellNodeFromLexicalNode(selection.anchor.getNode());
+}
+
 // Lexical freezes or loses the selection when it pastes over one that ends in a
 // table, so that one is emptied first, if there is text to put in (#307). Over
 // one that runs backwards it pastes nothing, so that one is turned round (#310).
@@ -157,9 +169,28 @@ function $preparePaste(event) {
   const types = ['text/plain', 'text/html', 'text/uri-list'];
   const hasText = types.some((type) => data?.getData(type));
   const selection = $getSelection();
-  if (hasText && $endBeyondTable()) selection.removeText();
+  if (hasText) $readyForInsert();
   else $turnForward(selection);
   return false;
+}
+
+// Lexical's text of selected cells is the text of the table, its rows and its
+// cells, one after the other. Give each row one line, with tabs between cells.
+function $cellsAsText(selection) {
+  const rows = new Map();
+  for (const cell of selection.getNodes().filter($isTableCellNode)) {
+    const row = cell.getParentOrThrow().getKey();
+    const text = cell.getTextContent().replace(/\s*\n\s*/g, ' ');
+    rows.set(row, [...(rows.get(row) ?? []), text]);
+  }
+  return [...rows.values()].map((cells) => cells.join('\t')).join('\n');
+}
+
+// Before an image or a link goes in: Lexical freezes over a selection that ends
+// in a table, and loses one that runs upwards, so handle it as a paste (#318).
+export function $readyForInsert() {
+  if ($endBeyondTable()) $getSelection().removeText();
+  else $turnForward($getSelection());
 }
 
 /**
@@ -197,6 +228,10 @@ export function TableKeysPlugin() {
     // A typed character goes to the end of the cell that the selection reached.
     const onKeyDown = (event) => {
       tripleClick = false;
+      // Kept over the modifier keys, until the next other key.
+      if (!['Control', 'Meta', 'Shift', 'Alt'].includes(event.key)) {
+        selectedAll = $selectsAllFromTable(event);
+      }
       const selection = $getSelection();
       // An input method sends keyCode 229, on Windows with the key 'Process'.
       const plain = !event.ctrlKey && !event.metaKey;
@@ -212,8 +247,10 @@ export function TableKeysPlugin() {
     };
 
     let tripleClick = false;
+    let selectedAll = false;
     const onMouseDown = (event) => {
       tripleClick = event.detail === 3;
+      selectedAll = false;
     };
     const offRoot = editor.registerRootListener((root, previous) => {
       previous?.removeEventListener('mousedown', onMouseDown);
@@ -221,17 +258,51 @@ export function TableKeysPlugin() {
     });
     const onSelectionChange = () => {
       if (tripleClick) $keepToClickedCell();
-      return false;
+      // Such a Select All starts in the first cell, and Lexical's table code
+      // would cut it down to that table (#311). Keep that code out.
+      return selectedAll;
     };
 
     // Cut and paste replace the selection too, without a key that says so.
-    const onCut = () => {
+    const onCopy = () => {
+      const selection = $getSelection();
+      if ($isGridSelection(selection)) selection.getTextContent = () => $cellsAsText(selection);
+      return false;
+    };
+    const onCut = (event) => {
       $endBeyondTable();
+      if (!$isGridSelection($getSelection())) return false;
+      // Lexical copies selected cells on cut, but leaves their text.
+      editor.dispatchCommand(COPY_COMMAND, event);
+      // Not the cut event itself: Lexical stops it when a whole table goes, and
+      // the editor would not remember what it cut (PastePlugin).
+      const key = { preventDefault() {}, stopPropagation() {} };
+      editor.update(() => editor.dispatchCommand(KEY_DELETE_COMMAND, key));
+      return true;
+    };
+    // Firefox has no browser selection over cells in a row, so it sends copy and
+    // cut to the body, where Lexical does not listen.
+    const onBodyClipboard = (event) => {
+      const root = editor.getRootElement();
+      if (event.target !== document.body || document.activeElement !== root) return;
+      editor.update(() => {
+        if (!$isGridSelection($getSelection())) return;
+        editor.dispatchCommand(event.type === 'cut' ? CUT_COMMAND : COPY_COMMAND, event);
+      });
+    };
+    document.addEventListener('copy', onBodyClipboard, true);
+    document.addEventListener('cut', onBodyClipboard, true);
+
+    // Lexical loses an upward selection here too, and inserts nothing (#317).
+    const onLineBreak = () => {
+      $turnForward($getSelection());
       return false;
     };
 
     const unregister = [
+      [INSERT_LINE_BREAK_COMMAND, onLineBreak],
       [SELECTION_CHANGE_COMMAND, onSelectionChange],
+      [COPY_COMMAND, onCopy],
       [CUT_COMMAND, onCut],
       [PASTE_COMMAND, $preparePaste],
       [KEY_BACKSPACE_COMMAND, onDelete],
@@ -244,6 +315,8 @@ export function TableKeysPlugin() {
       editor.registerCommand(command, handler, COMMAND_PRIORITY_CRITICAL),
     );
     return () => {
+      document.removeEventListener('copy', onBodyClipboard, true);
+      document.removeEventListener('cut', onBodyClipboard, true);
       offRoot();
       unregister.forEach((off) => off());
     };

@@ -1,5 +1,6 @@
 // upward-insert.spec.js — an image or a link inserted over paragraphs selected
-// from the bottom up replaces them, and Undo brings them back (#312).
+// from the bottom up replaces them, and Undo brings them back (#312). So do
+// Shift+Enter (#317), and an insert over a selection that ends in a table (#318).
 import { expect, test } from '@playwright/test';
 
 const EDITOR = '.editor-input';
@@ -53,4 +54,57 @@ for (const [name, from, up, insert, after] of [
     await press(page, 'ControlOrMeta+z');
     await expect.poll(() => blocks(page)).toEqual(LINES);
   });
+}
+
+for (const up of [true, false]) {
+  test(`Shift+Enter over paragraphs selected ${up ? 'upwards' : 'downwards'}`, async ({ page }) => {
+    if (up) await selectUpwards(page, 'three', 2);
+    else {
+      await page.goto(`/?seed=${encodeURIComponent(HTML)}`);
+      await page.locator(`${EDITOR} > p`, { hasText: 'one' }).click();
+      await press(page, 'Home');
+      for (let n = 0; n < 2; n += 1) await press(page, 'Shift+ArrowDown');
+      await press(page, 'Shift+End');
+    }
+
+    await press(page, 'Shift+Enter');
+    await page.keyboard.type('X');
+
+    await expect.poll(() => blocks(page)).toEqual(['X', 'zzz']);
+    await expect(page.locator(`${EDITOR} > p`).first().locator('br')).toHaveCount(1);
+  });
+}
+
+const TABLE = '<p>top</p><table><tbody><tr><td>a1</td><td>a2</td></tr></tbody></table><p>end</p>';
+
+const shapes = (page) =>
+  page.locator(`${EDITOR} > *`).evaluateAll((all) =>
+    all.map((el) => {
+      if (el.querySelector('img')) return 'IMG';
+      return el.tagName === 'TABLE' ? 'TABLE' : el.textContent;
+    }),
+  );
+
+for (const [name, insert, shown] of [
+  ['an image', insertImage, 'IMG'],
+  ['a link', insertLink, 'NEW'],
+]) {
+  for (const [from, after] of [
+    ['top', [shown, 'end']],
+    ['end', ['top', shown]],
+  ]) {
+    test(`${name} over a selection from "${from}" into a table, then Undo`, async ({ page }) => {
+      await page.goto(`/?seed=${encodeURIComponent(TABLE)}`);
+      await expect(page.locator(`${EDITOR} td`)).toHaveCount(2);
+      await page.locator(`${EDITOR} > p`, { hasText: from }).click();
+      await press(page, from === 'top' ? 'Home' : 'End');
+      await press(page, from === 'top' ? 'Shift+ArrowDown' : 'Shift+ArrowUp');
+
+      await insert(page);
+      await expect.poll(() => shapes(page)).toEqual(after);
+
+      await press(page, 'ControlOrMeta+z');
+      await expect.poll(() => shapes(page)).toEqual(['top', 'TABLE', 'end']);
+    });
+  }
 }
