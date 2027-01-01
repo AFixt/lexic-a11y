@@ -29,6 +29,7 @@ const otherEngines = [
   'host-dialog.spec.js',
   'format-controls.spec.js',
   'image-drop.spec.js',
+  'css-reset.spec.js',
 ];
 
 export default defineConfig({
