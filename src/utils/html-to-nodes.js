@@ -49,6 +49,24 @@ function breakInItem(block) {
   if (joins(after)) block.after(br());
 }
 
+// Lexical moves a nested list behind the whole item it is in, and so before the
+// text that followed it. That text becomes an item of its own (#320).
+function splitAfterLists(dom) {
+  for (const list of [...dom.body.querySelectorAll('li > ul, li > ol')].reverse()) {
+    const rest = [];
+    for (let node = list.nextSibling; node; node = node.nextSibling) rest.push(node);
+    const shows = (node) =>
+      node.nodeType !== 8 &&
+      (node.textContent.trim() || node.matches?.('img') || node.querySelector?.('img'));
+    // A list that follows moves too, so nothing changes place.
+    const text = rest.filter((node) => !/^(UL|OL)$/.test(node.nodeName));
+    if (!text.some(shows)) continue;
+    const item = dom.createElement('li');
+    item.append(...rest);
+    list.parentElement.after(item);
+  }
+}
+
 // Elsewhere, an unknown block with only text in it becomes a paragraph.
 function toParagraph(block) {
   const holdsText = block.textContent.trim() !== '' || block.querySelector('img');
@@ -107,6 +125,7 @@ function wrapInline(cell) {
 // Keep apart what the HTML shows apart (#247).
 function keepApart(dom) {
   markInline(dom);
+  splitAfterLists(dom);
   for (const cell of dom.body.querySelectorAll('td,th')) wrapInline(cell);
   for (const block of dom.body.querySelectorAll(BLOCK)) {
     if (block.closest('pre')) continue;

@@ -27,7 +27,17 @@ async function words(initialValue) {
 describe('joined words', () => {
   it.each([
     ['paragraphs in a list item', '<ul><li><p>one</p><p>two</p></li></ul>', 'one|two'],
-    ['text around a nested list', '<ul><li>one<ul><li>in</li></ul>two</li></ul>', 'one|two|in'],
+    ['text around a nested list', '<ul><li>one<ul><li>in</li></ul>two</li></ul>', 'one|in|two'],
+    [
+      'an image after a nested list',
+      '<ul><li>one<ul><li>in</li></ul><img src="/a.png" alt="x"></li></ul>',
+      'one|in|[image]',
+    ],
+    [
+      'text after two nested lists',
+      '<ol><li>a<ul><li>b</li></ul>c<ul><li>d</li></ul>e</li></ol>',
+      'a|b|c|d|e',
+    ],
     ['a description list', '<dl><dt>Term</dt><dd>Text</dd></dl>', 'Term|Text'],
     ['a div in a div', '<div>one<div>two</div></div>', 'one|two'],
     ['divs in a cell', '<table><tr><td><div>one</div><div>two</div></td></tr></table>', 'one|two'],
