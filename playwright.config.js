@@ -15,13 +15,14 @@ const otherEngines = [
   'selection-into-table.spec.js',
   'pasted-rule.spec.js',
   'dialog-focus.spec.js',
-  'cell-formatting.spec.js',
   'link-dialog.spec.js',
   'block-buttons.spec.js',
   'table-selection.spec.js',
+  'copy-cells.spec.js',
   'dialog-fit.spec.js',
   'selected-rule-keys.spec.js',
   'visible-focus.spec.js',
+  'cell-formatting.spec.js',
 ];
 
 export default defineConfig({

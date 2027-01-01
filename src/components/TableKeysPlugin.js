@@ -16,6 +16,7 @@ import {
   $isRangeSelection,
   $isTextNode,
   COMMAND_PRIORITY_CRITICAL,
+  COPY_COMMAND,
   CUT_COMMAND,
   DELETE_CHARACTER_COMMAND,
   DELETE_LINE_COMMAND,
@@ -173,6 +174,18 @@ function $preparePaste(event) {
   return false;
 }
 
+// Lexical's text of selected cells is the text of the table, its rows and its
+// cells, one after the other. Give each row one line, with tabs between cells.
+function $cellsAsText(selection) {
+  const rows = new Map();
+  for (const cell of selection.getNodes().filter($isTableCellNode)) {
+    const row = cell.getParentOrThrow().getKey();
+    const text = cell.getTextContent().replace(/\s*\n\s*/g, ' ');
+    rows.set(row, [...(rows.get(row) ?? []), text]);
+  }
+  return [...rows.values()].map((cells) => cells.join('\t')).join('\n');
+}
+
 // Before an image or a link goes in: Lexical freezes over a selection that ends
 // in a table, and loses one that runs upwards, so handle it as a paste (#318).
 export function $readyForInsert() {
@@ -220,11 +233,16 @@ export function TableKeysPlugin() {
         selectedAll = $selectsAllFromTable(event);
       }
       const selection = $getSelection();
-      const typed = event.key.length === 1 && !event.ctrlKey && !event.metaKey;
+      // An input method sends keyCode 229, on Windows with the key 'Process'.
+      const plain = !event.ctrlKey && !event.metaKey;
+      const composes = plain && event.keyCode === 229;
+      const typed = composes || (plain && event.key.length === 1);
       if (typed && $isGridSelection(selection)) {
         caretInCell(editor, selection.gridKey, selection.focus.key, true);
       }
       if (typed || ['Backspace', 'Delete', 'Enter'].includes(event.key)) $endBeyondTable();
+      // Over an upward selection Lexical leaves its zero-width space in the text.
+      if (composes) $turnForward($getSelection());
       return false;
     };
 
@@ -246,10 +264,34 @@ export function TableKeysPlugin() {
     };
 
     // Cut and paste replace the selection too, without a key that says so.
-    const onCut = () => {
-      $endBeyondTable();
+    const onCopy = () => {
+      const selection = $getSelection();
+      if ($isGridSelection(selection)) selection.getTextContent = () => $cellsAsText(selection);
       return false;
     };
+    const onCut = (event) => {
+      $endBeyondTable();
+      if (!$isGridSelection($getSelection())) return false;
+      // Lexical copies selected cells on cut, but leaves their text.
+      editor.dispatchCommand(COPY_COMMAND, event);
+      // Not the cut event itself: Lexical stops it when a whole table goes, and
+      // the editor would not remember what it cut (PastePlugin).
+      const key = { preventDefault() {}, stopPropagation() {} };
+      editor.update(() => editor.dispatchCommand(KEY_DELETE_COMMAND, key));
+      return true;
+    };
+    // Firefox has no browser selection over cells in a row, so it sends copy and
+    // cut to the body, where Lexical does not listen.
+    const onBodyClipboard = (event) => {
+      const root = editor.getRootElement();
+      if (event.target !== document.body || document.activeElement !== root) return;
+      editor.update(() => {
+        if (!$isGridSelection($getSelection())) return;
+        editor.dispatchCommand(event.type === 'cut' ? CUT_COMMAND : COPY_COMMAND, event);
+      });
+    };
+    document.addEventListener('copy', onBodyClipboard, true);
+    document.addEventListener('cut', onBodyClipboard, true);
 
     // Lexical loses an upward selection here too, and inserts nothing (#317).
     const onLineBreak = () => {
@@ -260,6 +302,7 @@ export function TableKeysPlugin() {
     const unregister = [
       [INSERT_LINE_BREAK_COMMAND, onLineBreak],
       [SELECTION_CHANGE_COMMAND, onSelectionChange],
+      [COPY_COMMAND, onCopy],
       [CUT_COMMAND, onCut],
       [PASTE_COMMAND, $preparePaste],
       [KEY_BACKSPACE_COMMAND, onDelete],
@@ -272,6 +315,8 @@ export function TableKeysPlugin() {
       editor.registerCommand(command, handler, COMMAND_PRIORITY_CRITICAL),
     );
     return () => {
+      document.removeEventListener('copy', onBodyClipboard, true);
+      document.removeEventListener('cut', onBodyClipboard, true);
       offRoot();
       unregister.forEach((off) => off());
     };
