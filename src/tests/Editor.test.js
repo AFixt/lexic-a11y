@@ -140,6 +140,10 @@ jest.mock('../components/TableKeysPlugin', () => ({
   TableKeysPlugin: () => <div data-testid="table-keys-plugin" />,
 }));
 
+jest.mock('../components/InsertBlockPlugin', () => ({
+  InsertBlockPlugin: () => <div data-testid="insert-block-plugin" />,
+}));
+
 jest.mock('../components/ListNumbersPlugin', () => ({
   ListNumbersPlugin: () => <div data-testid="list-numbers-plugin" />,
 }));
