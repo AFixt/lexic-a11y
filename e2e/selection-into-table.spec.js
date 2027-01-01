@@ -119,3 +119,49 @@ for (const key of ['ControlOrMeta+x', 'Delete']) {
     await expect.poll(() => blocks(page)).toEqual(['top', 'ZY']);
   });
 }
+
+// With a table at both ends, Select All starts inside a cell.
+const CELLS = '<table><tbody><tr><td>x1</td><td>x2</td></tr></tbody></table>';
+
+for (const [name, html] of [
+  ['tables at both ends', `${CELLS}<p>mid</p>${CELLS}`],
+  ['two tables alone', `${CELLS}${CELLS}`],
+]) {
+  for (const [key, text] of [
+    ['Delete', ''],
+    ['cut', ''],
+    ['typing', 'ZY'],
+    ['paste', 'ZY'],
+  ]) {
+    test(`Select All, then ${key}, with ${name}`, async ({ page }) => {
+      await page.goto(`/?seed=${encodeURIComponent(html)}`);
+      await expect(page.locator(`${EDITOR} table`)).toHaveCount(2);
+      await page.locator(`${EDITOR} td`).first().click();
+      await press(page, 'ControlOrMeta+a');
+
+      await act[key](page);
+
+      await expect(page.locator(`${EDITOR} table`)).toHaveCount(0);
+      await expect.poll(async () => (await blocks(page)).join('')).toBe(text);
+    });
+  }
+}
+
+// Paragraphs selected from the bottom up were not pasted over (#310).
+for (const [name, type, value, after] of [
+  ['plain text', 'text/plain', 'CLIP', ['CLIP', 'zzz']],
+  ['one HTML paragraph', 'text/html', '<p>CLIP</p>', ['CLIP', 'zzz']],
+  ['two HTML paragraphs', 'text/html', '<p>C1</p><p>C2</p>', ['C1', 'C2', 'zzz']],
+]) {
+  test(`${name} replaces paragraphs selected upwards`, async ({ page }) => {
+    await page.goto(`/?seed=${encodeURIComponent('<p>one</p><p>two</p><p>three</p><p>zzz</p>')}`);
+    await page.locator(`${EDITOR} > p`, { hasText: 'three' }).click();
+    for (const key of ['End', 'Shift+ArrowUp', 'Shift+ArrowUp', 'Shift+Home']) {
+      await press(page, key);
+    }
+
+    await paste(type, value)(page);
+
+    await expect.poll(() => blocks(page)).toEqual(after);
+  });
+}

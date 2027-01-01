@@ -129,8 +129,10 @@ function $endBeyondTable() {
   const [start, end] = selection.isBackward()
     ? [selection.focus, selection.anchor]
     : [selection.anchor, selection.focus];
-  const first = start.getNode().getTopLevelElement();
-  const last = end.getNode().getTopLevelElement();
+  // Not getTopLevelElement(): in a table it stops at the cell.
+  const block = (point) => [point.getNode(), ...point.getNode().getParents()].at(-2);
+  const first = block(start);
+  const last = block(end);
   if (!first || !last || first.is(last)) return false;
   if ($isTableNode(last)) {
     const after = $createParagraphNode();
@@ -143,6 +145,25 @@ function $endBeyondTable() {
     start.set(before.getKey(), 0, 'element');
   }
   return $isTableNode(first) || $isTableNode(last);
+}
+
+// Lexical freezes or loses the selection when it pastes over one that ends in a
+// table, so that one is emptied first, if there is text to put in (#307). Over
+// one that runs backwards it pastes nothing, so that one is turned round (#310).
+function $preparePaste(event) {
+  const data = event?.clipboardData;
+  const types = ['text/plain', 'text/html', 'text/uri-list'];
+  const hasText = types.some((type) => data?.getData(type));
+  const selection = $getSelection();
+  if (hasText && $endBeyondTable()) {
+    selection.removeText();
+  } else if ($isRangeSelection(selection) && selection.isBackward()) {
+    const { key, offset, type } = selection.anchor;
+    const { focus } = selection;
+    selection.anchor.set(focus.key, focus.offset, focus.type);
+    focus.set(key, offset, type);
+  }
+  return false;
 }
 
 /**
@@ -208,20 +229,10 @@ export function TableKeysPlugin() {
       return false;
     };
 
-    // Lexical loses the selection when it inserts over a stretched one that runs
-    // backwards, so that one is emptied first, if there is text to put in.
-    const onPaste = (event) => {
-      const data = event?.clipboardData;
-      const types = ['text/plain', 'text/html', 'text/uri-list'];
-      const hasText = types.some((type) => data?.getData(type));
-      if (hasText && $endBeyondTable()) $getSelection().removeText();
-      return false;
-    };
-
     const unregister = [
       [SELECTION_CHANGE_COMMAND, onSelectionChange],
       [CUT_COMMAND, onCut],
-      [PASTE_COMMAND, onPaste],
+      [PASTE_COMMAND, $preparePaste],
       [KEY_BACKSPACE_COMMAND, onDelete],
       [KEY_DELETE_COMMAND, onDelete],
       [KEY_DOWN_COMMAND, onKeyDown],
