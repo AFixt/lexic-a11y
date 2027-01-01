@@ -6,7 +6,7 @@ import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext
 import { $isHeadingNode } from '@lexical/rich-text';
 import { $getSelectionStyleValueForProperty, $patchStyleText } from '@lexical/selection';
 import { $getSelection, $isElementNode, $isParagraphNode, $isRangeSelection } from 'lexical';
-import { useEffect, useId, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { contrastRatio, HIGHLIGHT_COLOURS, TEXT_COLOURS, toHex } from '../utils/colours';
@@ -68,6 +68,10 @@ function ColourSelect({ label, value, colours, onChange }) {
   );
 }
 
+// React 17 has no useId. There, a number per editor does.
+let instances = 0;
+const useHintId = React.useId ?? (() => useState(() => `lexic-format-hint-${(instances += 1)}`)[0]);
+
 /**
  * @param {object} props
  * @param {(format: string) => boolean} props.can whether a format is allowed
@@ -78,7 +82,7 @@ export function FormatControls({ can }) {
   const { t } = useTranslation();
   const [state, setState] = useState(NOTHING);
   const [announced, setAnnounced] = useState(null);
-  const hintId = useId();
+  const hintId = useHintId();
   // A press in an editor that no selectionchange has followed yet.
   const pressed = useRef(false);
 
