@@ -5,6 +5,7 @@
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import { $isHeadingNode } from '@lexical/rich-text';
 import { $getSelectionStyleValueForProperty, $patchStyleText } from '@lexical/selection';
+import { $isGridSelection } from '@lexical/table';
 import { $getSelection, $isElementNode, $isParagraphNode, $isRangeSelection } from 'lexical';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -26,10 +27,13 @@ function $selectedBlocks(selection) {
   return [...blocks];
 }
 
+// Text, or selected table cells.
+const $isFormattable = (selection) => $isRangeSelection(selection) || $isGridSelection(selection);
+
 /** What the controls show for the current selection. */
 function $readSelection() {
   const selection = $getSelection();
-  if (!$isRangeSelection(selection)) return null;
+  if (!$isFormattable(selection)) return null;
   const [block] = $selectedBlocks(selection);
   return {
     color: $getSelectionStyleValueForProperty(selection, 'color', ''),
@@ -122,7 +126,7 @@ export function FormatControls({ can }) {
     editor.update(
       () => {
         const selection = $getSelection();
-        if ($isRangeSelection(selection)) apply(selection);
+        if ($isFormattable(selection)) apply(selection);
       },
       { onUpdate: () => control.focus() },
     );
