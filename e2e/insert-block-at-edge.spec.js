@@ -54,14 +54,7 @@ const INSERT = {
 const LIST = 'ul[listitem[abcd]|listitem[zz]]';
 
 for (const [name, html, tag, offset, what, shape] of [
-  [
-    'the end of an item',
-    ITEMS,
-    'li',
-    4,
-    'rule',
-    'ul[listitem[abcd]] rule ul[listitem[]|listitem[zz]]',
-  ],
+  ['the end of an item', ITEMS, 'li', 4, 'rule', 'ul[listitem[abcd]] rule ul[listitem[zz]]'],
   ['the end of an item', ITEMS, 'li', 4, 'table', 'ul[listitem[abcd]] table ul[listitem[zz]]'],
   ['the start of an item', ITEMS, 'li', 0, 'rule', `rule ${LIST}`],
   ['the start of a heading', '<h2>abcd</h2>', 'h2', 0, 'rule', 'rule h2[abcd]'],
@@ -102,6 +95,95 @@ for (const [name, html, tag, offset, what, shape] of [
 
     await page.keyboard.press('ControlOrMeta+z');
     await expect.poll(() => shapeOf(page)).toBe(before);
+  });
+}
+
+// What is typed next goes behind the new block, or stays in front of the text.
+const NESTED = '<ul><li>abcd<ul><li>nnnn</li><li>mm</li></ul></li><li>zz</li></ul>';
+for (const [name, html, tag, offset, what, shape] of [
+  [
+    'at the end of a quote that holds a paragraph',
+    '<blockquote><p>abcd</p></blockquote>',
+    'blockquote p',
+    4,
+    'rule',
+    'quote[paragraph[abcd]] rule paragraph[Q]',
+  ],
+  [
+    'at the start of a quote that holds a paragraph',
+    '<blockquote><p>abcd</p></blockquote>',
+    'blockquote p',
+    0,
+    'rule',
+    'rule quote[paragraph[Qabcd]]',
+  ],
+  [
+    'between two paragraphs of a quote',
+    '<blockquote><p>abcd</p><p>efgh</p></blockquote>',
+    'blockquote p',
+    4,
+    'rule',
+    'quote[paragraph[abcd]] rule quote[paragraph[Qefgh]]',
+  ],
+  [
+    'behind the only item',
+    '<ul><li>abcd</li></ul>',
+    'li',
+    4,
+    'rule',
+    'ul[listitem[abcd]] rule paragraph[Q]',
+  ],
+  [
+    'behind an item with a list under it',
+    NESTED,
+    'li',
+    4,
+    'rule',
+    'ul[listitem[abcd]] rule ul[listitem[Qnnnn]|listitem[mm]|listitem[zz]]',
+  ],
+  ['in the middle of a heading', '<h2>abcd</h2>', 'h2', 2, 'rule', 'h2[ab] rule h2[Qcd]'],
+  [
+    'in the middle of an item',
+    ITEMS,
+    'li',
+    2,
+    'rule',
+    'ul[listitem[ab]] rule ul[listitem[Qcd]|listitem[zz]]',
+  ],
+]) {
+  test(`a ${what} ${name}`, async ({ page }) => {
+    await page.goto(`/?seed=${encodeURIComponent(html)}`);
+    await caretIn(page, tag, offset);
+
+    await INSERT[what](page);
+    await page.keyboard.type('Q');
+
+    await expect.poll(() => shapeOf(page)).toBe(shape);
+  });
+}
+
+// The block goes to where the selection was made to, and the text stays.
+for (const [direction, from, key, shape] of [
+  ['forwards', 2, 'Shift+End', 'h2[abcd] rule paragraph[Q]'],
+  ['backwards', 2, 'Shift+Home', 'rule h2[Qabcd]'],
+]) {
+  test(`a rule with a selection made ${direction} in a heading`, async ({ page }) => {
+    await page.goto(`/?seed=${encodeURIComponent('<h2>abcd</h2>')}`);
+    await caretIn(page, 'h2', from);
+    await page.keyboard.press(key);
+    await expect
+      .poll(() =>
+        page.locator(EDITOR).evaluate((root) => {
+          const selection = root.__lexicalEditor.getEditorState()._selection;
+          return Math.abs(selection.focus.offset - selection.anchor.offset);
+        }),
+      )
+      .toBe(2);
+
+    await INSERT.rule(page);
+    await page.keyboard.type('Q');
+
+    await expect.poll(() => shapeOf(page)).toBe(shape);
   });
 }
 

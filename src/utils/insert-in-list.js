@@ -14,7 +14,7 @@ const $isInline = (node) =>
 const $joins = (node) => $isElementNode(node) && !node.isEmpty() && $isInline(node.getFirstChild());
 
 // The caret's own block: a heading in a list item, not the item around it
-export const $ownBlock = (point) =>
+const $ownBlock = (point) =>
   $findMatchingParent(point.getNode(), (node) => $isElementNode(node) && !node.isInline());
 
 // Blocks at the start of a heading or a quote go in front of it. Lexical would
