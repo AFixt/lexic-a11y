@@ -410,3 +410,34 @@ test('in Hebrew, Left Arrow at the end of a paragraph selects the rule after it'
   await expect(editor.locator('hr')).toHaveCount(0);
   await expect.poll(() => readBlocks(editor)).toEqual(['אב', 'גד']);
 });
+
+// A rule between two languages goes on in the direction that led to it (#357).
+for (const [name, html, from, arrow, order] of [
+  [
+    'Left Arrow from English to Hebrew',
+    '<p>אב</p><hr><p>ab</p>',
+    'ab',
+    'ArrowLeft',
+    ['אבQ', 'HR', 'ab'],
+  ],
+  [
+    'Right Arrow from Hebrew to English',
+    '<p>ab</p><hr><p>אב</p>',
+    'אב',
+    'ArrowRight',
+    ['abQ', 'HR', 'אב'],
+  ],
+]) {
+  test(`${name} gets past the rule between them`, async ({ page }) => {
+    await page.goto(`/?seed=${encodeURIComponent(html)}`);
+    const editor = page.locator('.editor-input');
+    await expect(editor).toContainText(from);
+
+    await editor.getByText(from, { exact: true }).click({ delay: 80 });
+    await page.waitForTimeout(100);
+    await pressEach(page, ['Home', arrow, arrow]);
+    await page.keyboard.type('Q');
+
+    await expect.poll(() => readBlocks(editor)).toEqual(order);
+  });
+}

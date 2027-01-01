@@ -377,12 +377,18 @@ export function InlineDecoratorTypingPlugin() {
   useEffect(() => {
     // Lexical takes the left arrow for a move backward. In text from right to
     // left it goes forward, so look on that side for an image or a rule.
+    // A rule between two languages goes on in the direction that led to it.
+    let arrowRightToLeft = null;
     const handleArrow = (left) => (event) => {
       const selection = $getSelection();
-      const node = $isRangeSelection(selection)
+      const isRange = $isRangeSelection(selection);
+      const node = isRange
         ? selection.focus.getNode()
         : $isNodeSelection(selection) && selection.getNodes()[0];
-      const rightToLeft = Boolean(node) && $isRightToLeft(node);
+      if (isRange || arrowRightToLeft === null) {
+        arrowRightToLeft = Boolean(node) && $isRightToLeft(node);
+      }
+      const rightToLeft = arrowRightToLeft;
       const backward = left !== rightToLeft;
       leftwardRef.current = backward;
       if (!rightToLeft) return false;
@@ -434,6 +440,7 @@ export function InlineDecoratorTypingPlugin() {
     // tap or an instant click, and the caret is lost (#286).
     const handleMouseDown = ({ target, shiftKey }) => {
       lastKey = '';
+      arrowRightToLeft = null;
       if (shiftKey || target.closest('[data-lexical-decorator]')) return;
       editor.update(
         () => {
