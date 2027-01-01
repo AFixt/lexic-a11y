@@ -117,3 +117,9 @@ it('gives a cell with a line break one paragraph', () => {
   const dom = parseHtml('<table><tr><td>aa<br>bb</td></tr></table>');
   expect(dom.body.querySelectorAll('td > p')).toHaveLength(1);
 });
+
+it('keeps a rule after a nested list behind it', () => {
+  const list = parseHtml('<ul><li>one<ul><li>in</li></ul><hr></li></ul>').body.firstElementChild;
+  expect(list.children).toHaveLength(2);
+  expect(list.lastElementChild.querySelector('hr')).not.toBeNull();
+});

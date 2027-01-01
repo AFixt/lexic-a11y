@@ -57,7 +57,7 @@ function splitAfterLists(dom) {
     for (let node = list.nextSibling; node; node = node.nextSibling) rest.push(node);
     const shows = (node) =>
       node.nodeType !== 8 &&
-      (node.textContent.trim() || node.matches?.('img') || node.querySelector?.('img'));
+      (node.textContent.trim() || node.matches?.('img,hr') || node.querySelector?.('img,hr'));
     // A list that follows moves too, so nothing changes place.
     const text = rest.filter((node) => !/^(UL|OL)$/.test(node.nodeName));
     if (!text.some(shows)) continue;
