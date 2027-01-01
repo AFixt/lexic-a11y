@@ -33,6 +33,7 @@ const otherEngines = [
   'css-reset.spec.js',
   'insert-in-list.spec.js',
   'empty-cell.spec.js',
+  'cell-format-buttons.spec.js',
   'empty-list.spec.js',
   'insert-beside-rule.spec.js',
   'insert-at-block-start.spec.js',
