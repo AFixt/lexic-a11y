@@ -17,7 +17,7 @@ import {
   $isQuoteNode,
 } from '@lexical/rich-text';
 import { $setBlocksType } from '@lexical/selection';
-import { INSERT_TABLE_COMMAND } from '@lexical/table';
+import { $isGridSelection, INSERT_TABLE_COMMAND } from '@lexical/table';
 import {
   $createParagraphNode,
   $createRangeSelection,
@@ -26,6 +26,7 @@ import {
   $insertNodes,
   $isDecoratorNode,
   $isElementNode,
+  $isParagraphNode,
   $isRangeSelection,
   $isTextNode,
   $setSelection,
@@ -45,9 +46,9 @@ import { useTranslation } from 'react-i18next';
 import { HEADING_FORMATS, TEXT_FORMATS, useAllowedFormats } from '../utils/allowed-formats';
 import { onDialogKeyDown } from '../utils/dialog-keys';
 import { completeUrl, isSafeUrl, sanitizeUrl } from '../utils/sanitize-url';
-import { $turnForward } from '../utils/turn-forward';
 
 import { $createImageNode } from './ImageNode';
+import { $readyForInsert } from './TableKeysPlugin';
 import { useTooltip } from './Tooltip';
 
 // The node of a kind that this node is, or sits in. A caret in a link, or in a
@@ -92,10 +93,47 @@ function $unwrapQuote(quote) {
   quote.remove();
 }
 
+// The lines of a list and the lists in it, as paragraphs.
+function $listLines(list) {
+  return list.getChildren().flatMap((item) => {
+    const [first] = item.getChildren();
+    if ($isListNode(first)) return $listLines(first);
+    return [$createParagraphNode().append(...item.getChildren())];
+  });
+}
+
+// Make a block a plain paragraph: no list, code, heading, alignment or indent.
+function $resetBlock(node) {
+  // Gone with a list that an earlier node has taken away.
+  if (!node.isAttached()) return;
+  const list = [node, ...node.getParents()].filter($isListNode).pop();
+  if (list) {
+    for (const line of $listLines(list)) list.insertBefore(line);
+    list.remove();
+    return;
+  }
+  const block = $closest(
+    node,
+    (at) => $isParagraphNode(at) || $isHeadingNode(at) || $isCodeNode(at),
+  );
+  if (!block) return;
+  if (!$isParagraphNode(block)) {
+    block.replace($createParagraphNode(), true);
+  } else if (block.getFormatType() || block.getIndent()) {
+    block.setFormat('').setIndent(0);
+  }
+}
+
 // The first field of a dialog that has just opened. Not when the user has already
 // moved inside it; a field of the host page does not count.
 function focusField(field) {
   if (!field?.closest('[role="dialog"]').contains(document.activeElement)) field?.focus();
+}
+
+// Whether something is selected that cannot take a link.
+function $isLinkImpossible() {
+  const selection = $getSelection();
+  return selection !== null && !$isRangeSelection(selection);
 }
 
 export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFormats }) {
@@ -122,6 +160,8 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
   const [isUnderline, setIsUnderline] = useState(false);
   const [isStrikethrough, setIsStrikethrough] = useState(false);
   const [isLinkActive, setIsLinkActive] = useState(false);
+  // A link needs a text range: not selected cells, a rule or an image.
+  const [isLinkBlocked, setIsLinkBlocked] = useState(false);
   const [showImageDialog, setShowImageDialog] = useState(false);
   const [imageUrl, setImageUrl] = useState('');
   const [imageAlt, setImageAlt] = useState('');
@@ -213,7 +253,7 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
           alt: imageDecorative ? '' : imageAlt.trim(),
           decorative: imageDecorative,
         });
-        $turnForward($getSelection());
+        $readyForInsert();
         $insertNodes([imageNode]);
       } catch (error) {
         console.error('Error inserting image:', error);
@@ -400,6 +440,7 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
   // Open the link dialog, pre-filled from an existing link when the
   // cursor/selection is inside one (edit mode), or from the selected text
   const openLinkDialog = useCallback(() => {
+    if (editor.getEditorState().read($isLinkImpossible)) return;
     savedLinkSelectionRef.current = null;
     editor.getEditorState().read(() => {
       const selection = $getSelection();
@@ -488,7 +529,7 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
 
     editor.update(() => {
       const selection = $getSelection();
-      if (!$isRangeSelection(selection)) return;
+      if (!$isRangeSelection(selection) && !$isGridSelection(selection)) return;
 
       try {
         // Clear inline text formats (bold/italic/underline/strikethrough/code)
@@ -506,7 +547,12 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
         // holds blocks of its own has to be unwrapped first.
         $quotesAt(selection.getNodes().concat(selection.anchor.getNode())).forEach($unwrapQuote);
         // Read again: taking an empty quote away puts a new selection in place.
-        $setBlocksType($getSelection(), () => $createParagraphNode());
+        // Selected cells are no line of text to turn into paragraphs.
+        if ($isRangeSelection($getSelection())) {
+          $setBlocksType($getSelection(), () => $createParagraphNode());
+        }
+        // $setBlocksType carries alignment and indent over.
+        $getSelection().getNodes().forEach($resetBlock);
       } catch (error) {
         console.error('Error clearing formatting:', error);
       }
@@ -781,6 +827,8 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
         editorState.read(() => {
           try {
             const selection = $getSelection();
+
+            setIsLinkBlocked($isLinkImpossible());
 
             // Reset all format states when there's no valid selection
             if (!selection || !$isRangeSelection(selection)) {
@@ -1447,6 +1495,7 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
                 `${isLinkActive ? t('editLink') : t('insertLink')} (${modKey}+K)`,
               )}
               aria-pressed={isLinkActive ? true : false}
+              aria-disabled={isLinkBlocked}
             >
               <svg
                 className="icon-link"
@@ -1844,8 +1893,8 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
                               target: '_blank',
                               rel: 'noreferrer',
                             }).append(text);
-                            $turnForward(selection);
-                            selection.insertNodes([node]);
+                            $readyForInsert();
+                            $getSelection().insertNodes([node]);
                             return;
                           }
                           editor.dispatchCommand(TOGGLE_LINK_COMMAND, link);
@@ -1880,6 +1929,12 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
             }
           }}
           onKeyDown={(e) => onDialogKeyDown(e, closeImageDialog)}
+          // A file dropped beside the drop zone would open in place of the page.
+          onDragOver={(e) => {
+            if (e.defaultPrevented || !e.dataTransfer.types.includes('Files')) return;
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'none';
+          }}
           role="presentation"
         >
           <div

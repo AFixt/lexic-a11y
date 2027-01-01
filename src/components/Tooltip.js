@@ -78,8 +78,15 @@ export function useTooltip(delay = TOOLTIP_DELAY_MS) {
       style.top = `${tooltipTop(rect, toolbar, offsetHeight)}px`;
     };
     const onKeyDown = (event) => {
-      if (event.key === 'Escape') hide();
+      if (event.key !== 'Escape') return;
+      hide();
+      if (event.target !== active.element) return;
+      // Only the tooltip closes, not a dialog of the host around the editor.
+      event.preventDefault();
+      event.stopPropagation();
     };
+    // On top of everything, a dialog of the host included.
+    tooltipRef.current.showPopover?.();
     place();
     document.addEventListener('keydown', onKeyDown, true);
     window.addEventListener('scroll', place, true);
@@ -112,6 +119,7 @@ export function useTooltip(delay = TOOLTIP_DELAY_MS) {
         <div
           id={TOOLTIP_ID}
           role="tooltip"
+          popover="manual"
           ref={tooltipRef}
           className="editor-tooltip"
           onMouseEnter={() => clearTimeout(timerRef.current)}
@@ -121,7 +129,8 @@ export function useTooltip(delay = TOOLTIP_DELAY_MS) {
         >
           {active.text}
         </div>,
-        document.body,
+        // Outside a modal dialog the pointer could not reach it.
+        active.element.closest('dialog') || document.body,
       )
     : null;
 
