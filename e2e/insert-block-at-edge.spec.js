@@ -19,7 +19,7 @@ const shapeOf = (page) =>
   });
 
 // Lexical learns of a new caret a moment after the browser: wait until it has.
-const caretKnownAt = (page, offset) =>
+const caretKnownAt = (page, offset, word = 'abcd') =>
   expect
     .poll(() =>
       page.locator(EDITOR).evaluate((root) => {
@@ -30,17 +30,17 @@ const caretKnownAt = (page, offset) =>
         return `${editor.getElementByKey(key)?.textContent} ${at}`;
       }),
     )
-    .toBe(`abcd ${offset}`);
+    .toBe(`${word} ${offset}`);
 
-// Put the caret into "abcd", in the first element that matches.
-async function caretIn(page, tag, offset) {
-  await page.locator(`${EDITOR} ${tag}`, { hasText: 'abcd' }).click();
-  await page.keyboard.press(offset === 4 ? 'End' : 'Home');
-  if (offset === 2) {
+// Put the caret into a word, in the first element that matches.
+async function caretIn(page, tag, offset, word = 'abcd') {
+  await page.locator(`${EDITOR} ${tag}`, { hasText: word }).click();
+  await page.keyboard.press(offset === word.length ? 'End' : 'Home');
+  if (offset > 0 && offset < word.length) {
     await page.keyboard.press('ArrowRight');
     await page.keyboard.press('ArrowRight');
   }
-  await caretKnownAt(page, offset);
+  await caretKnownAt(page, offset, word);
 }
 
 const INSERT = {
@@ -160,6 +160,38 @@ for (const [name, html, tag, offset, what, shape] of [
 
     await expect.poll(() => shapeOf(page)).toBe(shape);
   });
+}
+
+// No item is lost in a list of three levels of mixed types.
+const THREE = (a, b, c) =>
+  `<${a}><li>aa<${b}><li>bb<${c}><li>cc</li><li>dd</li></${c}></li></${b}></li><li>ee</li></${a}>`;
+const CUT_AT_BB = (a, b, c) =>
+  `${a}[listitem[aa]|listitem[${b}[listitem[bb]]]] rule ${c}[listitem[Qcc]|listitem[dd]] ${a}[listitem[ee]]`;
+const CUT_AT_CC = (a, b, c) =>
+  `${a}[listitem[aa]|listitem[${b}[listitem[bb]|listitem[${c}[listitem[cc]]]]]] rule ${c}[listitem[Qdd]] ${a}[listitem[ee]]`;
+for (const [a, b, c] of [
+  ['ol', 'ul', 'ol'],
+  ['ol', 'ol', 'ul'],
+  ['ul', 'ol', 'ul'],
+]) {
+  for (const [place, word, offset, shape] of [
+    ['at the end of bb', 'bb', 2, CUT_AT_BB],
+    ['at the start of cc', 'cc', 0, null],
+    ['at the end of cc', 'cc', 2, CUT_AT_CC],
+    ['at the start of dd', 'dd', 0, CUT_AT_CC],
+  ]) {
+    test(`a rule ${place} in ${a} > ${b} > ${c} keeps every item`, async ({ page }) => {
+      await page.goto(`/?seed=${encodeURIComponent(THREE(a, b, c))}`);
+      await caretIn(page, 'span', offset, word);
+
+      await INSERT.rule(page);
+      await page.keyboard.type('Q');
+
+      // The start of cc is the end of bb.
+      const expected = (shape ?? CUT_AT_BB)(a, b, c);
+      await expect.poll(() => shapeOf(page)).toBe(expected);
+    });
+  }
 }
 
 // The block goes to where the selection was made to, and the text stays.

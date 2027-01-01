@@ -84,18 +84,23 @@ function $leaveBoxes(block, isAfter) {
 }
 
 // A list that starts with a nested list would show an item without text there:
-// the nested items move up.
+// the nested list moves up, into this list, or in front of it when it is of
+// another type. One level at a time, so that nothing is removed with the item.
 function $liftNested(list) {
   const wrapper = list.getFirstChild();
   const nested = wrapper?.getFirstChild();
   if (!$isListNode(nested)) return;
-  $liftNested(nested);
-  if (nested.getListType() === list.getListType()) {
+  const isSameType = nested.getListType() === list.getListType();
+  if (isSameType) {
     for (const item of nested.getChildren()) wrapper.insertBefore(item);
+    nested.remove();
   } else {
     list.insertBefore(nested);
   }
-  wrapper.remove();
+  if (wrapper.isEmpty()) wrapper.remove();
+  if (!isSameType) $liftNested(nested);
+  if (list.isEmpty()) list.remove();
+  else $liftNested(list);
 }
 
 // Lexical's own commands split the block at the caret, also at its edge. That
