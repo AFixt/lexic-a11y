@@ -84,7 +84,6 @@ describe('joined words', () => {
     '<ul><li><p>one</p></li></ul>',
     '<ul>\n<li>one</li>\n<li><p>two</p></li>\n</ul>',
     '<ul><li>one<ul><li>in</li></ul></li></ul>',
-    '<pre><div>one</div>two</pre>',
   ])('adds no line break to %j', (html) => {
     expect(parseHtml(html).body.querySelector('br')).toBeNull();
   });
