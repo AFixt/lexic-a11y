@@ -597,10 +597,14 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
       ];
       if (!inside.some((element) => element?.contains(from))) return;
       // With Shift or Option, a digit key sends another character ('*' for 8, '¡'
-      // for 1), so digits are read from the key itself. So are letters when the
-      // keyboard types another script, such as Cyrillic.
-      const pressed = e.key > '~' ? /^(?:Digit|Key)(.)$/ : /^Digit(\d)$/;
-      const key = (pressed.exec(e.code)?.[1] ?? e.key).toLowerCase();
+      // for 1), so digits are read from the key itself, unless a digit is typed.
+      // So are letters when the keyboard types another script, such as Cyrillic,
+      // or a letter outside ASCII: then the key's place on a US keyboard counts.
+      // The Greek Q key types ';' and ':'.
+      const other = e.key > '~' || (e.code === 'KeyQ' && (e.key === ';' || e.key === ':'));
+      const pressed = other ? /^(?:Digit|Key)(.)$/ : /^Digit(\d)$/;
+      const typed = /^\d$/.test(e.key) ? null : pressed.exec(e.code)?.[1];
+      const key = (typed ?? e.key).toLowerCase();
 
       // Behind an open dialog the document stays as it is. In the help, its own
       // key still closes it.
@@ -697,8 +701,9 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
       }
 
       // Heading shortcuts with Ctrl/Cmd + Alt + [1-6]
-      // AltGr can count as Ctrl+Alt, but types a character.
-      if (mod && e.altKey && !e.getModifierState('AltGraph')) {
+      // AltGr can count as Ctrl+Alt, but types a character. A Mac has no AltGr,
+      // and Firefox reports it there for each press of Option.
+      if (mod && e.altKey && (isMac || !e.getModifierState('AltGraph'))) {
         const tag = `h${key}`;
         if (HEADING_FORMATS.includes(tag) && can(tag)) {
           e.preventDefault();

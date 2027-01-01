@@ -1414,6 +1414,50 @@ describe('ToolbarPlugin allowedFormats', () => {
     expect(mockEditor.update).not.toHaveBeenCalled();
   });
 
+  it('takes the heading shortcut on a Mac, where Firefox reports AltGr for Option', () => {
+    Object.defineProperty(navigator, 'platform', { value: 'MacIntel', configurable: true });
+    renderToolbar(['h1']);
+
+    fireEvent.keyDown(screen.getByRole('toolbar'), {
+      key: '¡',
+      code: 'Digit1',
+      metaKey: true,
+      altKey: true,
+      modifierAltGraph: true,
+    });
+    delete navigator.platform;
+
+    expect(mockEditor.update).toHaveBeenCalled();
+  });
+
+  // The Q key of a Greek keyboard types ';', and ':' with Shift (#332).
+  it('reads the quote shortcut from a Greek keyboard', () => {
+    renderToolbar(['blockquote']);
+
+    fireEvent.keyDown(screen.getByRole('toolbar'), {
+      key: ':',
+      code: 'KeyQ',
+      ctrlKey: true,
+      shiftKey: true,
+    });
+
+    expect(mockEditor.update).toHaveBeenCalled();
+  });
+
+  // Programmer Dvorak has its digits in another order.
+  it('takes a typed digit over the place of its key', () => {
+    renderToolbar(['h2']);
+
+    fireEvent.keyDown(screen.getByRole('toolbar'), {
+      key: '2',
+      code: 'Digit1',
+      ctrlKey: true,
+      altKey: true,
+    });
+
+    expect(mockEditor.update).toHaveBeenCalled();
+  });
+
   it('keeps only undo, redo, clear formatting and help for an empty allowlist', () => {
     renderToolbar([]);
 
