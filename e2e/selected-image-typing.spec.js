@@ -441,3 +441,27 @@ for (const [name, html, from, arrow, order] of [
     await expect.poll(() => readBlocks(editor)).toEqual(order);
   });
 }
+
+// Safari put a click behind an image at the end of a line in front of it, unless
+// the caret was there already (#359).
+for (const [name, html] of [
+  ['an image', HEBREW_IMAGE],
+  ['a linked image', `<a href="https://example.com">${HEBREW_IMAGE}</a>`],
+]) {
+  test(`after a click elsewhere, a click behind ${name} types behind it`, async ({ page }) => {
+    await page.goto(`/?seed=${encodeURIComponent(`<p>mid</p><p>text ${html}</p>`)}`);
+    const editor = page.locator('.editor-input');
+    const line = editor.locator('p').nth(1);
+    await expect(line.locator('img')).toBeVisible();
+    await page.addStyleTag({ content: '.editor-input img { width: 20px; height: 20px }' });
+
+    await editor.getByText('mid', { exact: true }).click({ delay: 80 });
+    await page.waitForTimeout(100);
+    const box = await line.boundingBox();
+    await line.click({ position: { x: box.width - 5, y: box.height / 2 }, delay: 80 });
+    await page.waitForTimeout(100);
+    await page.keyboard.type('Q');
+
+    await expect.poll(() => readBlocks(editor)).toEqual(['mid', 'text <img>Q']);
+  });
+}

@@ -6,6 +6,7 @@ import {
   $createParagraphNode,
   $createRangeSelection,
   $getNearestNodeFromDOMNode,
+  $getRoot,
   $getSelection,
   $isDecoratorNode,
   $isElementNode,
@@ -359,6 +360,29 @@ function registerSelectedImageKeys(editor, leftwardRef) {
   };
 }
 
+/**
+ * Put the caret behind an inline decorator that ends a block after a click there.
+ * WebKit puts it at the end of the text before the decorator, and so does Firefox
+ * when the decorator is in a link.
+ * @param {object} editor the Lexical editor
+ * @param {Element} target the element that was clicked
+ * @param {{clientX: number, clientY: number}} point where it was clicked
+ */
+function $selectBehindLastInline(editor, target, { clientX, clientY }) {
+  const block =
+    target === editor.getRootElement()
+      ? $getRoot().getLastChild()
+      : $getNearestNodeFromDOMNode(target);
+  const last = $isElementNode(block) && !block.isInline() ? block.getLastChild() : null;
+  const inner = $isElementNode(last) && last.isInline() ? last.getLastDescendant() : last;
+  if (!inner || !isInlineDecorator(inner)) return;
+  const element = editor.getElementByKey(inner.getKey());
+  const { left, right, top, bottom } = element.getBoundingClientRect();
+  const rightToLeft = getComputedStyle(element).direction === 'rtl';
+  const behind = rightToLeft ? clientX < left : clientX > right;
+  if (clientY > bottom || (clientY >= top && behind)) $selectBeside(last, false);
+}
+
 // Keeps typing next to an inline image (a DecoratorNode such as ImageNode):
 // - A click on the image puts the caret on the side that was clicked. Lexical
 //   has no click handling for it, so the caret used to stay where it was —
@@ -420,7 +444,13 @@ export function InlineDecoratorTypingPlugin() {
       const root = editor.getRootElement();
       const target = event.target instanceof Element ? event.target : null;
       const host = target ? target.closest('[data-lexical-decorator]') : null;
-      if (!root || !host || !root.contains(host)) return;
+      if (!root || !target || !root.contains(target)) return;
+      if (!host) {
+        if (!event.shiftKey && window.getSelection().isCollapsed) {
+          editor.update(() => $selectBehindLastInline(editor, target, event), { discrete: true });
+        }
+        return;
+      }
       const rect = host.getBoundingClientRect();
       const left = event.clientX < rect.left + rect.width / 2;
       leftwardRef.current = false;

@@ -3,7 +3,7 @@ import { render } from '@testing-library/react';
 import { InitialContentPlugin } from '../components/InitialContentPlugin';
 
 // Run editor.update callbacks synchronously so the seeding logic executes.
-const mockEditor = { update: jest.fn((cb) => cb()) };
+const mockEditor = { update: jest.fn((cb) => cb()), registerRootListener: jest.fn() };
 const mockRoot = { clear: jest.fn(), select: jest.fn(), append: jest.fn() };
 const mockLast = { getFormat: () => 1, getStyle: () => 'color: red;' };
 const mockSelection = { insertNodes: jest.fn(), anchor: { getNode: () => mockLast } };
@@ -99,5 +99,23 @@ describe('InitialContentPlugin', () => {
 
     expect(mockSelection.insertNodes).not.toHaveBeenCalled();
     expect(mockRoot.append).toHaveBeenCalledWith('node-1', 'node-2');
+  });
+
+  it('keeps the caret of loading out of the page', () => {
+    render(<InitialContentPlugin html="<p>Hello</p>" />);
+    expect(mockEditor.update).toHaveBeenCalledWith(expect.any(Function), {
+      tag: 'collaboration',
+    });
+
+    // Attached again without the focus: what Lexical wrote into the page goes.
+    const listener = mockEditor.registerRootListener.mock.calls.at(-1)[0];
+    const root = document.createElement('div');
+    root.textContent = 'Hello';
+    document.body.append(root);
+    window.getSelection().collapse(root.firstChild, 5);
+    listener(root);
+
+    expect(window.getSelection().anchorNode).toBeNull();
+    root.remove();
   });
 });

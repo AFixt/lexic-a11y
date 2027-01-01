@@ -53,3 +53,23 @@ test('a tooltip shows above the dialog of the host, and Escape closes only it', 
   await expect(tooltip).toHaveCount(0);
   expect(await hostIsOpen(page)).toBe(true);
 });
+
+// Dialogs of component libraries listen for the key themselves.
+test('Escape in the editor does not reach a key listener of the host', async ({ page }) => {
+  await page.evaluate(() => {
+    window.hostKeys = [];
+    document.getElementById('host').addEventListener('keydown', (e) => window.hostKeys.push(e.key));
+  });
+  await button(page, 'Insert Link').focus();
+  await page.keyboard.press('Enter');
+  const own = page.locator('#root').getByRole('dialog');
+  await expect(own.locator(':focus')).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await expect(own).toHaveCount(0);
+
+  await expect(page.getByRole('tooltip')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('tooltip')).toHaveCount(0);
+
+  expect(await page.evaluate(() => window.hostKeys)).not.toContain('Escape');
+});
