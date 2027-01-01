@@ -421,6 +421,9 @@
    Tooltip.js sets top and left. The pointer can move onto it (WCAG 1.4.13). The
    dark surface on white text clears WCAG AA contrast. */
 .editor-tooltip {
+  inset: auto;
+  margin: 0;
+  border: 0;
   position: fixed;
   z-index: 1100;
   max-width: 16rem;

@@ -23,6 +23,7 @@ const otherEngines = [
   'selected-rule-keys.spec.js',
   'visible-focus.spec.js',
   'cell-formatting.spec.js',
+  'host-dialog.spec.js',
 ];
 
 export default defineConfig({

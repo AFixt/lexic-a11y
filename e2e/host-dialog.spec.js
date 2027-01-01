@@ -1,0 +1,55 @@
+// host-dialog.spec.js — the editor inside a modal dialog of the host page: the
+// editor's own dialogs and tooltips leave that dialog open, and the tooltips
+// show above it (#364).
+import { expect, test } from '@playwright/test';
+
+// Move the whole app into a native modal dialog, as a host would show it.
+test.beforeEach(async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('.editor-input')).toBeVisible();
+  await page.evaluate(() => {
+    const dialog = document.createElement('dialog');
+    dialog.id = 'host';
+    dialog.style.cssText = 'width: 90%; height: 90%';
+    document.body.append(dialog);
+    dialog.append(document.getElementById('root'));
+    dialog.showModal();
+  });
+});
+
+const button = (page, name) => page.getByRole('toolbar').getByRole('button', { name, exact: true });
+const hostIsOpen = (page) => page.locator('#host').evaluate((dialog) => dialog.open);
+
+for (const name of ['Insert Link', 'Insert Image', 'Insert Table', 'Show Help']) {
+  test(`Escape in the dialog of ${name} leaves the dialog of the host open`, async ({ page }) => {
+    await page.locator('.editor-input').click();
+    await button(page, name).focus();
+    await page.keyboard.press('Enter');
+    const own = page.locator('#root').getByRole('dialog');
+    await expect(own).toHaveCount(1);
+    await expect(own.locator(':focus')).toHaveCount(1);
+
+    await page.keyboard.press('Escape');
+
+    await expect(own).toHaveCount(0);
+    expect(await hostIsOpen(page)).toBe(true);
+  });
+}
+
+test('a tooltip shows above the dialog of the host, and Escape closes only it', async ({
+  page,
+}) => {
+  await button(page, 'Bold').focus();
+  const tooltip = page.getByRole('tooltip');
+  await expect(tooltip).toBeVisible();
+  const onTop = await tooltip.evaluate((element) => {
+    const { left, top, width, height } = element.getBoundingClientRect();
+    return element.contains(document.elementFromPoint(left + width / 2, top + height / 2));
+  });
+  expect(onTop).toBe(true);
+
+  await page.keyboard.press('Escape');
+
+  await expect(tooltip).toHaveCount(0);
+  expect(await hostIsOpen(page)).toBe(true);
+});
