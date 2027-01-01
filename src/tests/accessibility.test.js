@@ -106,6 +106,7 @@ jest.mock('@lexical/react/LexicalMarkdownShortcutPlugin', () => ({
   MarkdownShortcutPlugin: () => null,
 }));
 jest.mock('../components/ListRulesPlugin', () => ({ ListRulesPlugin: () => null }));
+jest.mock('../components/HistoryStepPlugin', () => ({ HistoryStepPlugin: () => null }));
 jest.mock('../components/PastePlugin', () => ({ PastePlugin: () => null }));
 jest.mock('../components/CodeBlockExitPlugin', () => ({ CodeBlockExitPlugin: () => null }));
 jest.mock('../components/InlineDecoratorTypingPlugin', () => ({
