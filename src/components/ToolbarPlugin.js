@@ -44,6 +44,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { HEADING_FORMATS, TEXT_FORMATS, useAllowedFormats } from '../utils/allowed-formats';
+import { $addLineAtCaret } from '../utils/caret-line';
 import { onDialogKeyDown } from '../utils/dialog-keys';
 import { completeUrl, isSafeUrl, sanitizeUrl } from '../utils/sanitize-url';
 
@@ -254,6 +255,7 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
           decorative: imageDecorative,
         });
         $readyForInsert();
+        $addLineAtCaret();
         $insertNodes([imageNode]);
       } catch (error) {
         console.error('Error inserting image:', error);
@@ -387,6 +389,7 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
   const setHeading = useCallback(
     (tag) => {
       editor.update(() => {
+        $addLineAtCaret();
         const selection = $getSelection();
         if (!$isRangeSelection(selection)) return;
 
@@ -483,6 +486,7 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
   // Helper to toggle a code block (code <-> paragraph)
   const toggleCodeBlock = useCallback(() => {
     editor.update(() => {
+      $addLineAtCaret();
       const selection = $getSelection();
       if (!$isRangeSelection(selection)) return;
 
@@ -562,6 +566,7 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
   // Helper to toggle blockquote formatting (quote <-> paragraph)
   const toggleQuote = useCallback(() => {
     editor.update(() => {
+      $addLineAtCaret();
       const selection = $getSelection();
       if (!$isRangeSelection(selection)) return;
 
@@ -1904,6 +1909,7 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
                               rel: 'noreferrer',
                             }).append(text);
                             $readyForInsert();
+                            $addLineAtCaret();
                             $getSelection().insertNodes([node]);
                             return;
                           }

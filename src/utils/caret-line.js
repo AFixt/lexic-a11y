@@ -2,6 +2,8 @@
 import { $isTableCellNode, $isTableNode, $isTableRowNode } from '@lexical/table';
 import {
   $createParagraphNode,
+  $getRoot,
+  $getSelection,
   $isDecoratorNode,
   $isElementNode,
   $isRangeSelection,
@@ -82,4 +84,20 @@ export function $addCaretLine(selection) {
   }
   $addLine(node, offset).select();
   return true;
+}
+
+/**
+ * Before a command that fills or changes the block of the caret: where there is
+ * none, it takes the cell for one, or replaces all of the content (#390, #413).
+ * On the root itself it would change the block beside the caret, and put a list
+ * item into a heading. A selection is left as it is.
+ * @returns {boolean} false, so that the command goes on
+ */
+export function $addLineAtCaret() {
+  const selection = $getSelection();
+  if (!$isRangeSelection(selection) || !selection.isCollapsed()) return false;
+  const { key, offset } = selection.anchor;
+  if (key === 'root') $addLine($getRoot(), offset).select();
+  else $addCaretLine(selection);
+  return false;
 }
