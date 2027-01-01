@@ -45,6 +45,7 @@ import { useTranslation } from 'react-i18next';
 import { HEADING_FORMATS, TEXT_FORMATS, useAllowedFormats } from '../utils/allowed-formats';
 import { onDialogKeyDown } from '../utils/dialog-keys';
 import { completeUrl, isSafeUrl, sanitizeUrl } from '../utils/sanitize-url';
+import { $turnForward } from '../utils/turn-forward';
 
 import { $createImageNode } from './ImageNode';
 import { useTooltip } from './Tooltip';
@@ -212,6 +213,7 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
           alt: imageDecorative ? '' : imageAlt.trim(),
           decorative: imageDecorative,
         });
+        $turnForward($getSelection());
         $insertNodes([imageNode]);
       } catch (error) {
         console.error('Error inserting image:', error);
@@ -1842,6 +1844,7 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
                               target: '_blank',
                               rel: 'noreferrer',
                             }).append(text);
+                            $turnForward(selection);
                             selection.insertNodes([node]);
                             return;
                           }
