@@ -11,6 +11,7 @@ import {
 import {
   $createParagraphNode,
   $getNodeByKey,
+  $getRoot,
   $getSelection,
   $isRangeSelection,
   $isTextNode,
@@ -150,6 +151,15 @@ function $endBeyondTable() {
   return $isTableNode(first) || $isTableNode(last);
 }
 
+// Is this Ctrl+A, or Cmd+A, on a content that starts with a table, with the
+// caret outside any table?
+function $selectsAllFromTable(event) {
+  if (event.keyCode !== 65 || !(event.ctrlKey || event.metaKey) || event.altKey) return false;
+  const selection = $getSelection();
+  if (!$isRangeSelection(selection) || !$isTableNode($getRoot().getFirstChild())) return false;
+  return !$getTableCellNodeFromLexicalNode(selection.anchor.getNode());
+}
+
 // Lexical freezes or loses the selection when it pastes over one that ends in a
 // table, so that one is emptied first, if there is text to put in (#307). Over
 // one that runs backwards it pastes nothing, so that one is turned round (#310).
@@ -205,6 +215,10 @@ export function TableKeysPlugin() {
     // A typed character goes to the end of the cell that the selection reached.
     const onKeyDown = (event) => {
       tripleClick = false;
+      // Kept over the modifier keys, until the next other key.
+      if (!['Control', 'Meta', 'Shift', 'Alt'].includes(event.key)) {
+        selectedAll = $selectsAllFromTable(event);
+      }
       const selection = $getSelection();
       const typed = event.key.length === 1 && !event.ctrlKey && !event.metaKey;
       if (typed && $isGridSelection(selection)) {
@@ -215,8 +229,10 @@ export function TableKeysPlugin() {
     };
 
     let tripleClick = false;
+    let selectedAll = false;
     const onMouseDown = (event) => {
       tripleClick = event.detail === 3;
+      selectedAll = false;
     };
     const offRoot = editor.registerRootListener((root, previous) => {
       previous?.removeEventListener('mousedown', onMouseDown);
@@ -224,7 +240,9 @@ export function TableKeysPlugin() {
     });
     const onSelectionChange = () => {
       if (tripleClick) $keepToClickedCell();
-      return false;
+      // Such a Select All starts in the first cell, and Lexical's table code
+      // would cut it down to that table (#311). Keep that code out.
+      return selectedAll;
     };
 
     // Cut and paste replace the selection too, without a key that says so.
