@@ -337,10 +337,14 @@ export function PastePlugin() {
         if (asPlainText || !html) {
           if (!text) {
             // With HTML or Lexical's JSON format alone, which another page can
-            // write, nothing is pasted: Lexical would import it unfiltered.
-            const unfiltered = Boolean(html || clipboardData.getData(LEXICAL_TYPE));
-            if (unfiltered) event.preventDefault();
-            return unfiltered;
+            // write, nothing is pasted: Lexical would import it unfiltered. Nor
+            // with a file alone, such as a screenshot: Firefox would delete the
+            // selected text for it.
+            const ignored = Boolean(
+              html || clipboardData.getData(LEXICAL_TYPE) || clipboardData.files?.length,
+            );
+            if (ignored) event.preventDefault();
+            return ignored;
           }
           event.preventDefault();
           editor.update(() => {
