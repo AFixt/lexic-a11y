@@ -307,20 +307,20 @@ for (const [name, html, keys, order] of [
     }
     await page.keyboard.type('Q');
 
-    // The blocks of the editor, with their images and rules.
-    await expect
-      .poll(() =>
-        editor.evaluate((root) => {
-          const walk = (node) => {
-            if (node.nodeType === Node.TEXT_NODE) return node.textContent;
-            if (node.nodeName === 'IMG') return '<img>';
-            if (node.nodeName === 'HR') return 'HR';
-            return [...node.childNodes].map(walk).join('');
-          };
-          return [...root.children].map(walk).filter(Boolean);
-        }),
-      )
-      .toEqual(order);
+    await expect.poll(() => readBlocks(editor)).toEqual(order);
+  });
+}
+
+// The blocks of the editor, with their images and rules.
+function readBlocks(editor) {
+  return editor.evaluate((root) => {
+    const walk = (node) => {
+      if (node.nodeType === Node.TEXT_NODE) return node.textContent;
+      if (node.nodeName === 'IMG') return '<img>';
+      if (node.nodeName === 'HR') return 'HR';
+      return [...node.childNodes].map(walk).join('');
+    };
+    return [...root.children].map(walk).filter(Boolean);
   });
 }
 
@@ -346,3 +346,67 @@ for (const [name, html, first, keys] of [
     await expect(editor).not.toContainText('mid');
   });
 }
+
+// In text from right to left the left arrow goes forward, and the left half of
+// an image is its far side (#357).
+const HEBREW_IMAGE = `<img src="${PIXEL}" alt="pic">`;
+
+async function openAt(page, html) {
+  await page.goto(`/?seed=${encodeURIComponent(html)}`);
+  const editor = page.locator('.editor-input');
+  await expect(editor).toContainText('אב');
+  await editor.getByText('אב').click({ delay: 80 });
+  await page.waitForTimeout(100);
+  return editor;
+}
+
+async function pressEach(page, keys) {
+  for (const key of keys) {
+    await page.keyboard.press(key);
+    await page.waitForTimeout(100);
+  }
+}
+
+for (const [half, x, order] of [
+  ['left', 8, ['אב<img>Qגד']],
+  ['right', 32, ['אבQ<img>גד']],
+]) {
+  test(`in Hebrew, a click on the ${half} half of an image lands on that side`, async ({
+    page,
+  }) => {
+    const editor = await openAt(page, `<p>אב${HEBREW_IMAGE}גד</p>`);
+    // The editor does not keep the size of the image: give it two halves to click.
+    await page.addStyleTag({ content: '.editor-input img { width: 40px; height: 20px }' });
+    await editor.locator('img').click({ position: { x, y: 10 } });
+    await page.waitForTimeout(100);
+    await page.keyboard.type('Q');
+
+    await expect.poll(() => readBlocks(editor)).toEqual(order);
+  });
+}
+
+test('in Hebrew, typing after Shift+Left Arrow onto a rule is kept', async ({ page }) => {
+  const editor = await openAt(page, '<p>אב</p><hr>');
+  await pressEach(page, ['End', 'Shift+ArrowLeft']);
+  await page.keyboard.type('Q');
+
+  await expect(editor).toContainText('Q');
+});
+
+test('in Hebrew, Left Arrow goes past an image at the end of a line', async ({ page }) => {
+  const editor = await openAt(page, `<p>אב${HEBREW_IMAGE}</p>`);
+  await pressEach(page, ['Home', 'ArrowLeft', 'ArrowLeft', 'ArrowLeft', 'ArrowLeft']);
+  await page.keyboard.type('Q');
+
+  await expect.poll(() => readBlocks(editor)).toEqual(['אב<img>Q']);
+});
+
+test('in Hebrew, Left Arrow at the end of a paragraph selects the rule after it', async ({
+  page,
+}) => {
+  const editor = await openAt(page, '<p>אב</p><hr><p>גד</p>');
+  await pressEach(page, ['End', 'ArrowLeft', 'Delete']);
+
+  await expect(editor.locator('hr')).toHaveCount(0);
+  await expect.poll(() => readBlocks(editor)).toEqual(['אב', 'גד']);
+});
