@@ -362,10 +362,10 @@ function registerSelectedImageKeys(editor, leftwardRef) {
   };
 }
 
-// Firefox ends a double click on the word before a line break or an image after
-// that text, in the paragraph, and WebKit can end a selection after a table.
-// Lexical then takes the position in the paragraph
-// for one in the text, and types or deletes at the wrong place.
+// Firefox ends a double click on the word before a line break after that text,
+// in the paragraph, and WebKit can end a selection after a table. Lexical then
+// takes the position in the paragraph for one in the text, and types or deletes
+// at the wrong place.
 function $endSelectionInText() {
   const selection = $getSelection();
   if (!$isRangeSelection(selection) || selection.isCollapsed()) return false;
