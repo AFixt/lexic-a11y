@@ -37,13 +37,26 @@ const mockAnchorNode = {
 
 // Mock text nodes returned by selection.getNodes() for clear-formatting tests
 const mockTextNodes = [
-  { setFormat: jest.fn(), setStyle: jest.fn() },
-  { setFormat: jest.fn(), setStyle: jest.fn() },
+  {
+    setFormat: jest.fn(),
+    setStyle: jest.fn(),
+    getFormat: () => 1,
+    getStyle: () => '',
+    getParent: () => null,
+  },
+  {
+    setFormat: jest.fn(),
+    setStyle: jest.fn(),
+    getFormat: () => 1,
+    getStyle: () => '',
+    getParent: () => null,
+  },
 ];
 
 const mockSelection = {
   isRange: true,
   isCollapsed: jest.fn(() => false),
+  isBackward: jest.fn(() => false),
   getTextContent: jest.fn(() => 'selected text'),
   getNodes: jest.fn(() => mockTextNodes),
   insertText: jest.fn(),
@@ -848,22 +861,25 @@ describe('ToolbarPlugin Component', () => {
     expect($createQuoteNode).toHaveBeenCalled();
   });
 
-  it('converts back to a paragraph when the selection is already a quote', async () => {
+  it('takes the quote away when the selection is already in one', async () => {
     const user = userEvent.setup();
     $setBlocksType.mockClear();
-    $createParagraphNode.mockClear();
-    $isQuoteNode.mockReturnValue(true);
+    // Only the anchor is a quote: the selected text nodes are not.
+    $isQuoteNode.mockImplementation((node) => node === mockAnchorNode);
+    mockAnchorNode.getChildren = jest.fn(() => []);
+    mockAnchorNode.isEmpty = jest.fn(() => false);
+    mockAnchorNode.remove = jest.fn();
 
     renderWithI18n(<ToolbarPlugin showDocs={false} setShowDocs={setShowDocs} />);
     await user.click(screen.getByLabelText('Blockquote'));
 
-    expect($setBlocksType).toHaveBeenCalled();
-    // The block creator passed to $setBlocksType must produce a paragraph node
-    const creator = $setBlocksType.mock.calls[$setBlocksType.mock.calls.length - 1][1];
-    creator();
-    expect($createParagraphNode).toHaveBeenCalled();
+    expect(mockAnchorNode.remove).toHaveBeenCalled();
+    expect($setBlocksType).not.toHaveBeenCalled();
 
     $isQuoteNode.mockReturnValue(false);
+    delete mockAnchorNode.getChildren;
+    delete mockAnchorNode.isEmpty;
+    delete mockAnchorNode.remove;
   });
 
   it('toggles blockquote with the Ctrl+Shift+Q keyboard shortcut', () => {
@@ -1085,6 +1101,45 @@ describe('ToolbarPlugin Component', () => {
 
     expect(screen.getByRole('button', { name: 'Insert' })).toBeEnabled();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('leaves the focus in a link field the user has already moved to', () => {
+    jest.useFakeTimers();
+    renderWithI18n(<ToolbarPlugin showDocs={false} setShowDocs={setShowDocs} />);
+    fireEvent.click(screen.getByLabelText('Insert Link'));
+    const text = document.getElementById('link-text');
+    text.focus();
+
+    act(() => {
+      jest.advanceTimersByTime(60);
+    });
+
+    expect(text).toHaveFocus();
+    jest.useRealTimers();
+  });
+
+  it.each([
+    ['Insert Link', 'link-url'],
+    ['Insert Image', 'image-url'],
+    ['Insert Table', 'table-rows'],
+  ])('%s takes the focus from a field of the host page', (button, field) => {
+    jest.useFakeTimers();
+    renderWithI18n(
+      <>
+        <input aria-label="host field" />
+        <ToolbarPlugin showDocs={false} setShowDocs={setShowDocs} />
+      </>,
+    );
+    screen.getByLabelText('host field').focus();
+    // A click that moves no focus, as from a script.
+    fireEvent.click(screen.getByLabelText(button));
+
+    act(() => {
+      jest.advanceTimersByTime(60);
+    });
+
+    expect(document.getElementById(field)).toHaveFocus();
+    jest.useRealTimers();
   });
 
   it('edits an existing link in place without duplicating its text', async () => {
