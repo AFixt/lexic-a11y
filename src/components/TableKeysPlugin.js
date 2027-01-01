@@ -264,7 +264,11 @@ export function TableKeysPlugin() {
         const { anchorNode } = window.getSelection();
         // In an empty cell the caret is on the cell itself.
         const element = anchorNode instanceof Element ? anchorNode : anchorNode?.parentElement;
-        element?.closest('td, th')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+        const cell = element?.closest('td, th');
+        // The editor itself can be in a table cell of the host page.
+        if (editor.getRootElement()?.contains(cell)) {
+          cell.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+        }
       };
       editor.update(() => {}, { onUpdate: show });
       return false;

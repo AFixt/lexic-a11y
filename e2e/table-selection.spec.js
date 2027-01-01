@@ -177,7 +177,8 @@ test('Tab and Shift+Tab bring the cell into view', async ({ page }) => {
   const row = Array.from({ length: 6 }, (_, i) => `<td>column${i}</td>`).join('');
   const table = `<table><tbody><tr>${row}</tr><tr>${row}</tr></tbody></table>`;
   await page.goto(`/?seed=${encodeURIComponent(table)}`);
-  await page.locator(`${EDITOR} td`).first().click();
+  // A very short click can leave a cell selection behind (#346).
+  await page.locator(`${EDITOR} td`).first().click({ delay: 80 });
   await press(page, 'End');
 
   // How far the cell with the caret sticks out of the editing area, at most.
