@@ -10,7 +10,10 @@
 // The document is built from the editing DOM rather than from the serialized
 // `onContentChange` HTML precisely because only the editing DOM can be mapped
 // back to nodes. The two describe the same structure — headings, lists, links,
-// images, tables — which is what these checks judge.
+// images, tables — which is what these checks judge; where the editing view
+// differs from the saved HTML, the copy is changed to match it.
+
+import { markRowHeaders, nestLists } from './output-structure';
 
 export const REF_ATTRIBUTE = 'data-lexic-a11y-ref';
 
@@ -34,6 +37,25 @@ function stripEditingAttributes(element) {
       element.removeAttribute(name);
     }
   }
+}
+
+/**
+ * Give the copy the structure of the saved HTML: `<pre>` for a code block, the
+ * header cells' `scope`, and a nested list inside the item above. The elements
+ * keep their reference numbers.
+ * @param {HTMLElement} copy
+ */
+function matchSavedStructure(copy) {
+  // The class the editor's theme gives a code block, unlike inline code
+  for (const code of copy.querySelectorAll('code.editor-code-block')) {
+    const pre = copy.ownerDocument.createElement('pre');
+    for (const { name, value } of code.attributes) pre.setAttribute(name, value);
+    pre.append(...code.childNodes);
+    code.replaceWith(pre);
+  }
+  markRowHeaders(copy);
+  for (const cell of copy.querySelectorAll('th:not([scope])')) cell.setAttribute('scope', 'col');
+  nestLists(copy);
 }
 
 /**
@@ -63,6 +85,8 @@ export function buildCheckDocument(root, { lang = 'en', title = 'Content' } = {}
     table.removeAttribute('aria-label');
     table.prepend(caption);
   }
+
+  matchSavedStructure(clone);
 
   const doc = root.ownerDocument.implementation.createHTMLDocument(title);
   doc.documentElement.setAttribute('lang', lang);
