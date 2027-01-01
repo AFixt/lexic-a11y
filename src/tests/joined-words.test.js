@@ -6,9 +6,10 @@ import { I18nextProvider } from 'react-i18next';
 import Editor from '../components/Editor';
 import { parseHtml } from '../utils/html-to-nodes';
 import i18n from '../utils/i18n';
+import { sanitizePastedHtml } from '../utils/sanitize-html';
 
-// The output's text, with a `|` at every line break and block end.
-async function words(initialValue) {
+// What the editor puts out for the given content, and a last paragraph.
+async function load(initialValue) {
   const onContentChange = jest.fn();
   render(
     <I18nextProvider i18n={i18n}>
@@ -16,7 +17,12 @@ async function words(initialValue) {
     </I18nextProvider>,
   );
   await waitFor(() => expect(onContentChange.mock.lastCall?.[0]).toContain('END'));
-  const html = onContentChange.mock.lastCall[0]
+  return onContentChange.mock.lastCall[0];
+}
+
+// The output's text, with a `|` at every line break and block end.
+async function words(initialValue) {
+  const html = (await load(initialValue))
     // A nested list sits inside its item, so its start ends the item's text.
     .replace(/<br>|<\/(p|li|td|th|h\d|div)>|(?=<[ou]l)/g, '|')
     .replace(/<img[^>]*>/g, '[image]')
@@ -32,6 +38,16 @@ describe('joined words', () => {
     ['a div in a div', '<div>one<div>two</div></div>', 'one|two'],
     ['divs in a cell', '<table><tr><td><div>one</div><div>two</div></td></tr></table>', 'one|two'],
     ['sibling divs', '<div>one</div>\n<div>two</div>', 'one|two'],
+    ['the blocks of a linked card', '<a href="/x"><div>one</div><div>two</div></a>', 'one|two'],
+    ['nested blocks in a link', '<a href="/x"><div><h3>T</h3><p>d</p></div></a>', 'T|d'],
+    [
+      'two linked cards',
+      '<a href="/x"><div>one</div></a><a href="/y"><div>two</div></a>',
+      'one|two',
+    ],
+    ['text beside a linked card', '<p>a<a href="/x"><div>one</div></a>b</p>', 'a|one|b'],
+    ['a legend', '<fieldset><legend>L</legend>text</fieldset>', 'L|text'],
+    ['a code block in a list item', '<ul><li>a<pre>c</pre>b</li></ul>', 'a|c|b'],
     ['spaces around an image', '<p>see <img src="/a.png" alt="x"> here</p>', 'see [image] here'],
     [
       'spaces around a linked image',
@@ -42,6 +58,11 @@ describe('joined words', () => {
       'a space between bold text and an image',
       '<p><b>see</b> <img src="/a.png" alt="x"></p>',
       'see [image]',
+    ],
+    [
+      'spaces around an image in <small>',
+      '<p>aa <small><img src="/a.png" alt="x"></small> bb</p>',
+      'aa [image] bb',
     ],
   ])('keeps %s', async (_what, html, expected) => {
     expect(await words(html)).toBe(expected);
@@ -66,4 +87,61 @@ it('adds no empty line between two lists in one item', () => {
 
 it('takes an attribute name that setAttribute refuses', () => {
   expect(() => parseHtml('<div @click="x">one</div>')).not.toThrow();
+});
+
+it.each([
+  '<details><summary>S</summary>text</details>',
+  '<fieldset><legend>L</legend>x</fieldset>',
+])('keeps %s apart when pasted', (html) => {
+  const body = parseHtml(sanitizePastedHtml(html)).body;
+  expect(body.firstElementChild.textContent).toHaveLength(1);
+});
+
+it('puts no paragraph inside a pasted link', () => {
+  const html = '<a href="/x"><div>one</div><div>two</div></a>';
+  const dom = parseHtml(sanitizePastedHtml(html));
+  expect(dom.body.querySelector('a p, a div')).toBeNull();
+  expect([...dom.body.querySelectorAll('a')].map((a) => a.textContent)).toEqual(['one', 'two']);
+});
+
+// Headings are how screen reader users find their way (#252).
+it.each(['h2', 'blockquote'])('keeps a <%s> in a linked card', async (tag) => {
+  const html = await load(`<a href="https://example.com"><${tag}>head</${tag}><p>para</p></a>`);
+  const dom = new DOMParser().parseFromString(html, 'text/html');
+  expect(dom.querySelector(`${tag} a`)?.textContent).toBe('head');
+});
+
+// Lexical takes these inline tags for blocks, and drops the spaces beside (#315).
+it.each([
+  'bdi',
+  'bdo',
+  'big',
+  'button',
+  'data',
+  'dfn',
+  'font',
+  'mark',
+  'nobr',
+  'small',
+  'strike',
+  'wbr',
+  'custom-tag',
+])('keeps the spaces around <%s>', async (tag) => {
+  expect(await words(`<p>aa <${tag}>bb</${tag}> cc</p>`)).toBe('aa bb cc');
+});
+
+// Lexical split a cell at every formatted piece (#319).
+it.each([
+  ['a bold word', 'aa <b>bb</b> cc', 'aa bb cc'],
+  ['a link', 'aa <a href="https://example.com">bb</a> cc', 'aa bb cc'],
+  ['a small word', 'aa <small>bb</small> cc', 'aa bb cc'],
+  ['an image', 'aa <img src="/a.png" alt="x"> bb', 'aa [image] bb'],
+  ['a line break', 'aa<br>bb', 'aa|bb'],
+])('keeps a cell with %s together', async (_what, cell, expected) => {
+  expect(await words(`<table><tbody><tr><td>${cell}</td></tr></tbody></table>`)).toBe(expected);
+});
+
+it('gives a cell with a line break one paragraph', () => {
+  const dom = parseHtml('<table><tr><td>aa<br>bb</td></tr></table>');
+  expect(dom.body.querySelectorAll('td > p')).toHaveLength(1);
 });
