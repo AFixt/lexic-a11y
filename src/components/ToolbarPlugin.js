@@ -596,10 +596,20 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
         toolbar?.closest('.lexical-accessible-editor'),
       ];
       if (!inside.some((element) => element?.contains(from))) return;
+      // With Shift or Option, a digit key sends another character ('*' for 8, '¡'
+      // for 1), so digits are read from the key itself, unless a digit is typed.
+      // So are letters when the keyboard types another script, such as Cyrillic,
+      // or a letter outside ASCII: then the key's place on a US keyboard counts.
+      // The Greek Q key types ';' and ':'.
+      const other = e.key > '~' || (e.code === 'KeyQ' && (e.key === ';' || e.key === ':'));
+      const pressed = other ? /^(?:Digit|Key)(.)$/ : /^Digit(\d)$/;
+      const typed = /^\d$/.test(e.key) ? null : pressed.exec(e.code)?.[1];
+      const key = (typed ?? e.key).toLowerCase();
+
       // Behind an open dialog the document stays as it is. In the help, its own
       // key still closes it.
       if (from.closest?.('.link-dialog')) return;
-      if (from.closest?.('.editor-docs-content') && e.key.toLowerCase() !== 'd') return;
+      if (from.closest?.('.editor-docs-content') && key !== 'd') return;
 
       // Basic formatting shortcuts.
       // NOTE: Ctrl/Cmd+B, +I, and +U are intentionally NOT handled here —
@@ -607,7 +617,7 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
       // FORMAT_TEXT_COMMAND again from this document-level listener applied
       // the format a second time (a net no-op), a bug caught by the E2E suite.
       if (mod && !e.altKey) {
-        switch (e.key.toLowerCase()) {
+        switch (key) {
           case 'k':
             // Open the same accessible dialog as the toolbar button
             // (replaces the old, far less accessible window.prompt)
@@ -629,14 +639,12 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
             break;
           case '8':
             if (e.shiftKey && can('bulletList')) {
-              // For * (Shift+8)
               e.preventDefault();
               editor.dispatchCommand(INSERT_UNORDERED_LIST_COMMAND, undefined);
             }
             break;
           case '7':
             if (e.shiftKey && can('numberedList')) {
-              // For & (Shift+7)
               e.preventDefault();
               editor.dispatchCommand(INSERT_ORDERED_LIST_COMMAND, undefined);
             }
@@ -693,8 +701,10 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
       }
 
       // Heading shortcuts with Ctrl/Cmd + Alt + [1-6]
-      if (mod && e.altKey) {
-        const tag = `h${e.key}`;
+      // AltGr can count as Ctrl+Alt, but types a character. A Mac has no AltGr,
+      // and Firefox reports it there for each press of Option.
+      if (mod && e.altKey && (isMac || !e.getModifierState('AltGraph'))) {
+        const tag = `h${key}`;
         if (HEADING_FORMATS.includes(tag) && can(tag)) {
           e.preventDefault();
           setHeading(tag);

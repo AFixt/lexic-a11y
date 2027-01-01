@@ -83,6 +83,10 @@ editing more accessible to all users.
 On macOS use <kbd>Cmd</kbd> wherever <kbd>Ctrl</kbd> is shown. The same list is
 available in-app from the help overlay (<kbd>Ctrl</kbd>+<kbd>D</kbd>).
 
+Where a key types another script, or a letter outside ASCII, its place on a US
+keyboard counts: <kbd>Ctrl</kbd>+<kbd>K</kbd> works on a Russian or Greek
+keyboard.
+
 | Shortcut             | Action                                 |
 | -------------------- | -------------------------------------- |
 | `Ctrl+B` / `I` / `U` | Bold / Italic / Underline              |
