@@ -19,6 +19,7 @@ import {
   DELETE_CHARACTER_COMMAND,
   DELETE_LINE_COMMAND,
   DELETE_WORD_COMMAND,
+  INSERT_LINE_BREAK_COMMAND,
   KEY_BACKSPACE_COMMAND,
   KEY_DELETE_COMMAND,
   KEY_DOWN_COMMAND,
@@ -157,9 +158,16 @@ function $preparePaste(event) {
   const types = ['text/plain', 'text/html', 'text/uri-list'];
   const hasText = types.some((type) => data?.getData(type));
   const selection = $getSelection();
-  if (hasText && $endBeyondTable()) selection.removeText();
+  if (hasText) $readyForInsert();
   else $turnForward(selection);
   return false;
+}
+
+// Before an image or a link goes in: Lexical freezes over a selection that ends
+// in a table, and loses one that runs upwards, so handle it as a paste (#318).
+export function $readyForInsert() {
+  if ($endBeyondTable()) $getSelection().removeText();
+  else $turnForward($getSelection());
 }
 
 /**
@@ -225,7 +233,14 @@ export function TableKeysPlugin() {
       return false;
     };
 
+    // Lexical loses an upward selection here too, and inserts nothing (#317).
+    const onLineBreak = () => {
+      $turnForward($getSelection());
+      return false;
+    };
+
     const unregister = [
+      [INSERT_LINE_BREAK_COMMAND, onLineBreak],
       [SELECTION_CHANGE_COMMAND, onSelectionChange],
       [CUT_COMMAND, onCut],
       [PASTE_COMMAND, $preparePaste],
