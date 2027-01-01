@@ -1,7 +1,7 @@
 // InitialContentPlugin.js
 import { $generateNodesFromDOM } from '@lexical/html';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
-import { $getRoot, $getSelection, $isRangeSelection } from 'lexical';
+import { $getRoot, $getSelection, $isParagraphNode, $isRangeSelection, $isTextNode } from 'lexical';
 import { useEffect, useRef } from 'react';
 
 import { parseHtml } from '../utils/html-to-nodes';
@@ -32,21 +32,53 @@ export function InitialContentPlugin({ html, keepFormatting }) {
 
     // Outside the update: see parseHtml.
     const dom = parseHtml(html, keepFormatting);
-    editor.update(() => {
-      const root = $getRoot();
-      // Replace the default empty paragraph, then insert the parsed nodes at a
-      // root selection so inline/text nodes are wrapped into blocks correctly.
-      const nodes = $generateNodesFromDOM(editor, dom);
-      root.clear();
-      root.select();
-      const selection = $getSelection();
-      if ($isRangeSelection(selection)) {
-        selection.insertNodes(nodes);
-      } else {
-        root.append(...nodes);
-      }
-    });
+    editor.update(
+      () => {
+        const root = $getRoot();
+        // A value that arrives late must not replace what the user already wrote.
+        const [first] = root.getChildren();
+        if (
+          root.getChildrenSize() > 1 ||
+          (first && !($isParagraphNode(first) && first.isEmpty()))
+        ) {
+          return;
+        }
+        // Replace the default empty paragraph, then insert the parsed nodes at a
+        // root selection so inline/text nodes are wrapped into blocks correctly.
+        const nodes = $generateNodesFromDOM(editor, dom);
+        root.clear();
+        root.select();
+        const selection = $getSelection();
+        if ($isRangeSelection(selection)) {
+          selection.insertNodes(nodes);
+          // The caret is at the end now. Typing goes on in the format of the text
+          // there, as it does after any other move.
+          const last = selection.anchor.getNode();
+          if ($isTextNode(last)) {
+            selection.format = last.getFormat();
+            selection.style = last.getStyle();
+          }
+        } else {
+          root.append(...nodes);
+        }
+      },
+      // Loading leaves the caret at the end. Keep it out of the page while the focus is
+      // elsewhere: Firefox starts the next Tab there, past all that is before the editor.
+      { tag: 'collaboration' },
+    );
   }, [editor, html, keepFormatting]);
+
+  // React's strict mode attaches the editor twice, which writes the caret again.
+  useEffect(
+    () =>
+      editor.registerRootListener((root) => {
+        const selection = window.getSelection();
+        if (root && document.activeElement !== root && root.contains(selection.anchorNode)) {
+          selection.removeAllRanges();
+        }
+      }),
+    [editor],
+  );
 
   return null;
 }
