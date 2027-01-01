@@ -130,6 +130,12 @@ function focusField(field) {
   if (!field?.closest('[role="dialog"]').contains(document.activeElement)) field?.focus();
 }
 
+// Whether something is selected that cannot take a link.
+function $isLinkImpossible() {
+  const selection = $getSelection();
+  return selection !== null && !$isRangeSelection(selection);
+}
+
 export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFormats }) {
   const [editor] = useLexicalComposerContext();
   const { t } = useTranslation();
@@ -154,6 +160,8 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
   const [isUnderline, setIsUnderline] = useState(false);
   const [isStrikethrough, setIsStrikethrough] = useState(false);
   const [isLinkActive, setIsLinkActive] = useState(false);
+  // A link needs a text range: not selected cells, a rule or an image.
+  const [isLinkBlocked, setIsLinkBlocked] = useState(false);
   const [showImageDialog, setShowImageDialog] = useState(false);
   const [imageUrl, setImageUrl] = useState('');
   const [imageAlt, setImageAlt] = useState('');
@@ -432,6 +440,7 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
   // Open the link dialog, pre-filled from an existing link when the
   // cursor/selection is inside one (edit mode), or from the selected text
   const openLinkDialog = useCallback(() => {
+    if (editor.getEditorState().read($isLinkImpossible)) return;
     savedLinkSelectionRef.current = null;
     editor.getEditorState().read(() => {
       const selection = $getSelection();
@@ -818,6 +827,8 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
         editorState.read(() => {
           try {
             const selection = $getSelection();
+
+            setIsLinkBlocked($isLinkImpossible());
 
             // Reset all format states when there's no valid selection
             if (!selection || !$isRangeSelection(selection)) {
@@ -1484,6 +1495,7 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
                 `${isLinkActive ? t('editLink') : t('insertLink')} (${modKey}+K)`,
               )}
               aria-pressed={isLinkActive ? true : false}
+              aria-disabled={isLinkBlocked}
             >
               <svg
                 className="icon-link"
