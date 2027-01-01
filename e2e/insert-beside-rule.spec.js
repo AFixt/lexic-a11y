@@ -175,3 +175,32 @@ for (const [name, act] of Object.entries(BLOCKS)) {
     expect(state).toContain('mmm');
   });
 }
+
+// At the start of a list item or a heading the new line goes in front of it.
+for (const [place, block] of [
+  ['a list item', '<ul><li><hr>bb</li></ul>'],
+  ['a heading', '<h2><hr>bb</h2>'],
+]) {
+  for (const [name, act] of [
+    ['Enter', (page) => page.keyboard.press('Enter')],
+    ['quote', (page) => button(page, /blockquote/i).click()],
+  ]) {
+    test(`${name} at the start of ${place} with a rule goes in front of it`, async ({ page }) => {
+      await page.goto(`/?seed=${encodeURIComponent(document_(block))}`);
+      await expect(page.locator(EDITOR)).toContainText('end');
+      await page.locator(`${EDITOR} hr`).click();
+      await expect.poll(() => selected(page)).toBe('node');
+      await page.keyboard.press('ArrowLeft');
+      await expect.poll(() => selected(page)).toBe('caret');
+
+      await act(page);
+      await page.locator(EDITOR).focus();
+      await page.keyboard.type('Q');
+
+      await expect.poll(() => stateOf(page)).toContain('Q');
+      const state = await stateOf(page);
+      expect(state.indexOf('Q')).toBeLessThan(state.indexOf('rule'));
+      expect(await isSound(page)).toBe(true);
+    });
+  }
+}

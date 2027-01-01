@@ -1,5 +1,5 @@
 // caret-line.js
-import { $isTableCellNode, $isTableNode, $isTableRowNode } from '@lexical/table';
+import { $isTableCellNode } from '@lexical/table';
 import {
   $createParagraphNode,
   $getRoot,
@@ -46,7 +46,8 @@ function $addLine(node, offset) {
     node.splice(Math.max(offset, 0), 0, [line]);
     return line;
   }
-  const isBefore = offset <= 0 && ($isTableNode(node) || $isTableRowNode(node));
+  // A caret at a start gets its line in front, also of a list or a heading.
+  const isBefore = offset <= 0;
   let beside = node;
   while (!$holdsLines(beside.getParent())) beside = beside.getParent();
   if (isBefore) beside.insertBefore(line);
