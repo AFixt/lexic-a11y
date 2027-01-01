@@ -974,6 +974,9 @@
   cursor: pointer;
   text-decoration: underline;
   font-size: 1rem;
+
+  /* WCAG 2.2 SC 2.5.8: the headings are listed close together. */
+  min-height: 24px;
   padding: 2px 4px;
 }
 
