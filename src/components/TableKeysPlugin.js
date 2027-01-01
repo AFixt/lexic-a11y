@@ -2,7 +2,12 @@
 // selection, so typed text was lost or landed outside the table (#250).
 import { $isListItemNode } from '@lexical/list';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
-import { $isGridSelection, $isTableCellNode, $isTableNode } from '@lexical/table';
+import {
+  $getTableCellNodeFromLexicalNode,
+  $isGridSelection,
+  $isTableCellNode,
+  $isTableNode,
+} from '@lexical/table';
 import {
   $createParagraphNode,
   $getNodeByKey,
@@ -10,12 +15,15 @@ import {
   $isRangeSelection,
   $isTextNode,
   COMMAND_PRIORITY_CRITICAL,
+  CUT_COMMAND,
   DELETE_CHARACTER_COMMAND,
   DELETE_LINE_COMMAND,
   DELETE_WORD_COMMAND,
   KEY_BACKSPACE_COMMAND,
   KEY_DELETE_COMMAND,
   KEY_DOWN_COMMAND,
+  PASTE_COMMAND,
+  SELECTION_CHANGE_COMMAND,
 } from 'lexical';
 import { useEffect } from 'react';
 
@@ -99,6 +107,65 @@ function $onEmptyLineAfterTable(selection) {
   );
 }
 
+// WebKit ends a triple click at the start of the next block, which can be the
+// next cell. Lexical would then select both cells. Keep to the one clicked.
+function $keepToClickedCell() {
+  const selection = $getSelection();
+  if (!$isRangeSelection(selection) || selection.isCollapsed()) return;
+  const cell = $getTableCellNodeFromLexicalNode(selection.anchor.getNode());
+  if (!cell || cell.is($getTableCellNodeFromLexicalNode(selection.focus.getNode()))) return;
+  const last = cell.getLastDescendant();
+  if ($isTextNode(last)) selection.focus.set(last.getKey(), last.getTextContentSize(), 'text');
+  else selection.focus.set(cell.getKey(), cell.getChildrenSize(), 'element');
+}
+
+// A selection that goes from the text into a table holds the whole table, but
+// ends inside it: Lexical then leaves the last cell's text, or a table without
+// rows. End it in an empty paragraph on the table's far side instead, and
+// return whether that was done.
+function $endBeyondTable() {
+  const selection = $getSelection();
+  if (!$isRangeSelection(selection) || selection.isCollapsed()) return false;
+  const [start, end] = selection.isBackward()
+    ? [selection.focus, selection.anchor]
+    : [selection.anchor, selection.focus];
+  // Not getTopLevelElement(): in a table it stops at the cell.
+  const block = (point) => [point.getNode(), ...point.getNode().getParents()].at(-2);
+  const first = block(start);
+  const last = block(end);
+  if (!first || !last || first.is(last)) return false;
+  if ($isTableNode(last)) {
+    const after = $createParagraphNode();
+    last.insertAfter(after);
+    end.set(after.getKey(), 0, 'element');
+  }
+  if ($isTableNode(first)) {
+    const before = $createParagraphNode();
+    first.insertBefore(before);
+    start.set(before.getKey(), 0, 'element');
+  }
+  return $isTableNode(first) || $isTableNode(last);
+}
+
+// Lexical freezes or loses the selection when it pastes over one that ends in a
+// table, so that one is emptied first, if there is text to put in (#307). Over
+// one that runs backwards it pastes nothing, so that one is turned round (#310).
+function $preparePaste(event) {
+  const data = event?.clipboardData;
+  const types = ['text/plain', 'text/html', 'text/uri-list'];
+  const hasText = types.some((type) => data?.getData(type));
+  const selection = $getSelection();
+  if (hasText && $endBeyondTable()) {
+    selection.removeText();
+  } else if ($isRangeSelection(selection) && selection.isBackward()) {
+    const { key, offset, type } = selection.anchor;
+    const { focus } = selection;
+    selection.anchor.set(focus.key, focus.offset, focus.type);
+    focus.set(key, offset, type);
+  }
+  return false;
+}
+
 /**
  * Keys that Lexical's table selection handles badly. It must be mounted before
  * the table plugins, so that its commands run first.
@@ -133,15 +200,39 @@ export function TableKeysPlugin() {
 
     // A typed character goes to the end of the cell that the selection reached.
     const onKeyDown = (event) => {
+      tripleClick = false;
       const selection = $getSelection();
       const typed = event.key.length === 1 && !event.ctrlKey && !event.metaKey;
       if (typed && $isGridSelection(selection)) {
         caretInCell(editor, selection.gridKey, selection.focus.key, true);
       }
+      if (typed || ['Backspace', 'Delete', 'Enter'].includes(event.key)) $endBeyondTable();
+      return false;
+    };
+
+    let tripleClick = false;
+    const onMouseDown = (event) => {
+      tripleClick = event.detail === 3;
+    };
+    const offRoot = editor.registerRootListener((root, previous) => {
+      previous?.removeEventListener('mousedown', onMouseDown);
+      root?.addEventListener('mousedown', onMouseDown);
+    });
+    const onSelectionChange = () => {
+      if (tripleClick) $keepToClickedCell();
+      return false;
+    };
+
+    // Cut and paste replace the selection too, without a key that says so.
+    const onCut = () => {
+      $endBeyondTable();
       return false;
     };
 
     const unregister = [
+      [SELECTION_CHANGE_COMMAND, onSelectionChange],
+      [CUT_COMMAND, onCut],
+      [PASTE_COMMAND, $preparePaste],
       [KEY_BACKSPACE_COMMAND, onDelete],
       [KEY_DELETE_COMMAND, onDelete],
       [KEY_DOWN_COMMAND, onKeyDown],
@@ -151,7 +242,10 @@ export function TableKeysPlugin() {
     ].map(([command, handler]) =>
       editor.registerCommand(command, handler, COMMAND_PRIORITY_CRITICAL),
     );
-    return () => unregister.forEach((off) => off());
+    return () => {
+      offRoot();
+      unregister.forEach((off) => off());
+    };
   }, [editor]);
 
   return null;
