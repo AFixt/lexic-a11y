@@ -56,3 +56,21 @@ for (const [name, html, keys, after] of [
     await expect.poll(async () => (await blocks(page)).join('/')).toBe(after.join('/'));
   });
 }
+
+test('Delete empties the last cell after a selection that ends past the table', async ({
+  page,
+}) => {
+  const html = '<table><tbody><tr><td>c0</td><td>aa bb</td></tr></tbody></table><p>zz</p>';
+  await page.goto(`/?seed=${encodeURIComponent(html)}`);
+  const cell = page.locator(`${EDITOR} td`).nth(1);
+  await cell.click();
+  for (const key of ['Home', 'Shift+End', 'Shift+ArrowRight']) {
+    await page.keyboard.press(key);
+    await page.waitForTimeout(100);
+  }
+
+  await page.keyboard.press('Delete');
+
+  await expect(cell).toHaveText('');
+  await expect(page.locator(`${EDITOR} > p`)).toHaveText(['zz']);
+});

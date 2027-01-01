@@ -326,14 +326,17 @@ function registerSelectedImageKeys(editor, leftwardRef) {
 }
 
 // Firefox ends a double click on the word before a line break or an image after
-// that text, in the paragraph. Lexical then takes the position in the paragraph
+// that text, in the paragraph, and WebKit can end a selection after a table.
+// Lexical then takes the position in the paragraph
 // for one in the text, and types or deletes at the wrong place.
 function $endSelectionInText() {
   const selection = $getSelection();
   if (!$isRangeSelection(selection) || selection.isCollapsed()) return false;
   const end = selection.isBackward() ? selection.anchor : selection.focus;
   if (end.type !== 'element' || end.offset === 0) return false;
-  const text = end.getNode().getChildAtIndex(end.offset - 1);
+  const before = end.getNode().getChildAtIndex(end.offset - 1);
+  // A table or another element ends with its last text.
+  const text = $isElementNode(before) ? before.getLastDescendant() : before;
   if ($isTextNode(text)) end.set(text.getKey(), text.getTextContentSize(), 'text');
   return false;
 }
