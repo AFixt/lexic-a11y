@@ -80,8 +80,8 @@ export function useTooltip(delay = TOOLTIP_DELAY_MS) {
     const onKeyDown = (event) => {
       if (event.key !== 'Escape') return;
       hide();
-      if (event.target !== active.element) return;
-      // Only the tooltip closes, not a dialog of the host around the editor.
+      // Only the tooltip closes, wherever the focus is: not a dialog of the
+      // host around the editor.
       event.preventDefault();
       event.stopPropagation();
     };

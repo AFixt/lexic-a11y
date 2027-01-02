@@ -62,6 +62,30 @@ test('a tooltip shows above the dialog of the host, and Escape closes only it', 
   expect(await hostIsOpen(page)).toBe(true);
 });
 
+// The focus does not have to be on the button that has the tooltip.
+for (const [where, focus] of [
+  ['in the text', (page) => page.locator('.editor-input').focus()],
+  ['on another button', (page) => button(page, 'Italic').focus()],
+]) {
+  test(`Escape with a hover tooltip and the focus ${where} closes only the tooltip`, async ({
+    page,
+  }) => {
+    await focus(page);
+    await button(page, 'Bold').hover();
+    const tooltip = page.getByRole('tooltip', { name: /bold/i });
+    await expect(tooltip).toBeVisible();
+
+    await page.keyboard.press('Escape');
+
+    await expect(page.getByRole('tooltip')).toHaveCount(0);
+    expect(await hostIsOpen(page)).toBe(true);
+
+    // With no tooltip, the key is the host's again.
+    await page.keyboard.press('Escape');
+    await expect.poll(() => hostIsOpen(page)).toBe(false);
+  });
+}
+
 // Dialogs of component libraries listen for the key themselves.
 test('Escape in the editor does not reach a key listener of the host', async ({ page }) => {
   await page.evaluate(() => {

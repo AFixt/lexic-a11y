@@ -76,6 +76,24 @@ describe('useTooltip', () => {
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
   });
 
+  it('takes Escape from the host wherever the focus is, only while it shows', () => {
+    render(<Harness />);
+    fireEvent.mouseEnter(screen.getByRole('button'));
+    // Not yet shown: the key is the host's.
+    expect(fireEvent.keyDown(document.body, { key: 'Escape' })).toBe(true);
+
+    act(() => jest.advanceTimersByTime(TOOLTIP_DELAY_MS));
+    const host = jest.fn();
+    window.addEventListener('keydown', host);
+    expect(fireEvent.keyDown(document.body, { key: 'Escape' })).toBe(false);
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+    expect(host).not.toHaveBeenCalled();
+
+    expect(fireEvent.keyDown(document.body, { key: 'Escape' })).toBe(true);
+    expect(host).toHaveBeenCalledTimes(1);
+    window.removeEventListener('keydown', host);
+  });
+
   it('cancels a pending tooltip if the pointer leaves before the delay', () => {
     render(<Harness />);
     const button = screen.getByRole('button');
