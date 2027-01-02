@@ -50,6 +50,7 @@ const otherEngines = [
   'word-before-break.spec.js',
   'insert-block-at-edge.spec.js',
   'list-shortcuts.spec.js',
+  'toolbar-rtl.spec.js',
 ];
 
 export default defineConfig({

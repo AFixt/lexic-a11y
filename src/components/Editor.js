@@ -205,6 +205,14 @@ function hintSeparator(index, count) {
   return count === 2 ? ' ' : ', ';
 }
 
+// A translated text with its keys marked `<kbd>…</kbd>`, so that a translation
+// can put them anywhere in the sentence.
+const withKeys = (text) =>
+  text.split(/<\/?kbd>/).map((part, index) =>
+    // The parts never move, so their place is their key.
+    index % 2 ? <kbd key={index}>{part}</kbd> : part,
+  );
+
 /**
  * The help overlay as a modal dialog (#245): it takes the focus, keeps it,
  * closes on Escape and gives the focus back.
@@ -314,77 +322,27 @@ export default function Editor({
   const shortcutTransformers = useMemo(() => markdownShortcutTransformers(allowed), [allowed]);
   const headingLevels = HEADING_FORMATS.filter(can).map((format) => format.slice(1));
   // Markdown auto-formatting hints for the help overlay, in sentence order
+  const headingKeys =
+    headingLevels.length === HEADING_FORMATS.length
+      ? '<kbd>#</kbd>–<kbd>######</kbd>'
+      : headingLevels
+          .map((level) => `<kbd>${'#'.repeat(Number(level))}</kbd>`)
+          .join(` ${t('helpOr')} `);
   const markdownHints = [
     headingLevels.length > 0 && {
       key: 'heading',
-      content: (
-        <>
-          {headingLevels.length === HEADING_FORMATS.length ? (
-            <>
-              <kbd>#</kbd>–<kbd>######</kbd>
-            </>
-          ) : (
-            headingLevels.map((level, index) => (
-              <Fragment key={level}>
-                {index > 0 ? ' or ' : null}
-                <kbd>{'#'.repeat(Number(level))}</kbd>
-              </Fragment>
-            ))
-          )}{' '}
-          for headings
-        </>
-      ),
+      content: withKeys(t('helpHintHeadings', { keys: headingKeys })),
     },
-    can('blockquote') && {
-      key: 'blockquote',
-      content: (
-        <>
-          <kbd>&gt;</kbd> for a blockquote
-        </>
-      ),
-    },
-    can('bulletList') && {
-      key: 'bulletList',
-      content: (
-        <>
-          <kbd>-</kbd> or <kbd>*</kbd> for a bullet list
-        </>
-      ),
-    },
-    can('numberedList') && {
-      key: 'numberedList',
-      content: (
-        <>
-          <kbd>1.</kbd> for a numbered list
-        </>
-      ),
-    },
-    can('bold') && { key: 'bold', content: <kbd>**bold**</kbd> },
-    can('italic') && { key: 'italic', content: <kbd>*italic*</kbd> },
-    can('code') && {
-      key: 'code',
-      content: (
-        <>
-          <kbd>`code`</kbd> for inline code
-        </>
-      ),
-    },
-    can('codeBlock') && {
-      key: 'codeBlock',
-      content: (
-        <>
-          <kbd>```</kbd> for a code block
-        </>
-      ),
-    },
-    can('link') && {
-      key: 'link',
-      content: (
-        <>
-          <kbd>[text](url)</kbd> for links
-        </>
-      ),
-    },
+    ...[
+      ['blockquote', 'helpHintBlockquote'],
+      ['bulletList', 'helpHintBulletList'],
+      ['numberedList', 'helpHintNumberedList'],
+      ['bold', 'helpHintBold'],
+      ['italic', 'helpHintItalic'],
+      ['code', 'helpHintCode'],
+      ['codeBlock', 'helpHintCodeBlock'],
+      ['link', 'helpHintLink'],
+    ].map(([format, key]) => can(format) && { key: format, content: withKeys(t(key)) }),
   ].filter(Boolean);
 
   return (
@@ -409,7 +367,7 @@ export default function Editor({
                   ariaMultiline
                 />
               }
-              placeholder={<div className="editor-placeholder">Start writing...</div>}
+              placeholder={<div className="editor-placeholder">{t('placeholder')}</div>}
               ErrorBoundary={LexicalErrorBoundary}
             />
             {/* Before the HistoryPlugin, which reads what it marks */}
@@ -458,91 +416,91 @@ export default function Editor({
         {showDocs ? (
           <DocsDialog onClose={() => setShowDocs(false)}>
             <div className="editor-docs-header">
-              <h2 id="editor-docs-title">Editor Shortcuts</h2>
+              <h2 id="editor-docs-title">{t('helpTitle')}</h2>
               <button
                 type="button"
                 onClick={() => setShowDocs(false)}
-                aria-label="Close documentation"
+                aria-label={t('helpClose')}
                 className="close-docs-button"
               >
                 &times;
               </button>
             </div>
             <div className="editor-docs-body">
-              <p className="editor-docs-platform-note">
-                On macOS, use <kbd>Cmd</kbd> (⌘) wherever <kbd>Ctrl</kbd> is shown.
-              </p>
+              <p className="editor-docs-platform-note">{withKeys(t('helpMacNote'))}</p>
               <div className="shortcuts-sections">
                 <section className="shortcuts-section">
-                  <h3>Text formatting</h3>
+                  <h3>{t('helpTextFormatting')}</h3>
                   <dl className="shortcuts-list">
                     {can('bold') ? (
                       <div className="shortcut-row">
                         <dt>
-                          <kbd>Ctrl</kbd> + <kbd>B</kbd>
+                          <kbd>{t('keyCtrl')}</kbd> + <kbd>B</kbd>
                         </dt>
-                        <dd>Bold</dd>
+                        <dd>{t('bold')}</dd>
                       </div>
                     ) : null}
                     {can('italic') ? (
                       <div className="shortcut-row">
                         <dt>
-                          <kbd>Ctrl</kbd> + <kbd>I</kbd>
+                          <kbd>{t('keyCtrl')}</kbd> + <kbd>I</kbd>
                         </dt>
-                        <dd>Italic</dd>
+                        <dd>{t('italic')}</dd>
                       </div>
                     ) : null}
                     {can('underline') ? (
                       <div className="shortcut-row">
                         <dt>
-                          <kbd>Ctrl</kbd> + <kbd>U</kbd>
+                          <kbd>{t('keyCtrl')}</kbd> + <kbd>U</kbd>
                         </dt>
-                        <dd>Underline</dd>
+                        <dd>{t('underline')}</dd>
                       </div>
                     ) : null}
                     {can('strikethrough') ? (
                       <div className="shortcut-row">
                         <dt>
-                          <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>X</kbd>
+                          <kbd>{t('keyCtrl')}</kbd> + <kbd>{t('keyShift')}</kbd> + <kbd>X</kbd>
                         </dt>
-                        <dd>Strikethrough</dd>
+                        <dd>{t('strikethrough')}</dd>
                       </div>
                     ) : null}
                     {can('code') ? (
                       <div className="shortcut-row">
                         <dt>
-                          <kbd>Ctrl</kbd> + <kbd>E</kbd>
+                          <kbd>{t('keyCtrl')}</kbd> + <kbd>E</kbd>
                         </dt>
-                        <dd>Inline code</dd>
+                        <dd>{t('helpInlineCode')}</dd>
                       </div>
                     ) : null}
                     <div className="shortcut-row">
                       <dt>
-                        <kbd>Ctrl</kbd> + <kbd>\</kbd>
+                        <kbd>{t('keyCtrl')}</kbd> + <kbd>\</kbd>
                       </dt>
-                      <dd>Clear formatting</dd>
+                      <dd>{t('helpClearFormatting')}</dd>
                     </div>
                   </dl>
                 </section>
 
                 {headingLevels.length > 0 ? (
                   <section className="shortcuts-section">
-                    <h3>Headings</h3>
+                    <h3>{t('helpHeadings')}</h3>
                     <dl className="shortcuts-list">
                       {headingLevels.length === HEADING_FORMATS.length ? (
                         <div className="shortcut-row">
                           <dt>
-                            <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>1</kbd>–<kbd>6</kbd>
+                            <kbd>{t('keyCtrl')}</kbd> + <kbd>{t('keyAlt')}</kbd> + <kbd>1</kbd>–
+                            <kbd>6</kbd>
                           </dt>
-                          <dd>Heading 1 through 6</dd>
+                          <dd>{t('helpHeadingRange')}</dd>
                         </div>
                       ) : (
                         headingLevels.map((level) => (
                           <div className="shortcut-row" key={level}>
                             <dt>
-                              <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>{level}</kbd>
+                              <kbd>{t('keyCtrl')}</kbd> + <kbd>{t('keyAlt')}</kbd> +{' '}
+                              <kbd>{level}</kbd>
                             </dt>
-                            <dd>Heading {level}</dd>
+                            <dd>{t('helpHeadingLevel', { level })}</dd>
                           </div>
                         ))
                       )}
@@ -555,46 +513,46 @@ export default function Editor({
                 can('blockquote') ||
                 can('codeBlock') ? (
                   <section className="shortcuts-section">
-                    <h3>Blocks &amp; lists</h3>
+                    <h3>{t('helpBlocksAndLists')}</h3>
                     <dl className="shortcuts-list">
                       {can('bulletList') ? (
                         <div className="shortcut-row">
                           <dt>
-                            <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>8</kbd>
+                            <kbd>{t('keyCtrl')}</kbd> + <kbd>{t('keyShift')}</kbd> + <kbd>8</kbd>
                           </dt>
-                          <dd>Bullet list</dd>
+                          <dd>{t('helpBulletList')}</dd>
                         </div>
                       ) : null}
                       {can('numberedList') ? (
                         <div className="shortcut-row">
                           <dt>
-                            <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>7</kbd>
+                            <kbd>{t('keyCtrl')}</kbd> + <kbd>{t('keyShift')}</kbd> + <kbd>7</kbd>
                           </dt>
-                          <dd>Numbered list</dd>
+                          <dd>{t('helpNumberedList')}</dd>
                         </div>
                       ) : null}
                       {can('blockquote') ? (
                         <div className="shortcut-row">
                           <dt>
-                            <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Q</kbd>
+                            <kbd>{t('keyCtrl')}</kbd> + <kbd>{t('keyShift')}</kbd> + <kbd>Q</kbd>
                           </dt>
-                          <dd>Blockquote</dd>
+                          <dd>{t('blockquote')}</dd>
                         </div>
                       ) : null}
                       {can('codeBlock') ? (
                         <div className="shortcut-row">
                           <dt>
-                            <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>E</kbd>
+                            <kbd>{t('keyCtrl')}</kbd> + <kbd>{t('keyShift')}</kbd> + <kbd>E</kbd>
                           </dt>
-                          <dd>Code block</dd>
+                          <dd>{t('helpCodeBlock')}</dd>
                         </div>
                       ) : null}
                       {can('codeBlock') ? (
                         <div className="shortcut-row">
                           <dt>
-                            <kbd>Down arrow</kbd>
+                            <kbd>{t('helpDownArrow')}</kbd>
                           </dt>
-                          <dd>Leave a code block, from its last line</dd>
+                          <dd>{t('helpLeaveCodeBlock')}</dd>
                         </div>
                       ) : null}
                     </dl>
@@ -603,38 +561,38 @@ export default function Editor({
 
                 {can('link') || can('image') || can('table') || can('horizontalRule') ? (
                   <section className="shortcuts-section">
-                    <h3>Insert</h3>
+                    <h3>{t('helpInsert')}</h3>
                     <dl className="shortcuts-list">
                       {can('link') ? (
                         <div className="shortcut-row">
                           <dt>
-                            <kbd>Ctrl</kbd> + <kbd>K</kbd>
+                            <kbd>{t('keyCtrl')}</kbd> + <kbd>K</kbd>
                           </dt>
-                          <dd>Insert or edit link</dd>
+                          <dd>{t('helpLink')}</dd>
                         </div>
                       ) : null}
                       {can('image') ? (
                         <div className="shortcut-row">
                           <dt>
-                            <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>M</kbd>
+                            <kbd>{t('keyCtrl')}</kbd> + <kbd>{t('keyShift')}</kbd> + <kbd>M</kbd>
                           </dt>
-                          <dd>Insert image</dd>
+                          <dd>{t('helpImage')}</dd>
                         </div>
                       ) : null}
                       {can('table') ? (
                         <div className="shortcut-row">
                           <dt>
-                            <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>L</kbd>
+                            <kbd>{t('keyCtrl')}</kbd> + <kbd>{t('keyShift')}</kbd> + <kbd>L</kbd>
                           </dt>
-                          <dd>Insert table</dd>
+                          <dd>{t('helpTable')}</dd>
                         </div>
                       ) : null}
                       {can('horizontalRule') ? (
                         <div className="shortcut-row">
                           <dt>
-                            <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>-</kbd>
+                            <kbd>{t('keyCtrl')}</kbd> + <kbd>{t('keyShift')}</kbd> + <kbd>-</kbd>
                           </dt>
-                          <dd>Horizontal rule</dd>
+                          <dd>{t('helpRule')}</dd>
                         </div>
                       ) : null}
                     </dl>
@@ -642,56 +600,56 @@ export default function Editor({
                 ) : null}
 
                 <section className="shortcuts-section">
-                  <h3>Editing</h3>
+                  <h3>{t('helpEditing')}</h3>
                   <dl className="shortcuts-list">
                     <div className="shortcut-row">
                       <dt>
-                        <kbd>Ctrl</kbd> + <kbd>Z</kbd>
+                        <kbd>{t('keyCtrl')}</kbd> + <kbd>Z</kbd>
                       </dt>
-                      <dd>Undo</dd>
+                      <dd>{t('undo')}</dd>
                     </div>
                     <div className="shortcut-row">
                       <dt>
-                        <kbd>Ctrl</kbd> + <kbd>Y</kbd> / <kbd>Ctrl</kbd> + <kbd>Shift</kbd> +{' '}
-                        <kbd>Z</kbd>
+                        <kbd>{t('keyCtrl')}</kbd> + <kbd>Y</kbd> / <kbd>{t('keyCtrl')}</kbd> +{' '}
+                        <kbd>{t('keyShift')}</kbd> + <kbd>Z</kbd>
                       </dt>
-                      <dd>Redo</dd>
+                      <dd>{t('redo')}</dd>
                     </div>
                     <div className="shortcut-row">
                       <dt>
-                        <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>V</kbd>
+                        <kbd>{t('keyCtrl')}</kbd> + <kbd>{t('keyShift')}</kbd> + <kbd>V</kbd>
                       </dt>
-                      <dd>Paste as plain text</dd>
+                      <dd>{t('helpPastePlain')}</dd>
                     </div>
                   </dl>
                 </section>
 
                 <section className="shortcuts-section">
-                  <h3>Help &amp; navigation</h3>
+                  <h3>{t('helpNavigation')}</h3>
                   <dl className="shortcuts-list">
                     <div className="shortcut-row">
                       <dt>
-                        <kbd>Ctrl</kbd> + <kbd>D</kbd>
+                        <kbd>{t('keyCtrl')}</kbd> + <kbd>D</kbd>
                       </dt>
-                      <dd>Toggle this help dialog</dd>
+                      <dd>{t('helpToggle')}</dd>
                     </div>
                     <div className="shortcut-row">
                       <dt>
-                        <kbd>Esc</kbd>
+                        <kbd>{t('keyEsc')}</kbd>
                       </dt>
-                      <dd>Close dialog / exit editor focus</dd>
+                      <dd>{t('helpEscape')}</dd>
                     </div>
                     <div className="shortcut-row">
                       <dt>
                         <kbd>←</kbd> / <kbd>→</kbd>
                       </dt>
-                      <dd>Move between toolbar buttons</dd>
+                      <dd>{t('helpMove')}</dd>
                     </div>
                     <div className="shortcut-row">
                       <dt>
-                        <kbd>Home</kbd> / <kbd>End</kbd>
+                        <kbd>{t('keyHome')}</kbd> / <kbd>{t('keyEnd')}</kbd>
                       </dt>
-                      <dd>First / last toolbar button</dd>
+                      <dd>{t('helpFirstLast')}</dd>
                     </div>
                   </dl>
                 </section>
@@ -699,12 +657,14 @@ export default function Editor({
 
               {markdownHints.length > 0 ? (
                 <>
-                  <h3>Markdown auto-formatting</h3>
+                  <h3>{t('helpMarkdown')}</h3>
                   <p>
-                    Type these and they convert as you go:{' '}
+                    {t('helpMarkdownIntro')}{' '}
                     {markdownHints.map((hint, index) => (
                       <Fragment key={hint.key}>
-                        {index > 0 && index === markdownHints.length - 1 ? 'and ' : null}
+                        {index > 0 && index === markdownHints.length - 1
+                          ? `${t('helpAnd')} `
+                          : null}
                         {hint.content}
                         {hintSeparator(index, markdownHints.length)}
                       </Fragment>

@@ -375,10 +375,12 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
     if (currentIndex === -1) return;
 
     e.preventDefault();
+    // In a right-to-left page the next button is on the left.
+    const next = getComputedStyle(e.currentTarget).direction === 'rtl' ? 'ArrowLeft' : 'ArrowRight';
     let nextIndex;
-    if (e.key === 'ArrowRight') {
+    if (e.key === next) {
       nextIndex = (currentIndex + 1) % buttons.length;
-    } else if (e.key === 'ArrowLeft') {
+    } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
       nextIndex = (currentIndex - 1 + buttons.length) % buttons.length;
     } else if (e.key === 'Home') {
       nextIndex = 0;
