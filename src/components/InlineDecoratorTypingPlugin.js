@@ -210,6 +210,9 @@ const AFTER_LINE_BREAK = {
   insertParagraph: $insertParagraphAfterLineBreak,
 };
 
+// iOS sets Shift on Enter for auto-capitalisation, so it means nothing there.
+const isIos = () => /iPad|iPhone|iPod/.test(navigator.userAgent);
+
 // A key press that types a character, not a shortcut or a named key.
 function isTypedCharacter({ key, ctrlKey, metaKey }) {
   return !ctrlKey && !metaKey && [...key].length === 1;
@@ -503,6 +506,7 @@ export function InlineDecoratorTypingPlugin() {
     };
 
     let lastKey = '';
+    let lastShift = false;
 
     // Give up a selected image or rule when a press starts on text, before the
     // browser places the caret. Otherwise Lexical keeps the old selection for a
@@ -522,7 +526,12 @@ export function InlineDecoratorTypingPlugin() {
     // Capture phase, so this runs before Lexical's own beforeinput handler,
     // which returns early on a NodeSelection and lets the browser insert.
     const handleBeforeInput = (event) => {
-      const { inputType, data } = event;
+      const { data } = event;
+      // WebKit on a Mac reports Shift+Enter as a new paragraph. Lexical corrects
+      // that in its own listener, which is not reached when this one handles it.
+      const isShiftEnter = lastKey === 'Enter' && lastShift && !isIos();
+      const inputType =
+        event.inputType === 'insertParagraph' && isShiftEnter ? 'insertLineBreak' : event.inputType;
       const typed = inputType === 'insertText' && typeof data === 'string' && data !== '';
       const afterBreak = AFTER_LINE_BREAK[inputType];
       if (!typed && !afterBreak) return;
@@ -553,8 +562,9 @@ export function InlineDecoratorTypingPlugin() {
     // typing is lost. Put the caret back, ahead of Lexical's own listener.
     const offLastKey = editor.registerCommand(
       KEY_DOWN_COMMAND,
-      ({ key }) => {
+      ({ key, shiftKey }) => {
         lastKey = key;
+        lastShift = shiftKey;
         return false;
       },
       COMMAND_PRIORITY_CRITICAL,
