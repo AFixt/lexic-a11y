@@ -37,6 +37,8 @@ const otherEngines = [
   'empty-list.spec.js',
   'cell-button-focus.spec.js',
   'cell-block-buttons.spec.js',
+  'copy-cells-once.spec.js',
+  'paste-nothing.spec.js',
   'list-numbers-saved.spec.js',
   'rule-in-selection.spec.js',
   'list-rule-in-cell.spec.js',

@@ -46,7 +46,7 @@ import { $turnForward } from '../utils/turn-forward';
 // Put a caret in a cell or a line, and take the table's own highlight away. Lexical's
 // clearHighlight() removes the selection in an update of its own, so the caret
 // is set in one that runs after it.
-function caretInCell(editor, tableKey, cellKey, atEnd) {
+export function caretInCell(editor, tableKey, cellKey, atEnd) {
   editor.getElementByKey(tableKey)?.__lexicalTableSelection?.clearHighlight();
   editor.update(() => {
     const cell = $getNodeByKey(cellKey);
@@ -209,8 +209,13 @@ function $preparePaste(event) {
 // Lexical's text of selected cells is the text of the table, its rows and its
 // cells, one after the other. Give each row one line, with tabs between cells.
 function $cellsAsText(selection) {
+  // Lexical lists a merged cell once for each place it covers, and the cells of
+  // a table in a cell beside that cell, which holds their text already (#403).
+  const cells = new Map();
+  for (const node of selection.getNodes().filter($isTableCellNode)) cells.set(node.getKey(), node);
+  const isInner = (cell) => cell.getParents().some((parent) => cells.has(parent.getKey()));
   const rows = new Map();
-  for (const cell of selection.getNodes().filter($isTableCellNode)) {
+  for (const cell of [...cells.values()].filter((each) => !isInner(each))) {
     const row = cell.getParentOrThrow().getKey();
     const text = cell.getTextContent().replace(/\s*\n\s*/g, ' ');
     rows.set(row, [...(rows.get(row) ?? []), text]);
@@ -334,18 +339,20 @@ export function TableKeysPlugin() {
       editor.update(() => editor.dispatchCommand(KEY_DELETE_COMMAND, key));
       return true;
     };
-    // Firefox has no browser selection over cells in a row, so it sends copy and
-    // cut to the body, where Lexical does not listen.
+    // Firefox has no browser selection over cells in a row, so it sends copy,
+    // cut and paste to the body, where Lexical does not listen.
     const onBodyClipboard = (event) => {
       const root = editor.getRootElement();
       if (event.target !== document.body || document.activeElement !== root) return;
       editor.update(() => {
         if (!$isGridSelection($getSelection())) return;
-        editor.dispatchCommand(event.type === 'cut' ? CUT_COMMAND : COPY_COMMAND, event);
+        const commands = { copy: COPY_COMMAND, cut: CUT_COMMAND, paste: PASTE_COMMAND };
+        editor.dispatchCommand(commands[event.type], event);
       });
     };
     document.addEventListener('copy', onBodyClipboard, true);
     document.addEventListener('cut', onBodyClipboard, true);
+    document.addEventListener('paste', onBodyClipboard, true);
 
     // Lexical loses an upward selection here too, and inserts nothing (#317).
     const onLineBreak = () => {
@@ -392,6 +399,7 @@ export function TableKeysPlugin() {
     return () => {
       document.removeEventListener('copy', onBodyClipboard, true);
       document.removeEventListener('cut', onBodyClipboard, true);
+      document.removeEventListener('paste', onBodyClipboard, true);
       offRoot();
       unregister.forEach((off) => off());
     };
