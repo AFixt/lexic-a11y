@@ -18,9 +18,11 @@ Releases up to 3.0.0 are described in the
 - A block quote is saved without `dir="ltr"`. (#224)
 - Two `<div>` blocks that you load or paste stay two paragraphs. Their text was
   joined into one word. (#247)
-- **Action may be needed:** your page's CSS for plain `h1` to `h6`, `p`, `ul`,
-  `ol`, `li`, `blockquote`, `hr` or `img` no longer reaches the editing area.
-  To style these there, use selectors such as `.editor-input h2`. (#378)
+- **Action may be needed:** in the editing area, the `display`, `margin`,
+  `padding`, `font-size` and `list-style` that your page sets for plain `h1` to
+  `h6`, `p`, `ul`, `ol`, `li`, `blockquote`, `hr` or `img` no longer apply. To
+  set these five there, use selectors such as `.editor-input h2`. Colour, font
+  family, line height and border are not reset. (#378)
 - Keyboard shortcuts act only on keys pressed in the editor, not anywhere in
   your page. Letter and digit shortcuts also work on other keyboard layouts.
   (#245, #330, #332)
