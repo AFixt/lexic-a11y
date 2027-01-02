@@ -44,6 +44,7 @@ import { useTranslation } from 'react-i18next';
 
 import { HEADING_FORMATS, TEXT_FORMATS, useAllowedFormats } from '../utils/allowed-formats';
 import { $addLineAtCaret } from '../utils/caret-line';
+import { $cellsHaveFormat, $formatCells } from '../utils/cell-formats';
 import { closeBeside, onDialogKeyDown } from '../utils/dialog-keys';
 import { completeUrl, isSafeImageUrl, isSafeUrl, sanitizeUrl } from '../utils/sanitize-url';
 import { $setBlocks } from '../utils/set-blocks';
@@ -750,13 +751,18 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
   // Ctrl/Cmd+B, +I and +U are handled by Lexical's RichTextPlugin, not by the
   // listener above, so a disallowed inline format is stopped at the command
   // itself. Critical priority runs this before RichTextPlugin's own handler.
+  // Registered once, so that it stays ahead of the table's handler, which
+  // toggles selected cells one by one (#396).
+  const canRef = useRef(can);
+  canRef.current = can;
   useEffect(() => {
     return editor.registerCommand(
       FORMAT_TEXT_COMMAND,
-      (format) => TEXT_FORMATS.includes(format) && !can(format),
+      (format) =>
+        (TEXT_FORMATS.includes(format) && !canRef.current(format)) || $formatCells(format),
       COMMAND_PRIORITY_CRITICAL,
     );
-  }, [editor, can]);
+  }, [editor]);
 
   // Register Escape key to close link dialog
   useEffect(() => {
@@ -861,17 +867,20 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
 
             setIsLinkBlocked($isLinkImpossible());
 
-            // Reset all format states when there's no valid selection
+            // Reset all format states when there's no valid selection. Selected
+            // cells show the formats that all their text has.
             if (!selection || !$isRangeSelection(selection)) {
+              const has = (format) =>
+                $isGridSelection(selection) && $cellsHaveFormat(selection, format);
               setActiveHeadingTag(null);
               setIsOrderedListActive(false);
               setIsUnorderedListActive(false);
-              setIsBold(false);
-              setIsItalic(false);
-              setIsUnderline(false);
-              setIsStrikethrough(false);
+              setIsBold(has('bold'));
+              setIsItalic(has('italic'));
+              setIsUnderline(has('underline'));
+              setIsStrikethrough(has('strikethrough'));
               setIsLinkActive(false);
-              setIsInlineCode(false);
+              setIsInlineCode(has('code'));
               setIsCodeBlockActive(false);
               setIsQuoteActive(false);
               return;

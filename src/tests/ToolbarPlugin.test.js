@@ -133,6 +133,7 @@ jest.mock('@lexical/code', () => ({
 
 jest.mock('@lexical/table', () => ({
   INSERT_TABLE_COMMAND: 'insert-table',
+  $isGridSelection: () => false,
 }));
 
 jest.mock('../components/ImageNode', () => ({
