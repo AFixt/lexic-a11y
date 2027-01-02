@@ -128,6 +128,8 @@ jest.mock('../utils/markdown-transformers', () => ({
   MARKDOWN_EXPORT: [],
 }));
 
+jest.mock('../components/ListRulesPlugin', () => ({ ListRulesPlugin: () => null }));
+jest.mock('../components/HistoryStepPlugin', () => ({ HistoryStepPlugin: () => null }));
 jest.mock('../components/PastePlugin', () => ({
   PastePlugin: () => <div data-testid="paste-plugin" />,
 }));

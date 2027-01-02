@@ -210,37 +210,61 @@ test('Enter works with the caret on a cell of rules', async ({ page }) => {
   await expect.poll(() => shapeOf(page)).toContain('tablecell[paragraph[abcd]]');
 });
 
-const paste = (page, html) =>
-  page.locator(EDITOR).evaluate((editor, data) => {
-    const clipboardData = new DataTransfer();
-    clipboardData.setData('text/html', data);
-    clipboardData.setData('text/plain', 'x');
-    const event = new ClipboardEvent('paste', { bubbles: true, cancelable: true });
-    Object.defineProperty(event, 'clipboardData', { value: clipboardData });
-    editor.dispatchEvent(event);
-  }, html);
+const paste = (page, html, text = 'x') =>
+  page.locator(EDITOR).evaluate(
+    (editor, [data, plain]) => {
+      const clipboardData = new DataTransfer();
+      clipboardData.setData('text/html', data);
+      if (plain !== null) clipboardData.setData('text/plain', plain);
+      const event = new ClipboardEvent('paste', { bubbles: true, cancelable: true });
+      Object.defineProperty(event, 'clipboardData', { value: clipboardData });
+      editor.dispatchEvent(event);
+    },
+    [html, text],
+  );
 
 const isCollapsed = (page) =>
   page
     .locator(EDITOR)
     .evaluate((root) => root.__lexicalEditor.getEditorState()._selection.isCollapsed());
 
-// A paste with nothing to insert must not remove what is selected.
+async function selectOverRule(page) {
+  await load(page, '<p>abcd</p><hr><p>efgh</p>');
+  const loaded = await shapeOf(page);
+  await page.locator(`${EDITOR} p`).first().click();
+  await page.keyboard.press('ControlOrMeta+a');
+  await expect.poll(() => isCollapsed(page)).toBe(false);
+  return loaded;
+}
+
+// A paste with nothing to insert must not remove what is selected. Plain text
+// beside such HTML is something to insert (#393).
 for (const html of ['<form><input value="v"></form>', '<script></script>']) {
-  test(`pasting ${html} over text across a rule keeps the text`, async ({ page }) => {
-    await load(page, '<p>abcd</p><hr><p>efgh</p>');
-    const loaded = await shapeOf(page);
-    await page.locator(`${EDITOR} p`).first().click();
-    await page.keyboard.press('ControlOrMeta+a');
-    await expect.poll(() => isCollapsed(page)).toBe(false);
+  for (const [what, plain] of [
+    ['no', null],
+    ['an empty', ''],
+  ]) {
+    test(`pasting ${html} with ${what} plain text over a rule keeps the text`, async ({ page }) => {
+      const loaded = await selectOverRule(page);
+
+      await paste(page, html, plain);
+      // What is typed next replaces the selection, so the paste has run by then.
+      await expect.poll(() => shapeOf(page)).toBe(loaded);
+      await page.keyboard.press('ArrowRight');
+      await page.keyboard.type('Q');
+
+      await expect.poll(() => shapeOf(page)).toBe('paragraph[abcd] rule paragraph[efghQ]');
+    });
+  }
+
+  test(`pasting ${html} with plain text over a rule puts the text in`, async ({ page }) => {
+    const loaded = await selectOverRule(page);
 
     await paste(page, html);
-    // What is typed next replaces the selection, so the paste has run by then.
-    await expect.poll(() => shapeOf(page)).toBe(loaded);
-    await page.keyboard.press('ArrowRight');
-    await page.keyboard.type('Q');
+    await expect.poll(() => shapeOf(page)).toBe('paragraph[x]');
+    await page.keyboard.press('ControlOrMeta+z');
 
-    await expect.poll(() => shapeOf(page)).toBe('paragraph[abcd] rule paragraph[efghQ]');
+    await expect.poll(() => shapeOf(page)).toBe(loaded);
   });
 }
 
