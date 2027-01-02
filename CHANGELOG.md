@@ -11,6 +11,16 @@ Releases up to 3.0.0 are described in the
   or without `keepFormatting`. If you compare or filter the saved HTML, allow
   the `start` attribute. (#339)
 - The header cells of a header column are saved with `scope="row"`. (#199)
+- A nested list is saved inside the item it belongs to (`<li>a<ul>…</ul></li>`),
+  not in an item of its own. (#248)
+- A table's `<caption>` is kept in the saved HTML. If you filter it, allow the
+  element. (#215)
+- A block quote is saved without `dir="ltr"`. (#224)
+- Two `<div>` blocks that you load or paste stay two paragraphs. Their text was
+  joined into one word. (#247)
+- **Action may be needed:** your page's CSS for plain `h1` to `h6`, `p`, `ul`,
+  `ol`, `li`, `blockquote`, `hr` or `img` no longer reaches the editing area.
+  To style these there, use selectors such as `.editor-input h2`. (#378)
 - Keyboard shortcuts act only on keys pressed in the editor, not anywhere in
   your page. Letter and digit shortcuts also work on other keyboard layouts.
   (#245, #330, #332)
@@ -30,7 +40,8 @@ Releases up to 3.0.0 are described in the
 ### Fixed
 
 - Toolbar tooltips close with Escape wherever the focus is, stay open under the
-  pointer, and stay inside the window (WCAG 1.4.13). (#301)
+  pointer, and stay inside the window (WCAG 1.4.13). While a tooltip shows,
+  Escape closes only the tooltip, not a dialog of your page. (#301)
 - The editor no longer submits the form around it, and it no longer closes a
   host's dialog from its own dialogs. (#223, #364)
 - Dialogs keep the focus, scroll in a zoomed window and have readable button
