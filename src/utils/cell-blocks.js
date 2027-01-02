@@ -2,7 +2,7 @@
 // Where the content of selected table cells stands, for the heading, quote and
 // code buttons (#441).
 import { $isTableCellNode } from '@lexical/table';
-import { $isElementNode, $isTextNode } from 'lexical';
+import { $isDecoratorNode, $isElementNode, $isLineBreakNode, $isTextNode } from 'lexical';
 
 // The nearest node of a kind that holds this one inside its cell.
 function $inCell(node, isKind) {
@@ -12,11 +12,15 @@ function $inCell(node, isKind) {
   return null;
 }
 
-// The texts of the cells, and their empty lines.
-const $contents = (selection) =>
-  selection
-    .getNodes()
-    .filter((node) => $isTextNode(node) || ($isElementNode(node) && node.isEmpty()));
+// What the lines of the cells hold, an image too, and their empty lines. A rule
+// stands beside a line, not in one.
+const $isContent = (node) =>
+  $isTextNode(node) ||
+  $isLineBreakNode(node) ||
+  ($isDecoratorNode(node) && node.isInline()) ||
+  ($isElementNode(node) && node.isEmpty());
+
+const $contents = (selection) => selection.getNodes().filter($isContent);
 
 /**
  * @param {object} selection a selection of table cells

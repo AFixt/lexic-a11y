@@ -26,6 +26,8 @@ const button = (page, name) => page.getByRole('button', { name, exact: true });
 const table = (...rows) =>
   `<p>out</p><table><tbody>${rows.map((cells) => `<tr>${cells}</tr>`).join('')}</tbody></table>`;
 const td = (content) => `<td>${content}</td>`;
+const IMAGE =
+  '<img alt="dot" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">';
 
 // Load, and select the cells from `aa` to `bb` by dragging.
 async function dragCells(page, content) {
@@ -55,6 +57,7 @@ const CELLS = [
   ['cells with a rule', table(td('<p>aa</p><hr><p>cc</p>') + td('bb'))],
   ['a merged cell', table('<td colspan="2">aa</td>', td('bb') + td('cc'))],
   ['a list in a cell', table(td('<ul><li>aa</li></ul>') + td('bb'))],
+  ['a cell with only an image', table(td('aa') + td(IMAGE) + td('bb'))],
 ];
 
 for (const [command, run, name, type] of COMMANDS) {
@@ -68,6 +71,7 @@ for (const [command, run, name, type] of COMMANDS) {
       expect(changed).toContain(`${type}[bb]`);
       expect(changed).toMatch(/^p\[out\] table\[/);
       if (content.includes('<hr>')) expect(changed).toContain(`${type}[aa]|hr|${type}[cc]`);
+      if (content.includes('<img')) expect(changed).toContain(`td[${type}[image[]]]`);
       await expect(button(page, name)).toHaveAttribute('aria-pressed', 'true');
 
       await run(page);
