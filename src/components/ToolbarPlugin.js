@@ -391,6 +391,29 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
     buttons[nextIndex].focus();
   };
 
+  // With table cells selected Lexical puts no selection into the page, so
+  // nothing takes the focus back from a button as it does for text (#443).
+  // Read in the capture phase: the press that takes the last step back or
+  // forward has disabled its own button by the time the click bubbles up here.
+  const pressedDisabledRef = useRef(false);
+  const notePressed = (e) => {
+    pressedDisabledRef.current = Boolean(e.target.closest('button[aria-disabled="true"]'));
+  };
+  const focusSelectedCells = (e) => {
+    const button = e.target.closest('button');
+    // A dialog gives the focus back to the button that opened it.
+    if (!button || button.matches('[data-dialog]') || pressedDisabledRef.current) return;
+    if (button.closest('[role="dialog"]')) return;
+    // After Lexical has committed what the button did.
+    queueMicrotask(() => {
+      editor.getEditorState().read(() => {
+        if ($isGridSelection($getSelection())) {
+          editor.getRootElement()?.focus({ preventScroll: true });
+        }
+      });
+    });
+  };
+
   // Keep the roving index in sync when a control gains focus (e.g. via click)
   const handleToolbarFocus = (e) => {
     const buttons = getToolbarButtons();
@@ -1097,6 +1120,8 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
       aria-orientation="horizontal"
       onKeyDown={handleToolbarKeyDown}
       onFocus={handleToolbarFocus}
+      onClickCapture={notePressed}
+      onClick={focusSelectedCells}
     >
       <div className="toolbar-group">
         <button
@@ -1555,6 +1580,7 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
               type="button"
               className={`link-button ${isLinkActive ? 'active' : ''}`}
               onClick={openLinkDialog}
+              data-dialog
               aria-label={isLinkActive ? t('editLink') : t('insertLink')}
               {...getTriggerProps(
                 'link',
@@ -1593,6 +1619,7 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
               type="button"
               className="image-button"
               onClick={() => setShowImageDialog(true)}
+              data-dialog
               aria-label={t('insertImage')}
               {...getTriggerProps('insertImage', `${t('insertImage')} (${modKey}+Shift+M)`)}
             >
@@ -1630,6 +1657,7 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
               type="button"
               className="table-button"
               onClick={() => setShowTableDialog(true)}
+              data-dialog
               aria-label={t('insertTable')}
               {...getTriggerProps('insertTable', `${t('insertTable')} (${modKey}+Shift+L)`)}
             >
@@ -1803,6 +1831,7 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
           onClick={() => setShowDocs((prevState) => !prevState)}
           aria-label={t('showHelp')}
           {...getTriggerProps('showHelp', `${t('showHelp')} (${modKey}+D)`)}
+          data-dialog
           aria-haspopup="dialog"
           aria-expanded={showDocs}
           className={`docs-button ${showDocs ? 'active' : ''}`}
