@@ -64,7 +64,7 @@ const HEADER_DEFAULT = /^(#f2f3f5|rgb\(242,\s*243,\s*245\))$/i;
  *
  * @param {string} tag `td` or `th`
  * @param {string} style the cell's serialized style attribute
- * @returns {string} ` style="background-color: ...;"`, or an empty string
+ * @returns {string} the style to keep, `background-color: ...;`, or an empty string
  */
 export function keptCellStyle(tag, style) {
   const value = style
@@ -73,5 +73,5 @@ export function keptCellStyle(tag, style) {
     .find(([name]) => name === 'background-color')?.[1];
   if (!value || !COLOUR.test(value) || isClear(value)) return '';
   if (tag === 'th' && HEADER_DEFAULT.test(value)) return '';
-  return ` style="background-color: ${value};"`;
+  return `background-color: ${value};`;
 }
