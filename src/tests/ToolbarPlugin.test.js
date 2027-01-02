@@ -86,6 +86,7 @@ jest.mock('lexical', () => {
     })),
     $setSelection: jest.fn(),
     $isRangeSelection: jest.fn(() => true),
+    $isRootOrShadowRoot: jest.fn(() => true),
     $isTextNode: jest.fn(() => true),
     $createParagraphNode: jest.fn(() => ({})),
     KEY_ESCAPE_COMMAND: 'escape',
