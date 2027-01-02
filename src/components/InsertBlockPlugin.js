@@ -1,4 +1,5 @@
 // InsertBlockPlugin.js
+import { $isLinkNode } from '@lexical/link';
 import { $createListItemNode, $createListNode, $isListItemNode, $isListNode } from '@lexical/list';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import {
@@ -7,7 +8,7 @@ import {
 } from '@lexical/react/LexicalHorizontalRuleNode';
 import { $createQuoteNode, $isHeadingNode, $isQuoteNode } from '@lexical/rich-text';
 import { $createTableNodeWithDimensions, INSERT_TABLE_COMMAND } from '@lexical/table';
-import { mergeRegister } from '@lexical/utils';
+import { $findMatchingParent, mergeRegister } from '@lexical/utils';
 import {
   $createParagraphNode,
   $getSelection,
@@ -28,6 +29,18 @@ function $isAt(point, block, isEnd) {
     if (isEnd ? child.getNextSibling() : child.getPreviousSibling()) return false;
   }
   return true;
+}
+
+// A split at the edge of a link leaves an empty link there (#404), and at the end
+// of a paragraph it puts the link behind the new block (#422). From beside the
+// link, the paragraph is split.
+function $stepOutOfLink(point) {
+  const link = $findMatchingParent(point.getNode(), $isLinkNode);
+  if (!link) return;
+  const isEnd = !$isAt(point, link, false);
+  if (isEnd && !$isAt(point, link, true)) return;
+  const index = link.getIndexWithinParent() + (isEnd ? 1 : 0);
+  point.set(link.getParent().getKey(), index, 'element');
 }
 
 // A heading, a quote, a list item, or a block inside a quote
@@ -109,6 +122,7 @@ function $liftNested(list) {
 function $insertBlock(editor, node) {
   const selection = $getSelection();
   if (!$isRangeSelection(selection)) return false;
+  $stepOutOfLink(selection.focus);
   const { key, offset, type } = selection.focus;
   const edge = $edgeBlock(selection.focus);
   if (!edge) return false;
