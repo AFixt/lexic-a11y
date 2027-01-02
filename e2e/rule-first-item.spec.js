@@ -97,6 +97,28 @@ test('Enter in front of the rule adds an item in front, in the list', async ({ p
   await expect.poll(() => shapeOf(page)).toBe('bullet[li[aa]|li[Q]|li[hr|bbbb]|li[cc]]');
 });
 
+const IN_FRONT = [
+  ['H1', list('<hr>'), 'p[aa] h1[Q] bullet[li[hr]] p[cc]'],
+  ['H1', list('<hr>bb'), 'p[aa] h1[Q] bullet[li[hr|bb]] p[cc]'],
+  ['Code Block', list('<hr>bb'), 'p[aa] code[Q] bullet[li[hr|bb]] p[cc]'],
+  ['H1', '<h2><hr></h2>', 'p[aa] h1[Q] h2[hr] p[cc]'],
+];
+
+for (const [name, block, wanted] of IN_FRONT) {
+  test(`${name} in front of the rule of ${block} makes a block in front`, async ({ page }) => {
+    await page.goto(`/?seed=${encodeURIComponent(`<p>aa</p>${block}<p>cc</p>`)}`);
+    await page.locator(`${EDITOR} hr`).click();
+    await settle(page);
+    await page.keyboard.press('ArrowLeft');
+    await settle(page);
+
+    await button(page, name).click();
+    await page.keyboard.type('Q');
+
+    await expect.poll(() => shapeOf(page)).toBe(wanted);
+  });
+}
+
 const BUTTONS = [
   ['H2', ITEM, 'bullet[li[aa]] hr h2[bbbb] bullet[li[cc]]'],
   ['H2', TABLE_ITEM, `${T} h2[bbbb] bullet[li[cc]]`],

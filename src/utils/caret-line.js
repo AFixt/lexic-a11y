@@ -88,9 +88,11 @@ function $addLine(node, offset) {
  * row or a cell, beside a rule, or in an element that starts with one (#390).
  * Put an empty paragraph there for the caret.
  * @param {BaseSelection|null} selection the editor's selection
+ * @param {boolean} [forBlock] whether the line is for a block of another kind,
+ * which goes in front of a list and not into it
  * @returns {boolean} whether a line was added
  */
-export function $addCaretLine(selection) {
+export function $addCaretLine(selection, forBlock = false) {
   if (!$isRangeSelection(selection)) return false;
   if (!selection.isCollapsed()) {
     if (!$mayLoseTheBlock(selection)) return false;
@@ -115,7 +117,7 @@ export function $addCaretLine(selection) {
       return false;
     }
     // At its start an item gets the line as an item of its own, in the list.
-    if ($isListItemNode(block)) {
+    if (!forBlock && $isListItemNode(block)) {
       const item = $createListItemNode(block.getChecked() === undefined ? undefined : false);
       block.insertBefore(item);
       item.select();
@@ -139,10 +141,13 @@ export function $addLineAtCaret() {
   if (!$isRangeSelection(selection)) return false;
   const ends = [selection.anchor.getNode(), selection.focus.getNode()];
   const hidden = [...selection.getNodes(), ...ends].filter((node) => !$hasBlock(node));
-  new Set(hidden.map($blockBehind).filter(Boolean)).forEach($showBlock);
+  for (const block of new Set(hidden.map($blockBehind).filter(Boolean))) {
+    // With the caret in front of all of it, the new block goes in front.
+    if (!selection.isCollapsed() || !$isAtStart(selection.anchor, block)) $showBlock(block);
+  }
   if (!selection.isCollapsed()) return false;
   const { key, offset } = selection.anchor;
   if (key === 'root') $addLine($getRoot(), offset).select();
-  else $addCaretLine(selection);
+  else $addCaretLine(selection, true);
   return false;
 }
