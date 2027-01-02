@@ -81,21 +81,23 @@ function asShown(declaration) {
 }
 
 /**
- * The attributes a cleaned block tag keeps: its alignment and indent, and an
+ * The attributes a cleaned block element keeps: its alignment and indent, and an
  * ordered list's first number.
  *
- * @param {string} tag lower-case element name
- * @param {string} attributes the tag's serialized attributes
- * @returns {string} what to write after the tag name
+ * @param {Element} element a serialized block
+ * @returns {Record<string, string>} the attributes to write back
  */
-export function keptAttributes(tag, attributes) {
-  if (tag === 'ol') return attributes.match(/ start="-?\d+"/)?.[0] ?? '';
-  if (!/^(p|h[1-6]|blockquote)$/.test(tag)) return '';
-  const style = attributes.match(/ style="([^"<>]*)"/)?.[1] ?? '';
-  const kept = style
+export function keptAttributes(element) {
+  const { localName } = element;
+  if (localName === 'ol') {
+    const start = element.getAttribute('start');
+    return /^-?\d+$/.test(start) ? { start } : {};
+  }
+  if (!/^(p|h[1-6]|blockquote)$/.test(localName)) return {};
+  const kept = (element.getAttribute('style') ?? '')
     .split(';')
     .map((declaration) => declaration.trim())
     .filter((declaration) => BLOCK_STYLES.includes(declaration.split(':')[0]))
     .map(asShown);
-  return kept.length > 0 ? ` style="${kept.join('; ')};"` : '';
+  return kept.length > 0 ? { style: `${kept.join('; ')};` } : {};
 }

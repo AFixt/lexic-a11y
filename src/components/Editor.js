@@ -28,11 +28,10 @@ import {
   markdownShortcutTransformers,
   useAllowedFormats,
 } from '../utils/allowed-formats';
+import { cleanOutput } from '../utils/clean-output';
 import { closeBeside, onDialogKeyDown } from '../utils/dialog-keys';
-import { HostStyleImport, keptAttributes } from '../utils/host-formatting';
-import { keptCellStyle } from '../utils/mark-host-styles';
+import { HostStyleImport } from '../utils/host-formatting';
 import { MARKDOWN_EXPORT } from '../utils/markdown-transformers';
-import { markRowHeaders, nestLists } from '../utils/output-structure';
 import { isSafeUrl } from '../utils/sanitize-url';
 
 import { AccessibilityCheckPlugin } from './AccessibilityCheckPlugin';
@@ -111,22 +110,6 @@ const editorConfig = {
 };
 
 /**
- * Drop every class attribute and mark the row header cells. Done on parsed
- * elements, never by pattern over the string: `class="..."` in the text is the
- * author's content.
- *
- * @param {string} html serialized content
- * @returns {string}
- */
-function withoutClasses(html) {
-  const { body } = new DOMParser().parseFromString(html, 'text/html');
-  for (const element of body.querySelectorAll('[class]')) element.removeAttribute('class');
-  markRowHeaders(body);
-  nestLists(body);
-  return body.innerHTML;
-}
-
-/**
  * Serialize the current editor state to the requested format. Must be called
  * inside an editorState.read()/editor.read() so the Lexical $ helpers have an
  * active state.
@@ -142,34 +125,8 @@ function serializeContent(editor, format, keepFormatting) {
     return $convertToMarkdownString(MARKDOWN_EXPORT);
   }
 
-  // Generate HTML with default export (no custom transformer), then strip the
-  // theme's utility classes and Lexical's table sizing markup.
-  return (
-    withoutClasses($generateHtmlFromNodes(editor))
-      // List longer tags before their prefixes (pre before p) so the
-      // alternation doesn't rewrite <pre> as <p>.
-      // Clean heading, quote, paragraph, list, code, and hr tags. A code block keeps
-      // its language, which is content rather than styling.
-      .replace(/<(h[1-6]|blockquote|pre|p|ul|ol|li|code|hr)([^>]*)>/g, (match, tag, attributes) => {
-        const language = tag === 'pre' && attributes.match(/ data-highlight-language="[^"<>]*"/);
-        if (language) return `<${tag}${language[0]}>`;
-        // A list's first number is content, so it stays with any setting (#339).
-        const keeps = keepFormatting || tag === 'ol';
-        return keeps ? `<${tag}${keptAttributes(tag, attributes)}>` : `<${tag}>`;
-      })
-      .replace(/<a([^>]*)(class="[^"]*")([^>]*)>/g, '<a$1$3>') // Clean link tags
-      .replace(/<colgroup[^>]*>[\s\S]*?<\/colgroup>/g, '') // Drop Lexical's <colgroup>/<col> sizing markup
-      .replace(/<(table|thead|tbody|tr)([^>]*)>/g, '<$1>') // Clean table structure tags
-      // Strip inline cell styles at any attribute position; with keepFormatting,
-      // keep a cell colour the host set.
-      .replace(/(<(td|th)\b[^>]*?)\s+style="([^"]*)"/g, (match, head, tag, style) =>
-        keepFormatting ? `${head}${keptCellStyle(tag, style)}` : head,
-      )
-      .replace(/(<(?:td|th)\b[^>]*?)\s+>/g, '$1>') // Tidy trailing whitespace left by attribute stripping
-      // Row header cells are marked above; every other header cell heads a column.
-      // The (?![a-z]) guard keeps this from matching <thead>.
-      .replace(/<th(?![a-z])(?![^>]*\bscope=)([^>]*)>/g, '<th scope="col"$1>')
-  ); // Ensure header cells carry scope
+  // Generate HTML with default export (no custom transformer), then clean it.
+  return cleanOutput($generateHtmlFromNodes(editor), keepFormatting);
 }
 
 /**

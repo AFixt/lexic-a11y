@@ -115,8 +115,10 @@ describe('keepFormatting', () => {
   });
 
   it('keeps no other block style', () => {
-    const attributes = ' dir="ltr" style="position: fixed; text-align: center; color: red;"';
-    expect(keptAttributes('p', attributes)).toBe(' style="text-align: center;"');
+    const block = document.createElement('p');
+    block.setAttribute('dir', 'ltr');
+    block.setAttribute('style', 'position: fixed; text-align: center; color: red;');
+    expect(keptAttributes(block)).toEqual({ style: 'text-align: center;' });
   });
 
   describe('cell colour', () => {
@@ -150,7 +152,7 @@ describe('keepFormatting', () => {
 
     it('keptCellStyle keeps a plain colour and nothing else', () => {
       expect(keptCellStyle('td', 'width: 9px; background-color: #ffebe6; border: 1px')).toBe(
-        ' style="background-color: #ffebe6;"',
+        'background-color: #ffebe6;',
       );
     });
 
@@ -158,11 +160,9 @@ describe('keepFormatting', () => {
       expect(keptCellStyle('th', 'background-color: rgb(242, 243, 245)')).toBe('');
       expect(keptCellStyle('th', 'background-color: #F2F3F5')).toBe('');
       expect(keptCellStyle('td', 'background-color: rgb(242, 243, 245)')).toBe(
-        ' style="background-color: rgb(242, 243, 245);"',
+        'background-color: rgb(242, 243, 245);',
       );
-      expect(keptCellStyle('td', 'background-color: #f2f3f5')).toBe(
-        ' style="background-color: #f2f3f5;"',
-      );
+      expect(keptCellStyle('td', 'background-color: #f2f3f5')).toBe('background-color: #f2f3f5;');
     });
 
     it('keeps no cell style when it is off', async () => {
