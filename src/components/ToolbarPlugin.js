@@ -48,7 +48,7 @@ import { $cellsAreIn, $kindsInCells } from '../utils/cell-blocks';
 import { $cellsHaveFormat, $formatCells } from '../utils/cell-formats';
 import { closeBeside, onDialogKeyDown } from '../utils/dialog-keys';
 import { completeUrl, isSafeImageUrl, isSafeUrl, sanitizeUrl } from '../utils/sanitize-url';
-import { $setBlocks } from '../utils/set-blocks';
+import { $isNoText, $setBlocks } from '../utils/set-blocks';
 
 import { $createImageNode } from './ImageNode';
 import { $readyForInsert } from './TableKeysPlugin';
@@ -80,6 +80,7 @@ function $unwrapQuote(quote) {
   }
   let paragraph = null;
   for (const child of quote.getChildren()) {
+    if ($isNoText(child)) continue;
     if (isBlockChild(child)) {
       quote.insertBefore(child);
       paragraph = null;
