@@ -1,6 +1,6 @@
 {
   "name": "@afixt/lexic-a11y",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "description": "An accessible, internationalized rich text editor for React, built on Lexical",
   "main": "dist/index.js",
   "module": "dist/index.esm.js",
@@ -31,8 +31,8 @@
     "lint:workflows": "bash scripts/lint-workflows.sh",
     "types:check": "tsc --noEmit --strict --skipLibCheck --moduleResolution bundler --module esnext --target es2020 --jsx react-jsx src/index.d.ts src/afixt-engine.d.ts",
     "knip": "knip",
-    "dupes": "jscpd . --config .jscpd.json",
-    "dupes:ci": "jscpd . --config .jscpd.json --threshold 5",
+    "dupes": "bash scripts/cpd-skipped.sh && jscpd . --config .jscpd.json",
+    "dupes:ci": "bash scripts/cpd-skipped.sh && jscpd . --config .jscpd.json --threshold 5",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "links": "lychee --no-progress --max-retries 0 --timeout 10 --exclude-path node_modules --exclude-path dist --exclude-path build --exclude-path coverage '**/*.md'",
@@ -84,7 +84,7 @@
     "npm": ">=10.0.0"
   },
   "allowScripts": {
-    "puppeteer@24.43.1 || 25.5.0": true,
+    "puppeteer@24.43.1 || 25.14.0": true,
     "esbuild": false,
     "fsevents": false,
     "tesseract.js": false,
@@ -100,7 +100,7 @@
       "@afixt/afixt-tests": "1.28.4"
     },
     "markdownlint-cli2": {
-      "js-yaml": "4.3.2",
+      "js-yaml": "4.3.3",
       "markdown-it": "14.3.4"
     },
     "rollup-plugin-terser": {
@@ -108,7 +108,10 @@
     },
     "minimatch@10.1.2": "10.2.6",
     "basic-ftp": "6.2.6",
-    "zod": "4.6.7"
+    "zod": "4.6.7",
+    "parse5": "8.1.1",
+    "@puppeteer/browsers": "3.3.3",
+    "domutils": "4.1.2"
   },
   "dependencies": {
     "@lexical/code": "0.12.6",
@@ -127,6 +130,7 @@
   },
   "devDependencies": {
     "@afixt/a11y-assert": "^2.1.3",
+    "@afixt/honu-engine": "^1.0.1",
     "@afixt/usecase-runner": "1.0.1",
     "@babel/core": "^7.29.0",
     "@babel/preset-env": "^7.29.2",
@@ -145,7 +149,6 @@
     "@testing-library/user-event": "^14.0.0",
     "@types/react": "19.3.4",
     "@vitejs/plugin-react": "^5.2.0",
-    "afixt-engine-v6": "npm:@afixt/afixt-engine@^6.1.1",
     "babel-jest": "^29.0.0",
     "eslint": "9.39.4",
     "eslint-config-prettier": "9.1.2",
@@ -190,12 +193,12 @@
     {
       "name": "ESM bundle (imports dist/styles.css, so this includes it)",
       "path": "dist/index.esm.js",
-      "limit": "112 KB"
+      "limit": "124 KB"
     },
     {
       "name": "CJS bundle (no stylesheet; Node cannot require CSS)",
       "path": "dist/index.js",
-      "limit": "109 KB"
+      "limit": "121 KB"
     }
   ],
   "browserslist": {

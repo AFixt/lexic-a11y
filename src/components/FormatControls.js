@@ -5,8 +5,17 @@
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import { $isHeadingNode } from '@lexical/rich-text';
 import { $getSelectionStyleValueForProperty, $patchStyleText } from '@lexical/selection';
-import { $getSelection, $isElementNode, $isParagraphNode, $isRangeSelection } from 'lexical';
-import { useEffect, useId, useState } from 'react';
+import { $isGridSelection } from '@lexical/table';
+import { mergeRegister } from '@lexical/utils';
+import {
+  $getSelection,
+  $isElementNode,
+  $isParagraphNode,
+  $isRangeSelection,
+  COMMAND_PRIORITY_LOW,
+  FOCUS_COMMAND,
+} from 'lexical';
+import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { contrastRatio, HIGHLIGHT_COLOURS, TEXT_COLOURS, toHex } from '../utils/colours';
@@ -26,10 +35,13 @@ function $selectedBlocks(selection) {
   return [...blocks];
 }
 
+// Text, or selected table cells.
+const $isFormattable = (selection) => $isRangeSelection(selection) || $isGridSelection(selection);
+
 /** What the controls show for the current selection. */
 function $readSelection() {
   const selection = $getSelection();
-  if (!$isRangeSelection(selection)) return null;
+  if (!$isFormattable(selection)) return null;
   const [block] = $selectedBlocks(selection);
   return {
     color: $getSelectionStyleValueForProperty(selection, 'color', ''),
@@ -68,6 +80,16 @@ function ColourSelect({ label, value, colours, onChange }) {
   );
 }
 
+// React before 18 has no useId. There the id is made after mounting: a number
+// counted during rendering would differ between a server and the browser.
+let instances = 0;
+function useMountedId() {
+  const [id, setId] = useState();
+  useEffect(() => setId(`lexic-format-hint-${(instances += 1)}`), []);
+  return id;
+}
+const useHintId = React.useId ?? useMountedId;
+
 /**
  * @param {object} props
  * @param {(format: string) => boolean} props.can whether a format is allowed
@@ -78,25 +100,56 @@ export function FormatControls({ can }) {
   const { t } = useTranslation();
   const [state, setState] = useState(NOTHING);
   const [announced, setAnnounced] = useState(null);
-  const hintId = useId();
+  const hintId = useHintId();
+  // A press in an editor that no selectionchange has followed yet.
+  const pressed = useRef(false);
 
-  useEffect(
-    () =>
-      editor.registerUpdateListener(({ editorState }) => {
-        const next = editorState.read($readSelection);
-        // Focus on a control can clear the selection; keep showing the last one.
-        if (next) setState(next);
-      }),
-    [editor],
-  );
+  useEffect(() => {
+    const show = () => {
+      const next = editor.getEditorState().read($readSelection);
+      // Focus on a control can clear the selection; keep showing the last one.
+      if (next) setState(next);
+      return false;
+    };
+    // The caret of loaded content is at its end. Focus that leaves it there is
+    // no update.
+    return mergeRegister(
+      editor.registerUpdateListener(show),
+      editor.registerCommand(FOCUS_COMMAND, show, COMMAND_PRIORITY_LOW),
+    );
+  }, [editor]);
+
+  useEffect(() => {
+    const press = ({ target, pointerType }) => {
+      // Lexical's mark is shared by every editor on the page, and skips touch.
+      if (pointerType !== 'touch' && target.closest?.('[data-lexical-editor]')) {
+        pressed.current = true;
+      }
+    };
+    const settle = () => {
+      pressed.current = false;
+    };
+    document.addEventListener('pointerdown', press, true);
+    document.addEventListener('selectionchange', settle);
+    return () => {
+      document.removeEventListener('pointerdown', press, true);
+      document.removeEventListener('selectionchange', settle);
+    };
+  }, []);
 
   // Lexical moves focus into the editor when it applies a change. Give it back
   // to the control, so keyboard users stay where they were.
   const change = (control, apply) => {
+    // After a press in the editor that moved no selection, Lexical treats the
+    // next selectionchange as the mouse's. If that is the one this change
+    // causes, Lexical focuses the editor and the control loses focus (#196).
+    // Give it one now, while the focus is still given back below. Only then: it
+    // also makes Lexical forget a style chosen at a caret and not yet typed in.
+    if (pressed.current) document.dispatchEvent(new Event('selectionchange'));
     editor.update(
       () => {
         const selection = $getSelection();
-        if ($isRangeSelection(selection)) apply(selection);
+        if ($isFormattable(selection)) apply(selection);
       },
       { onUpdate: () => control.focus() },
     );
@@ -132,7 +185,17 @@ export function FormatControls({ can }) {
     state.color || state.background ? contrastRatio(state.color, state.background) : null;
 
   return (
-    <div className="format-controls" role="group" aria-label={t('formatControls')}>
+    <div
+      className="format-controls"
+      role="group"
+      aria-label={t('formatControls')}
+      // On macOS, Chromium and WebKit submit the host's <form> on Enter in a select.
+      // Elsewhere Enter opens the select, so it is left alone.
+      onKeyDown={(event) => {
+        if (event.key !== 'Enter' || event.target.tagName !== 'SELECT') return;
+        if (/mac/i.test(navigator.platform)) event.preventDefault();
+      }}
+    >
       {can('textColor') ? (
         <ColourSelect
           label={t('textColour')}

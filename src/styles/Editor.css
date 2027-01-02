@@ -172,6 +172,7 @@
 
 .editor-input {
   min-height: 250px;
+  overflow-x: auto; /* A wide table scrolls here, not across the page */
   outline: none;
   line-height: 1.6;
   color: var(--lexic-text-color);
@@ -181,6 +182,17 @@
     sans-serif;
   padding: 16px;
   font-size: 16px;
+}
+
+/* The look the browser gives these, which a CSS reset of the host page takes
+   away: without it a list or a heading looks like a paragraph. A host can still
+   style them with `.editor-input h2` and the like. */
+.editor-input :where(h1, h2, h3, h4, h5, h6, p, ul, ol, li, blockquote, hr, img) {
+  display: revert;
+  margin: revert;
+  padding: revert;
+  font-size: revert;
+  list-style: revert;
 }
 
 /* Links in content use the theme's link colour; the UA default (#0000ee)
@@ -234,6 +246,15 @@
   text-align: start;
 }
 
+/* A table's caption is kept on the table element (see CaptionedTableNode). */
+.editor-input table[data-lexic-caption]::before {
+  content: attr(data-lexic-caption);
+  display: table-caption;
+  padding-block-end: 0.25rem;
+  font-weight: 600;
+  text-align: start;
+}
+
 /* Header cells are visually distinct so the header row/column is obvious. */
 .editor-input th {
   background-color: var(--lexic-primary-light);
@@ -249,6 +270,13 @@
    suppress native text selection so the cell-range highlight reads clearly. */
 .editor-input table.editor-table-selection {
   user-select: none;
+}
+
+/* A selected image or rule has no caret: the outline shows where the user is
+   (#276). :where() keeps the accessibility checker's mark on a rule stronger. */
+.editor-input :where(img.selected, hr.selected) {
+  outline: 2px solid var(--lexic-focus-color);
+  outline-offset: 2px;
 }
 
 /* Forced-colors mode drops the custom border colors above; fall back to the
@@ -401,12 +429,13 @@
 }
 
 /* Real tooltip shown on toolbar button hover/focus (not a title attribute).
-   Positioned via inline top/left (the button's center, just below it); the
-   transform centers it horizontally. pointer-events:none so it never steals the
-   hover. The dark surface on white text clears WCAG AA contrast. */
+   Tooltip.js sets top and left. The pointer can move onto it (WCAG 1.4.13). The
+   dark surface on white text clears WCAG AA contrast. */
 .editor-tooltip {
+  inset: auto;
+  margin: 0;
+  border: 0;
   position: fixed;
-  transform: translateX(-50%);
   z-index: 1100;
   max-width: 16rem;
   padding: 4px 8px;
@@ -416,7 +445,6 @@
   font-size: 0.8125rem;
   line-height: 1.4;
   white-space: nowrap;
-  pointer-events: none;
   box-shadow: 0 2px 8px rgb(0 0 0 / 25%);
 }
 
@@ -582,7 +610,8 @@
    the toolbar's #f8f9fa measured 1.51:1. Solid --lexic-focus-color is ~5:1.
    Regression-tested in e2e/editor.spec.js ("focus indicators"). */
 .editor-toolbar button:focus {
-  outline: none;
+  /* Forced colors remove box shadows, and show a transparent outline (#275). */
+  outline: 2px solid transparent;
   box-shadow: 0 0 0 2px var(--lexic-focus-color);
 }
 
@@ -680,6 +709,16 @@
   padding: 20px;
   width: 400px;
   max-width: 90%;
+
+  /* Taller than the window when zoomed: scroll, or its buttons are out of reach (#263). */
+  max-height: calc(100% - 40px);
+  overflow-y: auto;
+
+  /* Firefox leaves a control that shows one pixel where it is. */
+  scroll-padding: 20px;
+
+  /* Text with no colour of its own, such as a hint, would take the host page's. */
+  color: var(--lexic-text-color);
   box-shadow: 0 4px 15px rgb(0 0 0 / 10%);
   cursor: default;
 }
@@ -728,7 +767,8 @@
 
 /* As above: at 20% alpha this ring measured 1.32:1 on white. */
 :where(.link-dialog) .form-group input:focus {
-  outline: none;
+  /* Forced colors remove box shadows, and show a transparent outline (#275). */
+  outline: 2px solid transparent;
   border-color: var(--lexic-primary-color);
   box-shadow: 0 0 0 2px var(--lexic-focus-color);
 }
@@ -757,7 +797,23 @@
   font-size: 14px;
 }
 
-.upload-button {
+/* The dialogs render inside the toolbar, so a rule of a filled button has to
+   name the toolbar too: `.editor-toolbar button` is more specific than a class
+   alone, and its text colour on the focus fill measured 1.67:1 (#394). */
+@media screen and (prefers-reduced-motion: reduce) {
+  .editor-toolbar button.upload-button {
+    padding: 6px 14px;
+    border: 1px solid var(--lexic-primary-color);
+    border-radius: 4px;
+    background-color: var(--lexic-background);
+    color: var(--lexic-primary-dark);
+    font-size: 14px;
+    cursor: pointer;
+    transition: none;
+  }
+}
+
+.editor-toolbar button.upload-button {
   padding: 6px 14px;
   border: 1px solid var(--lexic-primary-color);
   border-radius: 4px;
@@ -768,20 +824,10 @@
   transition: var(--lexic-transition);
 }
 
-.upload-button:hover,
-.upload-button:focus {
+.editor-toolbar button.upload-button:hover,
+.editor-toolbar button.upload-button:focus {
   background-color: var(--lexic-primary-color);
   color: var(--lexic-on-primary);
-}
-
-/* This button also fills with --lexic-primary-color on focus, so the ring is
-   separated from the fill by a white gap; that keeps the indicator visible
-   against both the button and the surface behind it. */
-.upload-button:focus {
-  outline: none;
-  box-shadow:
-    0 0 0 2px var(--lexic-background),
-    0 0 0 4px var(--lexic-focus-color);
 }
 
 /* aria-live region for upload progress/errors */
@@ -845,24 +891,36 @@
   background-color: var(--lexic-button-secondary-hover);
 }
 
-.insert-button {
+.editor-toolbar button.insert-button {
   background-color: var(--lexic-primary-color);
   border: 1px solid var(--lexic-primary-color);
   color: var(--lexic-on-primary);
 }
 
-.insert-button:hover,
-.insert-button:focus {
+.editor-toolbar button.insert-button:hover,
+.editor-toolbar button.insert-button:focus {
   background-color: var(--lexic-primary-dark);
+  color: var(--lexic-on-primary);
 }
 
 /* Was white on #b3c1f7 (1.77:1). Disabled controls are exempt from 1.4.3, but
    the label still has to be readable to know what is unavailable. */
-.insert-button:disabled {
+.editor-toolbar button.insert-button:disabled {
   background-color: var(--lexic-disabled-bg);
   border-color: var(--lexic-disabled-bg);
   color: var(--lexic-disabled-text);
   cursor: not-allowed;
+}
+
+/* A filled button's focus ring is set apart from the fill by a gap, so that it
+   shows against both the button and the dialog behind it. */
+.editor-toolbar button.insert-button:focus,
+.editor-toolbar button.upload-button:focus {
+  /* Forced colors remove box shadows, and show a transparent outline (#275). */
+  outline: 2px solid transparent;
+  box-shadow:
+    0 0 0 2px var(--lexic-background),
+    0 0 0 4px var(--lexic-focus-color);
 }
 
 /* Example styling */
@@ -933,6 +991,9 @@
   cursor: pointer;
   text-decoration: underline;
   font-size: 1rem;
+
+  /* WCAG 2.2 SC 2.5.8: the headings are listed close together. */
+  min-height: 24px;
   padding: 2px 4px;
 }
 
@@ -1167,6 +1228,13 @@
 .format-controls select,
 .format-controls button {
   min-height: 24px;
+}
+
+/* A CSS reset of the host page takes these away too. */
+.format-controls select {
+  border: revert;
+  background-color: revert;
+  color: revert;
 }
 
 .format-controls button[aria-disabled='true'] {

@@ -47,6 +47,12 @@ describe('keepFormatting', () => {
       'p',
       /padding-inline-start: 80px/,
     ],
+    [
+      'a centred block quote',
+      '<blockquote style="text-align: center">END</blockquote>',
+      'blockquote',
+      /^text-align: center;$/,
+    ],
     ['its own indent', '<p style="padding-inline-start: 80px">END</p>', 'p', /inline-start: 80px/],
   ])('keeps %s', async (_what, html, selector, expected) => {
     const body = await output(html);
@@ -95,6 +101,11 @@ describe('keepFormatting', () => {
     expect(without.length).toBeGreaterThan(0);
     expect(tags(body)).toEqual(without);
     expect(body.innerHTML).toMatch(/color:/);
+  });
+
+  it.each([true, false])('writes no dir on a block quote (keep: %s)', async (keep) => {
+    const body = await output('<blockquote>END</blockquote>', { keepFormatting: keep });
+    expect(body.querySelector('blockquote').hasAttribute('dir')).toBe(false);
   });
 
   it('keeps only the colour of a background shorthand', async () => {
@@ -162,9 +173,34 @@ describe('keepFormatting', () => {
 
   it('changes nothing when it is off', async () => {
     const body = await output(
-      '<p style="text-align: center"><span style="color: #ff5630">x</span> END</p><ol start="3"><li>a</li></ol>',
+      '<p style="text-align: center"><span style="color: #ff5630">x</span> END</p><ol start="3"><li>a</li></ol><blockquote style="text-align: center">q</blockquote>',
       {},
     );
-    expect(body.innerHTML).not.toMatch(/color: (#|rgb)|text-align|start=/);
+    expect(body.innerHTML).not.toMatch(/color: (#|rgb)|text-align/);
+    expect(body.querySelector('blockquote').attributes).toHaveLength(0);
+  });
+
+  // The first number is content: it is not formatting to keep or to drop (#339).
+  it.each([
+    ['5', '5'],
+    ['0', '0'],
+    ['-2', '-2'],
+    ['1999', '1999'],
+    ['1', null],
+    ['x', null],
+  ])('saves a list that starts at %s with it off', async (start, saved) => {
+    const body = await output(`<ol start="${start}"><li>a END</li></ol>`, {});
+    expect(body.querySelector('ol').getAttribute('start')).toBe(saved);
+    expect(body.querySelector('ol').attributes).toHaveLength(saved === null ? 0 : 1);
+  });
+
+  it('saves the first number of a nested list with it off', async () => {
+    const body = await output('<ul><li>a<ol start="4"><li>b END</li></ol></li></ul>', {});
+    expect(body.querySelector('ul ol').getAttribute('start')).toBe('4');
+  });
+
+  it('keeps a negative first number with it on', async () => {
+    const body = await output('<ol start="-2"><li>END</li></ol>');
+    expect(body.querySelector('ol').getAttribute('start')).toBe('-2');
   });
 });

@@ -1,6 +1,8 @@
 // sanitize-html.js
 // Sanitize pasted HTML down to the node set the editor supports.
 import { languageOf } from './code-language';
+import { keepCodeLines } from './code-lines';
+import { listsFromWord } from './word-lists';
 
 // Tags kept as-is (attributes stripped, except a[href])
 const ALLOWED_TAGS = new Set([
@@ -17,6 +19,7 @@ const ALLOWED_TAGS = new Set([
   'BLOCKQUOTE',
   'A',
   'BR',
+  'HR',
   'B',
   'STRONG',
   'I',
@@ -52,7 +55,31 @@ const DROPPED_TAGS = new Set([
 ]);
 
 // Block-ish containers mapped to <p> so their text keeps block structure
-const BLOCK_TO_PARAGRAPH = new Set(['DIV', 'SECTION', 'ARTICLE', 'ASIDE', 'HEADER', 'FOOTER']);
+const BLOCK_TO_PARAGRAPH = new Set([
+  'DIV',
+  'SECTION',
+  'ARTICLE',
+  'ASIDE',
+  'HEADER',
+  'FOOTER',
+  'NAV',
+  'MAIN',
+  'ADDRESS',
+  'FIGCAPTION',
+  // Unwrapped, their words would join: description lists and table cells (#247).
+  'DT',
+  'DD',
+  'CAPTION',
+  'TD',
+  'TH',
+  'SUMMARY',
+  'LEGEND',
+  'CENTER',
+  'DIALOG',
+  'SEARCH',
+]);
+
+const HOLDS_BLOCK = 'p,h1,h2,h3,h4,h5,h6,ul,ol,li,blockquote,pre,hr';
 
 const SAFE_HREF = /^(https?:|mailto:|tel:|\/|#)/i;
 
@@ -66,6 +93,36 @@ function sanitizeChildren(element, doc) {
       child.remove();
     }
   });
+}
+
+const isBold = (weight) => /^bold/.test(weight) || Number(weight) >= 600;
+
+// Google Docs wraps all it copies in <b style="font-weight:normal">.
+function looksPlain(element, tag) {
+  const { fontWeight, fontStyle } = element.style;
+  if (tag === 'B' || tag === 'STRONG') return fontWeight !== '' && !isBold(fontWeight);
+  return (tag === 'I' || tag === 'EM') && fontStyle === 'normal';
+}
+
+// It marks bold words and the like with a style on a <span>. Styles are
+// stripped, so put the words in the matching tag.
+function keepSpanFormats(span, doc) {
+  // In code such a style is the highlighting of the page it comes from.
+  if (span.closest('pre')) return;
+  const { fontWeight, fontStyle, textDecoration } = span.style;
+  const formats = {
+    // Lexical switches bold off again for a <b> inside a <strong>.
+    b: isBold(fontWeight) && !span.closest('strong'),
+    i: fontStyle === 'italic',
+    // A link is underlined anyway.
+    u: textDecoration.includes('underline') && !span.closest('a'),
+    s: textDecoration.includes('line-through'),
+  };
+  for (const tag of Object.keys(formats).filter((name) => formats[name])) {
+    const format = doc.createElement(tag);
+    format.append(...span.childNodes);
+    span.append(format);
+  }
 }
 
 function sanitizeElement(element, doc) {
@@ -100,10 +157,12 @@ function sanitizeElement(element, doc) {
     return;
   }
 
-  if (ALLOWED_TAGS.has(tag)) {
-    // Strip every attribute; keep only a safe href on links
+  if (ALLOWED_TAGS.has(tag) && !looksPlain(element, tag)) {
+    // Strip every attribute; keep only a safe href on links, and a list's first number
     const href = tag === 'A' ? element.getAttribute('href') : null;
+    const start = tag === 'OL' ? element.start : 1;
     Array.from(element.attributes).forEach((attr) => element.removeAttribute(attr.name));
+    if (start !== 1) element.start = start;
     if (tag === 'A') {
       if (href && SAFE_HREF.test(href.trim())) {
         element.setAttribute('href', href.trim());
@@ -116,15 +175,29 @@ function sanitizeElement(element, doc) {
   }
 
   if (BLOCK_TO_PARAGRAPH.has(tag)) {
-    const p = doc.createElement('p');
-    while (element.firstChild) {
-      p.appendChild(element.firstChild);
-    }
-    element.replaceWith(p);
+    // A paragraph cannot hold a block: wrap only the runs of text beside one.
+    let p = null;
+    Array.from(element.childNodes).forEach((child) => {
+      if (
+        child.nodeType === 1 &&
+        (child.matches(HOLDS_BLOCK) || child.querySelector(HOLDS_BLOCK))
+      ) {
+        p = null;
+        return;
+      }
+      if (!p) {
+        if (child.nodeType === 3 && child.data.trim() === '') return;
+        p = doc.createElement('p');
+        child.before(p);
+      }
+      p.appendChild(child);
+    });
+    unwrap(element);
     return;
   }
 
   // Anything else (span, font, o:p, table fragments…): unwrap, keep children
+  if (tag === 'SPAN') keepSpanFormats(element, doc);
   unwrap(element);
 }
 
@@ -153,6 +226,8 @@ function unwrap(element) {
  */
 export function sanitizePastedHtml(html) {
   const doc = new DOMParser().parseFromString(html, 'text/html');
+  listsFromWord(doc);
+  keepCodeLines(doc);
   Array.from(doc.body.childNodes).forEach((child) => {
     if (child.nodeType === 1) {
       sanitizeElement(child, doc);

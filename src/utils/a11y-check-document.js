@@ -1,7 +1,7 @@
 // a11y-check-document.js — the bridge between the live editor DOM and a
 // document an accessibility checker can test (issue #155).
 //
-// The checker runs somewhere else (a server with @afixt/afixt-engine) and
+// The checker runs somewhere else (a server with @afixt/honu-engine) and
 // reports each finding by XPath/selector in the document it was sent. To bring
 // a finding back to the content, every element in that document carries a
 // `data-lexic-a11y-ref` index into the live editor elements it was cloned from.
@@ -10,7 +10,10 @@
 // The document is built from the editing DOM rather than from the serialized
 // `onContentChange` HTML precisely because only the editing DOM can be mapped
 // back to nodes. The two describe the same structure — headings, lists, links,
-// images, tables — which is what these checks judge.
+// images, tables — which is what these checks judge; where the editing view
+// differs from the saved HTML, the copy is changed to match it.
+
+import { markRowHeaders, nestLists } from './output-structure';
 
 export const REF_ATTRIBUTE = 'data-lexic-a11y-ref';
 
@@ -37,6 +40,25 @@ function stripEditingAttributes(element) {
 }
 
 /**
+ * Give the copy the structure of the saved HTML: `<pre>` for a code block, the
+ * header cells' `scope`, and a nested list inside the item above. The elements
+ * keep their reference numbers.
+ * @param {HTMLElement} copy
+ */
+function matchSavedStructure(copy) {
+  // The class the editor's theme gives a code block, unlike inline code
+  for (const code of copy.querySelectorAll('code.editor-code-block')) {
+    const pre = copy.ownerDocument.createElement('pre');
+    for (const { name, value } of code.attributes) pre.setAttribute(name, value);
+    pre.append(...code.childNodes);
+    code.replaceWith(pre);
+  }
+  markRowHeaders(copy);
+  for (const cell of copy.querySelectorAll('th:not([scope])')) cell.setAttribute('scope', 'col');
+  nestLists(copy);
+}
+
+/**
  * Build the document sent to the checker from the editor's root element.
  *
  * @param {HTMLElement} root the editor's contenteditable root.
@@ -53,6 +75,18 @@ export function buildCheckDocument(root, { lang = 'en', title = 'Content' } = {}
     stripEditingAttributes(element);
     element.setAttribute(REF_ATTRIBUTE, String(index));
   });
+
+  // The editor draws a caption with CSS; the checker needs the element. Added
+  // after indexing, so a finding on it maps to its table.
+  for (const table of clone.querySelectorAll('table[data-lexic-caption]')) {
+    const caption = root.ownerDocument.createElement('caption');
+    caption.textContent = table.dataset.lexicCaption;
+    table.removeAttribute('data-lexic-caption');
+    table.removeAttribute('aria-label');
+    table.prepend(caption);
+  }
+
+  matchSavedStructure(clone);
 
   const doc = root.ownerDocument.implementation.createHTMLDocument(title);
   doc.documentElement.setAttribute('lang', lang);

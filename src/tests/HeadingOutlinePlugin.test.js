@@ -44,6 +44,7 @@ jest.mock('lexical', () => ({
   $getRoot: jest.fn(() => ({
     getChildren: () => mockHeadings,
   })),
+  $isElementNode: (node) => Boolean(node?.getChildren),
   $getNodeByKey: jest.fn((key) => mockHeadings.find((node) => node.getKey() === key) || null),
 }));
 

@@ -22,6 +22,12 @@ describe('sanitizePastedHtml', () => {
     expect(sanitizePastedHtml(html)).toBe('<p>Safe</p>');
   });
 
+  // The editor supports rules, so a pasted one must arrive (#281).
+  it('keeps horizontal rules, without their attributes', () => {
+    const html = '<p>One</p><hr class="x" style="color: red"><p>Two</p>';
+    expect(sanitizePastedHtml(html)).toBe('<p>One</p><hr><p>Two</p>');
+  });
+
   it('removes images and embeds', () => {
     const html = '<p>Text</p><img src="x.png" alt="x"><iframe src="https://evil.example"></iframe>';
     expect(sanitizePastedHtml(html)).toBe('<p>Text</p>');
@@ -36,7 +42,29 @@ describe('sanitizePastedHtml', () => {
   it('handles Google Docs-style markup (b wrapper with id, styled spans)', () => {
     const html =
       '<b id="docs-internal-guid-123" style="font-weight:normal"><p dir="ltr"><span style="font-size:11pt">Docs text</span></p></b>';
-    expect(sanitizePastedHtml(html)).toBe('<b><p>Docs text</p></b>');
+    // The wrapper says it is not bold, so it does not make the paste bold (#335).
+    expect(sanitizePastedHtml(html)).toBe('<p>Docs text</p>');
+  });
+
+  it('puts the words a span styles into the matching tags', () => {
+    const span = (style, text) => `<span style="${style}">${text}</span>`;
+    const html = `<p>${span('font-weight:700', 'b')}${span('font-style:italic', 'i')}${span(
+      'text-decoration:underline',
+      'u',
+    )}${span('text-decoration:line-through', 's')}${span('font-weight:400', 'n')}</p>`;
+    expect(sanitizePastedHtml(html)).toBe('<p><b>b</b><i>i</i><u>u</u><s>s</s>n</p>');
+  });
+
+  // In code such a style is the highlighting of the page it comes from (#335).
+  it('adds no format tags inside a code block', () => {
+    const html = '<pre><span style="font-weight:bold;font-style:italic">const</span> a</pre>';
+    expect(sanitizePastedHtml(html)).toBe('<pre>const a</pre>');
+  });
+
+  it('adds no underline to a styled span in a link', () => {
+    const html =
+      '<a href="https://example.com"><span style="text-decoration:underline">link</span></a>';
+    expect(sanitizePastedHtml(html)).toBe('<a href="https://example.com">link</a>');
   });
 
   it('converts generic block containers to paragraphs', () => {
@@ -77,7 +105,34 @@ describe('sanitizePastedHtml', () => {
 
   it('unwraps table fragments while keeping their text', () => {
     const html = '<table><tbody><tr><td>Cell text</td></tr></tbody></table>';
-    expect(sanitizePastedHtml(html)).toBe('Cell text');
+    expect(sanitizePastedHtml(html)).toBe('<p>Cell text</p>');
+  });
+
+  it('keeps the words of cells and of a description list apart (#247)', () => {
+    const table = '<table><tbody><tr><td>one</td><td>two</td></tr></tbody></table>';
+    expect(sanitizePastedHtml(table)).toBe('<p>one</p><p>two</p>');
+    expect(sanitizePastedHtml('<dl><dt>Term</dt><dd>Text</dd></dl>')).toBe(
+      '<p>Term</p><p>Text</p>',
+    );
+  });
+});
+
+describe('sanitizePastedHtml: a container that holds blocks (#247)', () => {
+  it('leaves the paragraph of a table cell as it is', () => {
+    const html = '<table><tbody><tr><td><p>a</p></td><td> <p>b</p> </td></tr></tbody></table>';
+    expect(sanitizePastedHtml(html).replace(/\s+(?=<)|(?<=>)\s+/g, '')).toBe('<p>a</p><p>b</p>');
+  });
+
+  it('adds nothing around blocks in a list item', () => {
+    expect(sanitizePastedHtml('<ul><li><div><p>one</p><p>two</p></div></li></ul>')).toBe(
+      '<ul><li><p>one</p><p>two</p></li></ul>',
+    );
+  });
+
+  it('wraps only the text beside a block', () => {
+    expect(sanitizePastedHtml('<div>intro<p>para</p>outro</div>')).toBe(
+      '<p>intro</p><p>para</p><p>outro</p>',
+    );
   });
 });
 

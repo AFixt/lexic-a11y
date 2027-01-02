@@ -62,7 +62,8 @@ editing more accessible to all users.
   - Images: Insert by URL, or via the optional `onImageUpload` handler with a
     drag-and-drop zone and file picker. Alt text is required before the image
     can be inserted, unless it is explicitly marked decorative (`alt=""`).
-  - Tables: Insert with a header row; exported with `scope="col"`.
+  - Tables: Insert with a header row; exported with `scope="col"`, or
+    `scope="row"` for the header cells of a header column.
   - Blockquotes, fenced code blocks, and horizontal rules.
 - Output Formats:
   - Clean HTML (utility classes and Lexical's sizing markup stripped) or
@@ -73,7 +74,7 @@ editing more accessible to all users.
 - Accessibility:
   - ARIA roles and labels throughout the UI.
   - Fully keyboard accessible, including a roving-tabindex toolbar.
-  - Optional in-context accessibility checking with @afixt/afixt-engine (see the
+  - Optional in-context accessibility checking with @afixt/honu-engine (see the
     `accessibilityChecker` prop).
   - Semantic HTML output for screen readers and other assistive technologies.
 
@@ -81,6 +82,10 @@ editing more accessible to all users.
 
 On macOS use <kbd>Cmd</kbd> wherever <kbd>Ctrl</kbd> is shown. The same list is
 available in-app from the help overlay (<kbd>Ctrl</kbd>+<kbd>D</kbd>).
+
+Where a key types another script, or a letter outside ASCII, its place on a US
+keyboard counts: <kbd>Ctrl</kbd>+<kbd>K</kbd> works on a Russian or Greek
+keyboard.
 
 | Shortcut             | Action                                 |
 | -------------------- | -------------------------------------- |
@@ -175,8 +180,8 @@ and whose editing box has no border.
 
 Import the stylesheet yourself only when loading the CommonJS build
 (`require('@afixt/lexic-a11y')`), since Node cannot `require()` a stylesheet.
-Both bundles expect a bundler either way: they import `react` and the Lexical
-packages by bare specifier, which a browser cannot resolve on its own.
+Both bundles expect a bundler either way: they import `react` and `react-dom` by
+bare specifier, which a browser cannot resolve on its own.
 
 ```javascript
 import React, { useState } from 'react';
@@ -212,16 +217,16 @@ export default function App() {
 
 #### Editor props
 
-| Prop                   | Type                                                           | Default  | Description                                                                                                                                                                                                                                                                                 |
-| ---------------------- | -------------------------------------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `onContentChange`      | `(content: string) => void`                                    | —        | Called on every edit with the serialized content, in the format chosen by `outputFormat`.                                                                                                                                                                                                   |
-| `outputFormat`         | `'html' \| 'markdown'`                                         | `'html'` | Format passed to `onContentChange`: cleaned HTML or Markdown. Nodes without a Markdown form (tables, images, horizontal rules) are omitted from Markdown output.                                                                                                                            |
-| `onImageUpload`        | `(file: File) => Promise<string>`                              | —        | Optional. When provided, the Insert Image dialog gains a drag-and-drop zone and file picker; the handler receives the chosen `File` and must resolve to the URL to embed.                                                                                                                   |
-| `initialValue`         | `string`                                                       | —        | Optional trusted HTML used to seed the editor once, on mount (e.g. a saved draft or template). Images, tables, and code blocks are preserved. Later changes to this prop are ignored so user edits are never clobbered.                                                                     |
-| `showOutline`          | `boolean`                                                      | `false`  | Whether to render the Document Outline panel below the editing surface. Off by default, which suits short-form embedded fields (a reply box, a ticket description). Pass `true` for long-form authoring.                                                                                    |
-| `accessibilityChecker` | `(request: { html: string }) => Promise<AccessibilityIssue[]>` | —        | Optional. Adds an Accessibility check panel that sends the content to this function and shows the issues in context. See [Accessibility checking](#accessibility-checking-with-afixt-engine).                                                                                               |
-| `allowedFormats`       | `EditorFormat[]`                                               | all      | Optional. Limits the toolbar, keyboard shortcuts and Markdown shortcuts to these formats. Omit it for every format. See [Limiting the formatting](#limiting-the-formatting).                                                                                                                |
-| `keepFormatting`       | `boolean`                                                      | `false`  | Optional. Keeps what `initialValue` arrives with and the editor has no control for: text and background colour, a table cell's own colour, alignment, indent and an ordered list's first number (a header cell's default colour is not its own). HTML output only; contrast is not checked. |
+| Prop                   | Type                                                           | Default  | Description                                                                                                                                                                                                                                                                                                            |
+| ---------------------- | -------------------------------------------------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `onContentChange`      | `(content: string) => void`                                    | —        | Called on every edit with the serialized content, in the format chosen by `outputFormat`; not when only the caret or the selection moves. The first call comes when `initialValue` is loaded, before any edit. React 18's StrictMode, in development only, adds a call with `<p><br></p>` before it.                   |
+| `outputFormat`         | `'html' \| 'markdown'`                                         | `'html'` | Format passed to `onContentChange`: cleaned HTML or Markdown. Images and horizontal rules are omitted from Markdown output; the text of table cells is written cell by cell.                                                                                                                                           |
+| `onImageUpload`        | `(file: File) => Promise<string>`                              | —        | Optional. When provided, the Insert Image dialog gains a drag-and-drop zone and file picker; the handler receives the chosen `File` and must resolve to the URL to embed.                                                                                                                                              |
+| `initialValue`         | `string`                                                       | —        | Optional trusted HTML used to seed the editor once, on mount (e.g. a saved draft or template). Images, tables, and code blocks are preserved. A value that arrives later loads only while the editor is still empty, and later changes are ignored, so user edits are never clobbered.                                 |
+| `showOutline`          | `boolean`                                                      | `false`  | Whether to render the Document Outline panel below the editing surface. Off by default, which suits short-form embedded fields (a reply box, a ticket description). Pass `true` for long-form authoring.                                                                                                               |
+| `accessibilityChecker` | `(request: { html: string }) => Promise<AccessibilityIssue[]>` | —        | Optional. Adds an Accessibility check panel that sends the content to this function and shows the issues in context. See [Accessibility checking](#accessibility-checking-with-honu-engine).                                                                                                                           |
+| `allowedFormats`       | `EditorFormat[]`                                               | all      | Optional. Limits the toolbar, keyboard shortcuts and Markdown shortcuts to these formats. Omit it for every format. See [Limiting the formatting](#limiting-the-formatting).                                                                                                                                           |
+| `keepFormatting`       | `boolean`                                                      | `false`  | Optional. Keeps what `initialValue` arrives with and the editor has no control for: text and background colour, a table cell's own colour, alignment and indent (a header cell's default colour is not its own). HTML output only; contrast is not checked. An ordered list's first number is kept with or without it. |
 
 #### Limiting the formatting
 
@@ -275,7 +280,16 @@ what the colour is for, so the content has to say it in words too.
 hold. Pasted content and `initialValue` are not filtered, so sanitize the output
 wherever the restriction matters.
 
-#### Accessibility checking with afixt-engine
+#### Clean the output before you render it
+
+Pasted, dropped and yanked HTML is filtered (what was copied or cut in the same
+editor is pasted as it was), and Markdown output leaves out a link whose URL is
+not safe. The Markdown is still not safe to render as it is: text is not
+escaped, so what an author types, such as `<img onerror=...>` or
+`[x](javascript:...)` as plain text, reaches the Markdown as written. Sanitize
+what you render from `onContentChange`.
+
+#### Accessibility checking with honu-engine
 
 Pass `accessibilityChecker` and an **Accessibility check** panel appears below
 the editing surface. The author presses **Check accessibility**. The panel then:
@@ -296,7 +310,8 @@ document (see `AccessibilityIssue` in `dist/index.d.ts`). Issues found on the
 wrapper the editor adds around the content (`<html>`, `<head>`, `<body>`,
 `<main>`) are not shown.
 
-`@afixt/afixt-engine` runs a headless browser, so it runs on your server, not in
+[`@afixt/honu-engine`](https://www.npmjs.com/package/@afixt/honu-engine) is free
+and open source. It runs a headless browser, so it runs on your server, not in
 the page. The package ships an adapter for it at
 `@afixt/lexic-a11y/dist/afixt-engine.js` (ESM: `dist/afixt-engine.esm.js`). The
 adapter doesn't import the engine. You create the engine, own it, and pass it
@@ -304,14 +319,14 @@ in:
 
 ```js
 // server.js
-const { AccessibilityEngine } = require('@afixt/afixt-engine');
+const { AccessibilityEngine } = require('@afixt/honu-engine');
 const {
   createAfixtEngineChecker,
 } = require('@afixt/lexic-a11y/dist/afixt-engine.js');
 
 const engine = new AccessibilityEngine();
 const check = createAfixtEngineChecker(engine); // engine default: WCAG 2.2 AA
-// Or every rule, including best practices such as heading order:
+// Or also report findings that are not level A or AA failures:
 // createAfixtEngineChecker(engine, { standards: '*' });
 
 app.post(
@@ -322,6 +337,16 @@ app.post(
   },
 );
 process.on('SIGTERM', () => engine.close());
+```
+
+**By default the engine runs only the free rules**, from `@afixt/honu-tests`,
+and they check little on their own. In 1.0.1, 23 of 125 rules have an automatic
+check, and none of those reports an image without alt text or a heading problem,
+so "no issues" says very little about the content. If you have the restricted
+`@afixt/afixt-tests` package, install it beside the engine and name it:
+
+```js
+const engine = new AccessibilityEngine({ corpus: { source: 'package' } });
 ```
 
 ```jsx
@@ -357,11 +382,20 @@ content.
 
 `npm start` runs the demo with a development-only endpoint (in `vite.config.js`)
 that runs the engine installed as a dev dependency, so you can try the whole
-flow locally. The demo turns on every rule (`standards: '*'`) so there is
+flow locally. The demo reports every level (`standards: '*'`) so there is
 something to see: the editor already prevents some common failures an author
 could type, such as an image without alt text.
 
 #### Upgrading
+
+Coming from 3.0.0, the HTML output keeps an ordered list's first number:
+`<ol start="3">`, where it was `<ol>` before unless `keepFormatting` was on. A
+list that starts at 1 is saved as before. If you compare or filter the saved
+HTML, allow the `start` attribute.
+
+Also from 3.0.0, a nested list is saved inside the item it belongs to
+(`<li>a<ul>…</ul></li>`, where it was `<li>a</li><li><ul>…</ul></li>`), and a
+table's `<caption>` is kept. Allow both if you compare or filter the saved HTML.
 
 Coming from 1.1.x, the Document Outline panel changed in two ways that affect
 existing consumers:
@@ -389,7 +423,7 @@ is JavaScript — see [ADR 0002](./docs/adr/0002-remain-on-javascript.md)). No
 `@types/...` package is needed:
 
 ```typescript
-import Editor, { ToolbarPlugin, i18n } from '@afixt/lexic-a11y';
+import Editor, { i18n } from '@afixt/lexic-a11y';
 import type { EditorProps, OutputFormat } from '@afixt/lexic-a11y';
 ```
 
@@ -399,24 +433,23 @@ exports.
 
 #### 2. i18n Setup
 
-The package exports its configured `i18next` instance as a **named** export
-alongside the default `Editor` export. Wrap your application with an i18n
-provider:
+The editor brings its own `i18next` instance with English texts, and needs no
+provider. Do not wrap your app in an `I18nextProvider` with this instance: your
+own components would then get the editor's texts instead of yours.
+
+To show the editor in another language, add the texts to the exported instance:
 
 ```javascript
-import React from 'react';
-import ReactDOM from 'react-dom/client';
-import App from './App';
-import { I18nextProvider } from 'react-i18next';
 import { i18n } from '@afixt/lexic-a11y';
 
-const root = ReactDOM.createRoot(document.getElementById('root'));
-root.render(
-  <I18nextProvider i18n={i18n}>
-    <App />
-  </I18nextProvider>,
-);
+i18n.addResourceBundle('de', 'translation', {
+  undo: 'Rückgängig',
+  redo: 'Wiederholen',
+});
+i18n.changeLanguage('de');
 ```
+
+The keys are in `src/utils/i18n.js`. Keys without a text stay English.
 
 #### 3. Styling
 
@@ -462,15 +495,20 @@ legible. If you redefine the variables, re-check those pairings for your values.
   change it in source (or fork) to rename the classes.
 - **Custom Styling**: Customize colors, fonts, and spacing by overriding the CSS
   classes from `dist/styles.css` (built from `src/styles/Editor.css`) to match
-  your project's design guidelines.
+  your project's design guidelines. In the editing area, headings, paragraphs,
+  lists, quotes, rules and images keep the browser's own look even where your
+  page resets it (Tailwind does). So font size, spacing and list markers that
+  you set for plain `h2` or `ul` do not reach them; those for `.editor-input h2`
+  do.
 
 ### Extending the Editor
 
 - **Keyboard Shortcuts**: The shortcuts are registered in
-  `src/components/ToolbarPlugin.js` with a document-level `keydown` listener.
-  You can modify the key combinations or add new ones as needed. (Bold, italic,
-  and underline are deliberately left to Lexical's `RichTextPlugin` — handling
-  them again there applies the format twice.)
+  `src/components/ToolbarPlugin.js`. They act only on keys pressed in the editor
+  (its toolbar, dialogs, text area and panels), so the rest of your page keeps
+  those keys. You can modify the key combinations or add new ones as needed.
+  (Bold, italic, and underline are deliberately left to Lexical's
+  `RichTextPlugin` — handling them again there applies the format twice.)
 - **Internationalization**: Update `src/utils/i18n.js` to add additional
   languages or modify existing translations. Use the `useTranslation` hook
   within any component to localize additional UI elements.
@@ -541,8 +579,8 @@ largely real-browser behavior (keyboard handling, selection, contenteditable
 quirks, ARIA state), which Jest unit tests cannot exercise.
 
 ```bash
-# One-time: install the Playwright browser
-npx playwright install chromium
+# One-time: install the Playwright browsers
+npx playwright install chromium firefox webkit
 
 # Run the suite (starts the Vite dev server automatically)
 npm run test:e2e

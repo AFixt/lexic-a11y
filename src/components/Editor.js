@@ -28,19 +28,27 @@ import {
   markdownShortcutTransformers,
   useAllowedFormats,
 } from '../utils/allowed-formats';
+import { onDialogKeyDown } from '../utils/dialog-keys';
 import { HostStyleImport, keptAttributes } from '../utils/host-formatting';
 import { keptCellStyle } from '../utils/mark-host-styles';
-import { EDITOR_TRANSFORMERS } from '../utils/markdown-transformers';
+import { MARKDOWN_EXPORT } from '../utils/markdown-transformers';
+import { markRowHeaders, nestLists } from '../utils/output-structure';
 import { isSafeUrl } from '../utils/sanitize-url';
 
 import { AccessibilityCheckPlugin } from './AccessibilityCheckPlugin';
+import { CaptionedTableNode, CaptionedTablePlugin } from './CaptionedTableNode';
 import { CodeBlockExitPlugin } from './CodeBlockExitPlugin';
 import { FormatControls } from './FormatControls';
 import { HeadingOutlinePlugin } from './HeadingOutlinePlugin';
+import { HistoryStepPlugin } from './HistoryStepPlugin';
 import { ImageNode } from './ImageNode';
 import { InitialContentPlugin } from './InitialContentPlugin';
 import { InlineDecoratorTypingPlugin } from './InlineDecoratorTypingPlugin';
+import { InsertBlockPlugin } from './InsertBlockPlugin';
+import { ListNumbersPlugin } from './ListNumbersPlugin';
+import { ListRulesPlugin } from './ListRulesPlugin';
 import { PastePlugin } from './PastePlugin';
+import { TableKeysPlugin } from './TableKeysPlugin';
 import { ToolbarPlugin } from './ToolbarPlugin';
 import { WordCountPlugin } from './WordCountPlugin';
 // Temporarily comment out missing imports
@@ -95,6 +103,7 @@ const editorConfig = {
     HorizontalRuleNode,
     ImageNode,
     TableNode,
+    CaptionedTableNode,
     TableRowNode,
     TableCellNode,
     HostStyleImport,
@@ -102,8 +111,9 @@ const editorConfig = {
 };
 
 /**
- * Drop every class attribute. Done on parsed elements, never by pattern over
- * the string: `class="..."` in the text is the author's content.
+ * Drop every class attribute and mark the row header cells. Done on parsed
+ * elements, never by pattern over the string: `class="..."` in the text is the
+ * author's content.
  *
  * @param {string} html serialized content
  * @returns {string}
@@ -111,6 +121,8 @@ const editorConfig = {
 function withoutClasses(html) {
   const { body } = new DOMParser().parseFromString(html, 'text/html');
   for (const element of body.querySelectorAll('[class]')) element.removeAttribute('class');
+  markRowHeaders(body);
+  nestLists(body);
   return body.innerHTML;
 }
 
@@ -125,9 +137,9 @@ function withoutClasses(html) {
  */
 function serializeContent(editor, format, keepFormatting) {
   if (format === 'markdown') {
-    // Curated transformer set; nodes without a Markdown form (tables, images,
-    // horizontal rules) are omitted.
-    return $convertToMarkdownString(EDITOR_TRANSFORMERS);
+    // Curated transformer set; images and horizontal rules are omitted, and the
+    // cells of a table are written one by one.
+    return $convertToMarkdownString(MARKDOWN_EXPORT);
   }
 
   // Generate HTML with default export (no custom transformer), then strip the
@@ -136,12 +148,14 @@ function serializeContent(editor, format, keepFormatting) {
     withoutClasses($generateHtmlFromNodes(editor))
       // List longer tags before their prefixes (pre before p) so the
       // alternation doesn't rewrite <pre> as <p>.
-      // Clean heading, paragraph, list, code, and hr tags. A code block keeps
+      // Clean heading, quote, paragraph, list, code, and hr tags. A code block keeps
       // its language, which is content rather than styling.
-      .replace(/<(h[1-6]|pre|p|ul|ol|li|code|hr)([^>]*)>/g, (match, tag, attributes) => {
+      .replace(/<(h[1-6]|blockquote|pre|p|ul|ol|li|code|hr)([^>]*)>/g, (match, tag, attributes) => {
         const language = tag === 'pre' && attributes.match(/ data-highlight-language="[^"<>]*"/);
         if (language) return `<${tag}${language[0]}>`;
-        return keepFormatting ? `<${tag}${keptAttributes(tag, attributes)}>` : `<${tag}>`;
+        // A list's first number is content, so it stays with any setting (#339).
+        const keeps = keepFormatting || tag === 'ol';
+        return keeps ? `<${tag}${keptAttributes(tag, attributes)}>` : `<${tag}>`;
       })
       .replace(/<a([^>]*)(class="[^"]*")([^>]*)>/g, '<a$1$3>') // Clean link tags
       .replace(/<colgroup[^>]*>[\s\S]*?<\/colgroup>/g, '') // Drop Lexical's <colgroup>/<col> sizing markup
@@ -152,7 +166,7 @@ function serializeContent(editor, format, keepFormatting) {
         keepFormatting ? `${head}${keptCellStyle(tag, style)}` : head,
       )
       .replace(/(<(?:td|th)\b[^>]*?)\s+>/g, '$1>') // Tidy trailing whitespace left by attribute stripping
-      // Header cells are all column headers (header row only), so scope="col".
+      // Row header cells are marked above; every other header cell heads a column.
       // The (?![a-z]) guard keeps this from matching <thead>.
       .replace(/<th(?![a-z])(?![^>]*\bscope=)([^>]*)>/g, '<th scope="col"$1>')
   ); // Ensure header cells carry scope
@@ -163,6 +177,11 @@ function serializeContent(editor, format, keepFormatting) {
  * consumers see the new format immediately instead of only after the next edit.
  */
 function OutputFormatSync({ outputFormat, keepFormatting, onContentChange }) {
+  // A new callback is no new content: hosts often pass an inline function (#274).
+  const latest = useRef(onContentChange);
+  useEffect(() => {
+    latest.current = onContentChange;
+  });
   const [editor] = useLexicalComposerContext();
   const isInitialRun = useRef(true);
   useEffect(() => {
@@ -173,9 +192,9 @@ function OutputFormatSync({ outputFormat, keepFormatting, onContentChange }) {
       return;
     }
     editor.getEditorState().read(() => {
-      onContentChange(serializeContent(editor, outputFormat, keepFormatting));
+      latest.current(serializeContent(editor, outputFormat, keepFormatting));
     });
-  }, [editor, outputFormat, keepFormatting, onContentChange]);
+  }, [editor, outputFormat, keepFormatting]);
   return null;
 }
 
@@ -184,6 +203,57 @@ function OutputFormatSync({ outputFormat, keepFormatting, onContentChange }) {
 function hintSeparator(index, count) {
   if (index === count - 1) return '.';
   return count === 2 ? ' ' : ', ';
+}
+
+/**
+ * The help overlay as a modal dialog (#245): it takes the focus, keeps it,
+ * closes on Escape and gives the focus back.
+ *
+ * @param {{ onClose: () => void, children: import('react').ReactNode }} props
+ */
+function DocsDialog({ onClose, children }) {
+  const ref = useRef(null);
+  // The text area or the help button: whichever opened it. Read at the first
+  // render, because StrictMode runs the effect again with the focus moved.
+  const [opener] = useState(() => document.activeElement);
+  const [selected] = useState(() => {
+    const { anchorNode, anchorOffset, focusNode, focusOffset } = getSelection();
+    return anchorNode && [anchorNode, anchorOffset, focusNode, focusOffset];
+  });
+  useEffect(() => {
+    ref.current.querySelector('button').focus();
+    // The selection moves too: left in the text, Ctrl+X and typing would change it.
+    getSelection().collapse(ref.current, 0);
+    return () => {
+      // The focus is on the body once the overlay is gone, unless the user put it elsewhere.
+      if (document.activeElement === document.body) {
+        // In this order: a selection in the text takes the focus with it.
+        if (selected) getSelection().setBaseAndExtent(...selected);
+        opener.focus();
+      }
+    };
+  }, [opener, selected]);
+  return (
+    <div
+      className="editor-docs-overlay"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+      onKeyDown={(e) => onDialogKeyDown(e, onClose)}
+      role="presentation"
+    >
+      <div
+        ref={ref}
+        className="editor-docs-content"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="editor-docs-title"
+        tabIndex={-1}
+      >
+        {children}
+      </div>
+    </div>
+  );
 }
 
 /**
@@ -204,15 +274,15 @@ function hintSeparator(index, count) {
  * @param {string} [props.initialValue] Optional trusted HTML used to seed the
  *   editor once, on mount (e.g. a saved draft or a pre-filled template). The
  *   content is converted faithfully — images, tables, and code blocks are
- *   preserved. Later changes to this prop are ignored so user edits are never
- *   clobbered.
+ *   preserved. A value that arrives later loads only while the editor is still
+ *   empty, and later changes are ignored, so user edits are never clobbered.
  * @param {boolean} [props.showOutline] Whether to render the Document Outline
  *   panel below the editing surface. Defaults to `false`, so the editor stays
  *   minimal chrome by default and suits short-form embedded fields (a reply
  *   box, a ticket description). Pass `true` for long-form authoring, where a
  *   live heading map earns its space.
  * @param {(request: { html: string }) => Promise<object[]>} [props.accessibilityChecker]
- *   Optional checker (normally @afixt/afixt-engine on the host's server, via
+ *   Optional checker (normally @afixt/honu-engine on the host's server, via
  *   `dist/afixt-engine.js`). When provided, an Accessibility check panel below
  *   the editing surface sends it the content and shows the issues in context.
  * @param {string[]} [props.allowedFormats] Formatting the editor offers. When
@@ -222,8 +292,8 @@ function hintSeparator(index, count) {
  *   `initialValue` is not filtered.
  * @param {boolean} [props.keepFormatting] Keep formatting that `initialValue`
  *   arrives with and the editor has no control for: text and background colour,
- *   paragraph and heading alignment, paragraph indent, and an ordered list's
- *   first number. HTML output only. Defaults to `false`.
+ *   paragraph and heading alignment, and paragraph indent. HTML output only.
+ *   Defaults to `false`. An ordered list's first number is kept either way.
  */
 export default function Editor({
   onContentChange,
@@ -321,61 +391,78 @@ export default function Editor({
 
   return (
     <LexicalComposer initialConfig={editorConfig}>
-      <ToolbarPlugin
-        showDocs={showDocs}
-        setShowDocs={setShowDocs}
-        onImageUpload={onImageUpload}
-        allowedFormats={allowedFormats}
-      />
-      {hasFormatControls ? <FormatControls can={can} /> : null}
+      {/* The toolbar's shortcuts act on keys pressed in here. No box of its own. */}
+      <div className="lexical-accessible-editor" style={{ display: 'contents' }}>
+        <ToolbarPlugin
+          showDocs={showDocs}
+          setShowDocs={setShowDocs}
+          onImageUpload={onImageUpload}
+          allowedFormats={allowedFormats}
+        />
+        {hasFormatControls ? <FormatControls can={can} /> : null}
 
-      <div className="editor-container">
-        <div className="editor-content-area">
-          <RichTextPlugin
-            contentEditable={
-              <ContentEditable className="editor-input" ariaLabel={t('editorContent')} />
-            }
-            placeholder={<div className="editor-placeholder">Start writing...</div>}
-            ErrorBoundary={LexicalErrorBoundary}
-          />
-          <HistoryPlugin />
-          <HorizontalRulePlugin />
-          <LinkPlugin validateUrl={isSafeUrl} />
-          <ListPlugin />
-          <MarkdownShortcutPlugin transformers={shortcutTransformers} />
-          <PastePlugin />
-          <InlineDecoratorTypingPlugin />
-          <CodeBlockExitPlugin />
-          <TablePlugin />
-          {initialValue ? (
-            <InitialContentPlugin html={initialValue} keepFormatting={keeps} />
+        <div className="editor-container">
+          <div className="editor-content-area">
+            <RichTextPlugin
+              contentEditable={
+                <ContentEditable
+                  className="editor-input"
+                  ariaLabel={t('editorContent')}
+                  ariaMultiline
+                />
+              }
+              placeholder={<div className="editor-placeholder">Start writing...</div>}
+              ErrorBoundary={LexicalErrorBoundary}
+            />
+            {/* Before the HistoryPlugin, which reads what it marks */}
+            <HistoryStepPlugin />
+            <HistoryPlugin />
+            <HorizontalRulePlugin />
+            <InsertBlockPlugin />
+            <LinkPlugin validateUrl={isSafeUrl} />
+            <ListNumbersPlugin />
+            <ListPlugin />
+            <ListRulesPlugin />
+            <MarkdownShortcutPlugin transformers={shortcutTransformers} />
+            <PastePlugin />
+            <InlineDecoratorTypingPlugin />
+            <CodeBlockExitPlugin />
+            <TableKeysPlugin />
+            <TablePlugin />
+            <CaptionedTablePlugin />
+            {initialValue ? (
+              <InitialContentPlugin html={initialValue} keepFormatting={keeps} />
+            ) : null}
+            {/* A moved caret is no edit: it must not mark a host's form as changed (#268). */}
+            <OnChangePlugin
+              ignoreSelectionChange
+              onChange={(editorState, editor) => {
+                editorState.read(() => {
+                  const serialized = serializeContent(editor, outputFormat, keeps);
+                  setHtmlOutput(serialized);
+                  onContentChange(serialized);
+                });
+              }}
+            />
+            <OutputFormatSync
+              outputFormat={outputFormat}
+              keepFormatting={keeps}
+              onContentChange={onContentChange}
+            />
+          </div>
+          {accessibilityChecker ? (
+            <AccessibilityCheckPlugin checker={accessibilityChecker} />
           ) : null}
-          <OnChangePlugin
-            onChange={(editorState, editor) => {
-              editorState.read(() => {
-                const serialized = serializeContent(editor, outputFormat, keeps);
-                setHtmlOutput(serialized);
-                onContentChange(serialized);
-              });
-            }}
-          />
-          <OutputFormatSync
-            outputFormat={outputFormat}
-            keepFormatting={keeps}
-            onContentChange={onContentChange}
-          />
+          {showOutline ? <HeadingOutlinePlugin /> : null}
+          <WordCountPlugin />
         </div>
-        {accessibilityChecker ? <AccessibilityCheckPlugin checker={accessibilityChecker} /> : null}
-        {showOutline ? <HeadingOutlinePlugin /> : null}
-        <WordCountPlugin />
-      </div>
 
-      {showDocs ? (
-        <div className="editor-docs-overlay" aria-label="Editor documentation">
-          <div className="editor-docs-content">
+        {showDocs ? (
+          <DocsDialog onClose={() => setShowDocs(false)}>
             <div className="editor-docs-header">
-              <h2>Editor Shortcuts</h2>
+              <h2 id="editor-docs-title">Editor Shortcuts</h2>
               <button
+                type="button"
                 onClick={() => setShowDocs(false)}
                 aria-label="Close documentation"
                 className="close-docs-button"
@@ -628,9 +715,9 @@ export default function Editor({
                 </>
               ) : null}
             </div>
-          </div>
-        </div>
-      ) : null}
+          </DocsDialog>
+        ) : null}
+      </div>
     </LexicalComposer>
   );
 }

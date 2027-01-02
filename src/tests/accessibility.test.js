@@ -15,6 +15,7 @@ const mockEditor = {
   update: jest.fn((callback) => callback()),
   dispatchCommand: jest.fn(),
   registerCommand: jest.fn(() => () => {}),
+  registerRootListener: jest.fn(() => () => {}),
   registerUpdateListener: jest.fn(() => () => {}),
   focus: jest.fn(),
   getEditorState: jest.fn().mockReturnValue({ read: jest.fn((cb) => cb()) }),
@@ -41,6 +42,7 @@ jest.mock('lexical', () => ({
   DecoratorNode: class {},
   $getSelection: jest.fn(() => null),
   $isRangeSelection: jest.fn(() => false),
+  $isElementNode: jest.fn((node) => typeof node?.getChildren === 'function'),
   $createParagraphNode: jest.fn(() => ({})),
   $getRoot: jest.fn(() => ({ getChildren: () => mockRootChildren, getTextContent: () => '' })),
   KEY_ESCAPE_COMMAND: 'escape',
@@ -98,9 +100,13 @@ jest.mock('@lexical/react/LexicalErrorBoundary', () => ({
 }));
 jest.mock('@lexical/react/LexicalLinkPlugin', () => ({ LinkPlugin: () => null }));
 jest.mock('@lexical/react/LexicalListPlugin', () => ({ ListPlugin: () => null }));
+jest.mock('../components/InsertBlockPlugin', () => ({ InsertBlockPlugin: () => null }));
+jest.mock('../components/ListNumbersPlugin', () => ({ ListNumbersPlugin: () => null }));
 jest.mock('@lexical/react/LexicalMarkdownShortcutPlugin', () => ({
   MarkdownShortcutPlugin: () => null,
 }));
+jest.mock('../components/ListRulesPlugin', () => ({ ListRulesPlugin: () => null }));
+jest.mock('../components/HistoryStepPlugin', () => ({ HistoryStepPlugin: () => null }));
 jest.mock('../components/PastePlugin', () => ({ PastePlugin: () => null }));
 jest.mock('../components/CodeBlockExitPlugin', () => ({ CodeBlockExitPlugin: () => null }));
 jest.mock('../components/InlineDecoratorTypingPlugin', () => ({
@@ -109,6 +115,10 @@ jest.mock('../components/InlineDecoratorTypingPlugin', () => ({
 jest.mock('../components/ImageNode', () => ({
   ImageNode: class ImageNode {},
   $createImageNode: jest.fn(() => ({})),
+}));
+jest.mock('../components/CaptionedTableNode', () => ({
+  CaptionedTableNode: class CaptionedTableNode {},
+  CaptionedTablePlugin: () => null,
 }));
 jest.mock('@lexical/table', () => ({
   TableNode: class TableNode {},
@@ -124,7 +134,10 @@ jest.mock('@lexical/react/LexicalHorizontalRuleNode', () => ({
 jest.mock('@lexical/react/LexicalHorizontalRulePlugin', () => ({
   HorizontalRulePlugin: () => null,
 }));
-jest.mock('../utils/markdown-transformers', () => ({ EDITOR_TRANSFORMERS: [] }));
+jest.mock('../utils/markdown-transformers', () => ({
+  EDITOR_TRANSFORMERS: [],
+  MARKDOWN_EXPORT: [],
+}));
 jest.mock('@lexical/html', () => ({ $generateHtmlFromNodes: () => '' }));
 
 const renderWithI18n = (component) =>

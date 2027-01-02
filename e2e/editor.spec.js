@@ -271,20 +271,19 @@ const readIndicator = (page, selector) =>
 /**
  * These controls animate with `transition: all 0.2s`, so reading the computed
  * style the instant focus lands catches the indicator mid-animation — a
- * transparent, zero-spread shadow that looks like "no indicator at all". Poll
- * until two consecutive reads agree, so the assertion sees the settled value.
+ * transparent, zero-spread shadow that looks like "no indicator at all". Wait
+ * for the element's transitions to finish. Comparing two reads is not enough:
+ * on a loaded machine no frame may run between them, so both return the start
+ * value (#209).
  */
 const settledIndicator = async (page, selector) => {
-  let previous = await readIndicator(page, selector);
-  for (let attempt = 0; attempt < 20; attempt += 1) {
-    await page.waitForTimeout(50);
-    const current = await readIndicator(page, selector);
-    if (current.boxShadow === previous.boxShadow && current.outline === previous.outline) {
-      return current;
-    }
-    previous = current;
-  }
-  return previous;
+  await page
+    .locator(selector)
+    .first()
+    .evaluate((element) =>
+      Promise.all(element.getAnimations().map((animation) => animation.finished)),
+    );
+  return readIndicator(page, selector);
 };
 
 /**
@@ -293,7 +292,10 @@ const settledIndicator = async (page, selector) => {
  */
 const indicatorColor = (styles) => {
   if (styles.outlineStyle !== 'none' && Number.parseFloat(styles.outlineWidth) > 0) {
-    return parseColor(styles.outlineColor);
+    // A transparent outline is only for Windows contrast themes (#275): in
+    // normal colors the box shadow is what shows.
+    const outline = parseColor(styles.outlineColor);
+    if (outline?.a !== 0) return outline;
   }
   if (styles.boxShadow && styles.boxShadow !== 'none') {
     return parseColor(styles.boxShadow);
@@ -456,6 +458,18 @@ test.describe('focus indicators', () => {
     },
   ];
 
+  // `step-end` holds the start value for the whole transition, which is what a
+  // loaded machine does by chance (#209).
+  test('the focus indicator is read after its transition ends', async ({ page }) => {
+    await page.addStyleTag({ content: ':root { --lexic-transition: all 1s step-end; }' });
+    const selector = '.editor-toolbar button';
+
+    await page.locator(selector).first().focus();
+    const focused = await settledIndicator(page, selector);
+
+    expect(indicatorColor(focused)?.a).toBe(1);
+  });
+
   for (const { name, selector, open } of CONTROLS) {
     test(`${name} shows a focus indicator that differs from its resting state`, async ({
       page,
@@ -506,10 +520,9 @@ test.describe('heading-button size floor (WCAG very-small-text, #135)', () => {
   const headingButton = (page, name) => page.getByRole('button', { name, exact: true });
 
   /**
-   * The button's rendered size, read once the 0.2s transition has stopped
-   * moving it. Same poll-until-two-reads-agree shape as `settledIndicator`
-   * above: a fixed sleep either races the transition or wastes the difference,
-   * and this assertion is about the value the transition lands on.
+   * The button's rendered size, polled until two reads agree. Under load both
+   * reads can return the transition's start value, the race fixed in
+   * `settledIndicator` above (#209).
    */
   const settledMetrics = async (page, name) => {
     const read = () =>
@@ -566,4 +579,30 @@ test.describe('heading-button size floor (WCAG very-small-text, #135)', () => {
     // Measured before #135: 37.3px inactive, 42.5px active.
     expect((await settledMetrics(page, 'H6')).width).toBeCloseTo(inactive.width, 1);
   });
+});
+
+// Loading leaves the caret at the end of the text, so a click there moves
+// nothing; typing came out plain (#351).
+test('typing at the end of loaded bold text stays bold', async ({ page }) => {
+  await page.goto(`/?seed=${encodeURIComponent('<p>x <b>bold</b></p>')}`);
+  const editor = page.locator('.editor-input');
+  await expect(editor).toHaveText('x bold');
+  const line = editor.locator('p');
+  const box = await line.boundingBox();
+  await line.click({ position: { x: box.width - 5, y: box.height / 2 } });
+  await page.keyboard.type('er');
+
+  await expect(editor.locator('strong')).toHaveText('bolder');
+});
+
+// The headings of the outline sit directly under each other (WCAG 2.5.8, #367).
+test('each heading of the outline is at least 24 pixels high', async ({ page }) => {
+  await page.goto(`/?seed=${encodeURIComponent('<h1>One</h1><h2>Two</h2>')}`);
+
+  for (const name of [/One/, /Two/]) {
+    const heading = page.getByRole('button', { name });
+    await expect(heading).toBeVisible();
+    const box = await heading.boundingBox();
+    expect(box.height).toBeGreaterThanOrEqual(24);
+  }
 });

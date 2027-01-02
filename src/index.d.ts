@@ -68,10 +68,12 @@ export interface EditorProps {
   /**
    * Optional trusted HTML used to seed the editor once, on mount (e.g. a saved
    * draft or a pre-filled template). Images, tables, and code blocks are
-   * preserved. Later changes to this prop are ignored so user edits are never
-   * clobbered.
+   * preserved. A value that arrives later loads only while the editor is still
+   * empty, and later changes are ignored, so user edits are never clobbered.
    * A code block's language (`data-highlight-language` on `<pre>`, or a
    * `language-*` class on its `<code>`) is kept in the HTML output.
+   * A name is 1 to 40 ASCII letters, digits or `_ # + . -`. Any other name is
+   * dropped, as are reserved ones such as `constructor` or `extend`.
    */
   initialValue?: string;
 
@@ -92,7 +94,7 @@ export interface EditorProps {
    * marks the affected content, and moves the caret to each one on request.
    *
    * The checker usually forwards the document to a server running
-   * `@afixt/afixt-engine` through the adapter in
+   * `@afixt/honu-engine` through the adapter in
    * `@afixt/lexic-a11y/dist/afixt-engine.js`. Omit it and no panel is rendered.
    */
   accessibilityChecker?: AccessibilityChecker;
@@ -187,16 +189,19 @@ export interface ToolbarPluginProps {
 }
 
 /**
- * The editor toolbar, exported for advanced use. It reads the active editor
- * from Lexical's composer context, so it must be rendered inside a
- * `LexicalComposer`. Most consumers should render {@link Editor} instead, which
- * already includes it.
+ * The editor toolbar.
+ *
+ * @deprecated It works only inside this package's {@link Editor}, which already
+ * includes it. Lexical is bundled into the package, so a host's own
+ * `LexicalComposer` is not found and the toolbar throws.
  */
 export declare function ToolbarPlugin(props: ToolbarPluginProps): ReactElement;
 
 /**
  * The package's pre-configured `i18next` instance, with the editor's English
- * strings registered. Pass it to `I18nextProvider`, or call `addResourceBundle`
- * on it to add languages.
+ * strings registered. The editor uses it without a provider. Call
+ * `addResourceBundle` and `changeLanguage` on it for another language. Do not
+ * pass it to an `I18nextProvider` around your app: your own components would
+ * get the editor's texts.
  */
 export declare const i18n: I18n;

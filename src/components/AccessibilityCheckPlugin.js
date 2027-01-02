@@ -1,5 +1,5 @@
 // AccessibilityCheckPlugin.js — run an accessibility checker (normally
-// @afixt/afixt-engine on the host's server) against the content, and show what
+// @afixt/honu-engine on the host's server) against the content, and show what
 // it finds in the context of the content itself (issue #155).
 //
 // Design (the alternatives are recorded in the PR for #155):
@@ -273,7 +273,9 @@ export function AccessibilityCheckPlugin({ checker }) {
           node.selectStart();
         }
       });
-      editor.focus();
+      // Without a caret, as for a selected image or rule, focus() leaves the
+      // focus on the button (#279).
+      editor.focus(() => editor.getRootElement()?.focus({ preventScroll: true }));
       if (typeof element.scrollIntoView === 'function') {
         element.scrollIntoView({ block: 'center' });
       }

@@ -125,14 +125,29 @@ jest.mock('../components/WordCountPlugin', () => ({
 // the mocked lexical packages above) is never loaded in this suite
 jest.mock('../utils/markdown-transformers', () => ({
   EDITOR_TRANSFORMERS: [],
+  MARKDOWN_EXPORT: [],
 }));
 
+jest.mock('../components/ListRulesPlugin', () => ({ ListRulesPlugin: () => null }));
+jest.mock('../components/HistoryStepPlugin', () => ({ HistoryStepPlugin: () => null }));
 jest.mock('../components/PastePlugin', () => ({
   PastePlugin: () => <div data-testid="paste-plugin" />,
 }));
 
 jest.mock('../components/CodeBlockExitPlugin', () => ({
   CodeBlockExitPlugin: () => <div data-testid="code-block-exit-plugin" />,
+}));
+
+jest.mock('../components/TableKeysPlugin', () => ({
+  TableKeysPlugin: () => <div data-testid="table-keys-plugin" />,
+}));
+
+jest.mock('../components/InsertBlockPlugin', () => ({
+  InsertBlockPlugin: () => <div data-testid="insert-block-plugin" />,
+}));
+
+jest.mock('../components/ListNumbersPlugin', () => ({
+  ListNumbersPlugin: () => <div data-testid="list-numbers-plugin" />,
 }));
 
 jest.mock('../components/InlineDecoratorTypingPlugin', () => ({
@@ -150,6 +165,11 @@ jest.mock('../components/InitialContentPlugin', () => ({
   },
 }));
 
+jest.mock('../components/CaptionedTableNode', () => ({
+  CaptionedTableNode: class CaptionedTableNode {},
+  CaptionedTablePlugin: () => null,
+}));
+
 jest.mock('../components/ImageNode', () => ({
   ImageNode: class ImageNode {},
 }));
@@ -162,7 +182,7 @@ jest.mock('../components/ToolbarPlugin', () => ({
     mockToolbarCapture.allowedFormats = allowedFormats;
     return (
       <div data-testid="toolbar-plugin">
-        <button data-testid="show-docs-button" onClick={() => setShowDocs(true)}>
+        <button type="button" data-testid="show-docs-button" onClick={() => setShowDocs(true)}>
           Show Docs
         </button>
       </div>
@@ -330,7 +350,7 @@ describe('Editor Component', () => {
     const mockOnContentChange = jest.fn();
     renderWithI18n(<Editor onContentChange={mockOnContentChange} />);
 
-    expect(screen.queryByLabelText('Editor documentation')).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'Editor Shortcuts' })).not.toBeInTheDocument();
   });
 
   it('shows docs overlay when triggered via toolbar', async () => {
@@ -341,7 +361,7 @@ describe('Editor Component', () => {
     const showDocsButton = screen.getByTestId('show-docs-button');
     await user.click(showDocsButton);
 
-    expect(screen.getByLabelText('Editor documentation')).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Editor Shortcuts' })).toBeInTheDocument();
     expect(screen.getByText('Editor Shortcuts')).toBeInTheDocument();
   });
 
@@ -390,7 +410,7 @@ describe('Editor Component', () => {
       const user = userEvent.setup();
       renderWithI18n(<Editor onContentChange={jest.fn()} allowedFormats={allowedFormats} />);
       await user.click(screen.getByTestId('show-docs-button'));
-      return screen.getByLabelText('Editor documentation');
+      return screen.getByRole('dialog', { name: 'Editor Shortcuts' });
     };
 
     it('passes the allowlist to the toolbar', () => {
