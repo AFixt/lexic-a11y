@@ -8,7 +8,7 @@ import {
 } from '@lexical/list';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import { HorizontalRuleNode } from '@lexical/react/LexicalHorizontalRuleNode';
-import { $isTableCellNode } from '@lexical/table';
+import { $isTableCellNode, TableNode } from '@lexical/table';
 import {
   $createParagraphNode,
   $getSelection,
@@ -39,12 +39,13 @@ function insertBesideRules(editor, type) {
   return true;
 }
 
-// removeList makes a paragraph of each item, also of one that holds a rule.
+// removeList makes a paragraph of each item, also of one that holds a rule or a
+// table.
 function removeAroundRules(editor) {
   removeList(editor);
   editor.update(() => {
-    for (const rule of $nodesOfType(HorizontalRuleNode)) {
-      const block = rule.getParent();
+    for (const node of [...$nodesOfType(HorizontalRuleNode), ...$nodesOfType(TableNode)]) {
+      const block = node.getParent();
       if ($isParagraphNode(block)) $moveRulesOut(block, $createParagraphNode);
     }
   });

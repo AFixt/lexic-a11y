@@ -35,6 +35,7 @@ const otherEngines = [
   'empty-cell.spec.js',
   'cell-format-buttons.spec.js',
   'empty-list.spec.js',
+  'rule-first-item.spec.js',
   'rule-in-selection.spec.js',
   'list-rule-in-cell.spec.js',
   'undo-steps.spec.js',
