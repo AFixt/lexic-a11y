@@ -178,3 +178,62 @@ for (const [what, type, value, wanted] of PASTED) {
     await expect.poll(() => shapeOf(page)).toBe(wanted);
   });
 }
+
+// Load a cell with `content` and a cell with `zz`, and select both by dragging.
+async function dragCells(page, content) {
+  const seed = `<table><tbody><tr><td>${content}</td><td>zz</td></tr></tbody></table>`;
+  await page.goto(`/?seed=${encodeURIComponent(seed)}`);
+  const middle = async (text) => {
+    const box = await page.locator(EDITOR).getByText(text, { exact: true }).boundingBox();
+    return [box.x + box.width / 2, box.y + box.height / 2];
+  };
+  await page.mouse.move(...(await middle('bbbb')));
+  const loaded = await shapeOf(page);
+  await page.mouse.down();
+  await page.mouse.move(...(await middle('zz')), { steps: 5 });
+  await page.mouse.up();
+  await settle(page);
+  return loaded;
+}
+
+const IN_CELLS = [
+  ['an item with a rule first', list('<hr>bbbb', 'c1'), ['hr']],
+  ['an item with a table first', list(`${TABLE}bbbb`, 'c1'), [T]],
+  ['a later item', list('c0', '<hr>bbbb', 'c1'), ['hr']],
+  ['a nested item', list(`c0${list(`${TABLE}bbbb`)}`, 'c1'), [T]],
+  ['a quote with a rule first', '<blockquote><hr>bbbb</blockquote>', ['hr']],
+];
+
+for (const [what, content, kept] of IN_CELLS) {
+  for (const [name, type] of [
+    ['H2', 'h2'],
+    ['Code Block', 'code'],
+    ['Blockquote', 'quote'],
+  ]) {
+    test(`${name} changes ${what} in selected cells, and a second press back`, async ({ page }) => {
+      const loaded = await dragCells(page, content);
+
+      await button(page, name).click();
+      // A quote keeps a table in it, a heading and code do not.
+      await expect
+        .poll(async () =>
+          (await shapeOf(page)).replace(/\[(hr|table\[tr\[td\[\w+\[t\]\]\]\])\|/, '['),
+        )
+        .toContain(`${type}[bbbb]`);
+      expect(await shapeOf(page)).toContain(`${type}[zz]`);
+      await expect(button(page, name)).toHaveAttribute('aria-pressed', 'true');
+
+      await button(page, name).click();
+      await expect.poll(() => shapeOf(page)).toMatch(/p\[(hr\|)?bbbb\]/);
+      const back = await shapeOf(page);
+      expect(back).toContain('p[zz]');
+      expect(back).not.toContain(`${type}[`);
+      for (const node of kept) expect(back).toContain(node);
+      await expect(button(page, name)).toHaveAttribute('aria-pressed', 'false');
+
+      await button(page, 'Undo').click();
+      await button(page, 'Undo').click();
+      await expect.poll(() => shapeOf(page)).toBe(loaded);
+    });
+  }
+}

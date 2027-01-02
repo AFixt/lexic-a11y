@@ -1,6 +1,6 @@
 // caret-line.js
 import { $createListItemNode, $isListItemNode } from '@lexical/list';
-import { $isTableCellNode, $isTableNode } from '@lexical/table';
+import { $isGridSelection, $isTableCellNode, $isTableNode } from '@lexical/table';
 import {
   $createParagraphNode,
   $createTextNode,
@@ -44,6 +44,15 @@ function $blockBehind(node) {
 // Empty text in front makes Lexical take it for a block, so that it splits and
 // changes it as any other (#419). Lexical removes the text again by itself.
 const $showBlock = (block) => block.getFirstChild().insertBefore($createTextNode(''));
+
+// The blocks above these nodes that Lexical does not see.
+const $hiddenBlocks = (nodes) =>
+  new Set(
+    nodes
+      .filter((node) => !$hasBlock(node))
+      .map($blockBehind)
+      .filter(Boolean),
+  );
 
 // Is nothing of the block in front of the point?
 function $isAtStart(point, block) {
@@ -133,15 +142,16 @@ export function $addCaretLine(selection, forBlock = false) {
  * none, it takes the cell for one, or replaces all of the content (#390, #413).
  * On the root itself it would change the block beside the caret, and put a list
  * item into a heading. A block that starts with a rule or a table is changed as
- * any other (#419). A selection is left as it is.
+ * any other (#419), in selected cells too. A selection is left as it is.
  * @returns {boolean} false, so that the command goes on
  */
 export function $addLineAtCaret() {
   const selection = $getSelection();
+  // A row and a table end the search, so only blocks inside the cells are found.
+  if ($isGridSelection(selection)) $hiddenBlocks(selection.getNodes()).forEach($showBlock);
   if (!$isRangeSelection(selection)) return false;
   const ends = [selection.anchor.getNode(), selection.focus.getNode()];
-  const hidden = [...selection.getNodes(), ...ends].filter((node) => !$hasBlock(node));
-  for (const block of new Set(hidden.map($blockBehind).filter(Boolean))) {
+  for (const block of $hiddenBlocks([...selection.getNodes(), ...ends])) {
     // With the caret in front of all of it, the new block goes in front.
     if (!selection.isCollapsed() || !$isAtStart(selection.anchor, block)) $showBlock(block);
   }
