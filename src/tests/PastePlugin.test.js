@@ -31,6 +31,13 @@ const mockEditor = {
 };
 
 jest.mock('../utils/insert-in-list', () => ({ $prepareInsert: jest.fn() }));
+jest.mock('@lexical/list', () => ({ $isListItemNode: () => false, $isListNode: () => false }));
+jest.mock('@lexical/table', () => ({
+  $isTableCellNode: () => false,
+  $isGridSelection: (selection) => Boolean(selection?.gridKey),
+}));
+jest.mock('../components/TableKeysPlugin', () => ({ caretInCell: jest.fn() }));
+jest.mock('../utils/caret-line', () => ({ $addCaretLine: () => false }));
 jest.mock('@lexical/react/LexicalComposerContext', () => ({
   useLexicalComposerContext: () => [mockEditor],
 }));
@@ -48,6 +55,7 @@ jest.mock('lexical', () => ({
   $getSelection: jest.fn(() => mockSelection),
   $isRangeSelection: jest.fn(() => true),
   $isTextNode: jest.fn(() => false),
+  $isElementNode: jest.fn(() => false),
   COMMAND_PRIORITY_HIGH: 1,
   PASTE_COMMAND: 'paste',
   CONTROLLED_TEXT_INSERTION_COMMAND: 'insert',
@@ -98,6 +106,46 @@ describe('PastePlugin', () => {
     // The DOM handed to Lexical must already be sanitized
     const dom = $generateNodesFromDOM.mock.calls[$generateNodesFromDOM.mock.calls.length - 1][1];
     expect(dom.body.innerHTML).toBe('<p>Hello</p>');
+  });
+
+  it('inserts the plain text when nothing is left of the HTML (#393)', () => {
+    const { $generateNodesFromDOM } = require('@lexical/html');
+    $generateNodesFromDOM.mockReturnValueOnce([]);
+    render(<PastePlugin />);
+
+    pasteHandler(makePasteEvent({ html: '<form><p>page text</p></form>', text: 'page text' }));
+
+    expect(mockSelection.insertRawText).toHaveBeenCalledWith('page text');
+    expect(mockSelection.insertNodes).not.toHaveBeenCalled();
+  });
+
+  it('leaves the selection alone when neither HTML nor text holds anything', () => {
+    const { $generateNodesFromDOM } = require('@lexical/html');
+    $generateNodesFromDOM.mockReturnValueOnce([]);
+    render(<PastePlugin />);
+
+    pasteHandler(makePasteEvent({ html: '<form></form>' }));
+
+    expect(mockSelection.insertRawText).not.toHaveBeenCalled();
+    expect(mockSelection.insertNodes).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['HTML', { html: '<p>new</p>', text: 'new' }],
+    ['plain text', { text: 'new' }],
+  ])('puts %s pasted over selected cells into the last cell reached (#393)', (_kind, data) => {
+    const { $getSelection } = require('lexical');
+    const { caretInCell } = require('../components/TableKeysPlugin');
+    caretInCell.mockClear();
+    $getSelection.mockReturnValueOnce(mockSelection).mockReturnValueOnce({
+      gridKey: 'table',
+      focus: { key: 'cell' },
+    });
+    render(<PastePlugin />);
+
+    pasteHandler(makePasteEvent(data));
+
+    expect(caretInCell).toHaveBeenCalledWith(mockEditor, 'table', 'cell', true);
   });
 
   it('falls back to plain text when the clipboard has no HTML', () => {

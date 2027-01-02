@@ -16,7 +16,6 @@ import {
   $isHeadingNode,
   $isQuoteNode,
 } from '@lexical/rich-text';
-import { $setBlocksType } from '@lexical/selection';
 import { $isGridSelection, INSERT_TABLE_COMMAND } from '@lexical/table';
 import {
   $createParagraphNode,
@@ -44,8 +43,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { HEADING_FORMATS, TEXT_FORMATS, useAllowedFormats } from '../utils/allowed-formats';
+import { $addLineAtCaret } from '../utils/caret-line';
+import { $cellsHaveFormat, $formatCells } from '../utils/cell-formats';
 import { onDialogKeyDown } from '../utils/dialog-keys';
 import { completeUrl, isSafeUrl, sanitizeUrl } from '../utils/sanitize-url';
+import { $setBlocks } from '../utils/set-blocks';
 
 import { $createImageNode } from './ImageNode';
 import { $readyForInsert } from './TableKeysPlugin';
@@ -254,6 +256,7 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
           decorative: imageDecorative,
         });
         $readyForInsert();
+        $addLineAtCaret();
         $insertNodes([imageNode]);
       } catch (error) {
         console.error('Error inserting image:', error);
@@ -389,6 +392,7 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
   const setHeading = useCallback(
     (tag) => {
       editor.update(() => {
+        $addLineAtCaret();
         const selection = $getSelection();
         if (!$isRangeSelection(selection)) return;
 
@@ -400,10 +404,10 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
         try {
           if (isAlreadyHeadingType) {
             // Convert to paragraph if already the heading type
-            $setBlocksType(selection, () => $createParagraphNode());
+            $setBlocks(selection, () => $createParagraphNode());
           } else {
             // Convert to specified heading type
-            $setBlocksType(selection, () => $createHeadingNode(tag));
+            $setBlocks(selection, () => $createHeadingNode(tag));
           }
         } catch (error) {
           console.error('Error applying heading:', error);
@@ -485,6 +489,7 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
   // Helper to toggle a code block (code <-> paragraph)
   const toggleCodeBlock = useCallback(() => {
     editor.update(() => {
+      $addLineAtCaret();
       const selection = $getSelection();
       if (!$isRangeSelection(selection)) return;
 
@@ -496,9 +501,9 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
       try {
         if (isAlreadyCode) {
           // Toggle back to a paragraph when already a code block
-          $setBlocksType(selection, () => $createParagraphNode());
+          $setBlocks(selection, () => $createParagraphNode());
         } else {
-          $setBlocksType(selection, () => $createCodeNode());
+          $setBlocks(selection, () => $createCodeNode());
         }
       } catch (error) {
         console.error('Error applying code block:', error);
@@ -508,12 +513,15 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
 
   // Strip all inline marks from the selection and reset blocks to paragraphs
   const clearFormatting = useCallback(() => {
-    // $setBlocksType cannot unwrap list items, so detect a list selection and
+    // $setBlocks cannot unwrap list items, so detect a list selection and
     // remove it via the list command before resetting the remaining blocks.
     let inList = false;
+    let besideRule = false;
     editor.getEditorState().read(() => {
       const selection = $getSelection();
       if ($isRangeSelection(selection)) {
+        // A caret on the root has no formatting to clear (#415).
+        besideRule = selection.isCollapsed() && selection.anchor.key === 'root';
         inList = selection.getNodes().some((node) => {
           const parent = node.getParent ? node.getParent() : null;
           return (
@@ -525,6 +533,7 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
         });
       }
     });
+    if (besideRule) return;
     if (inList) {
       editor.dispatchCommand(REMOVE_LIST_COMMAND, undefined);
     }
@@ -551,9 +560,9 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
         // Read again: taking an empty quote away puts a new selection in place.
         // Selected cells are no line of text to turn into paragraphs.
         if ($isRangeSelection($getSelection())) {
-          $setBlocksType($getSelection(), () => $createParagraphNode());
+          $setBlocks($getSelection(), () => $createParagraphNode());
         }
-        // $setBlocksType carries alignment and indent over.
+        // $setBlocks carries alignment and indent over.
         $getSelection().getNodes().forEach($resetBlock);
       } catch (error) {
         console.error('Error clearing formatting:', error);
@@ -564,6 +573,7 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
   // Helper to toggle blockquote formatting (quote <-> paragraph)
   const toggleQuote = useCallback(() => {
     editor.update(() => {
+      $addLineAtCaret();
       const selection = $getSelection();
       if (!$isRangeSelection(selection)) return;
 
@@ -573,7 +583,7 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
           // The quotes in between as well.
           $quotesAt(selection.getNodes().concat(ends)).forEach($unwrapQuote);
         } else {
-          $setBlocksType(selection, () => $createQuoteNode());
+          $setBlocks(selection, () => $createQuoteNode());
         }
       } catch (error) {
         console.error('Error applying blockquote:', error);
@@ -599,10 +609,14 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
       ];
       if (!inside.some((element) => element?.contains(from))) return;
       // With Shift or Option, a digit key sends another character ('*' for 8, '¡'
-      // for 1), so digits are read from the key itself. So are letters when the
-      // keyboard types another script, such as Cyrillic.
-      const pressed = e.key > '~' ? /^(?:Digit|Key)(.)$/ : /^Digit(\d)$/;
-      const key = (pressed.exec(e.code)?.[1] ?? e.key).toLowerCase();
+      // for 1), so digits are read from the key itself, unless a digit is typed.
+      // So are letters when the keyboard types another script, such as Cyrillic,
+      // or a letter outside ASCII: then the key's place on a US keyboard counts.
+      // The Greek Q key types ';' and ':'.
+      const other = e.key > '~' || (e.code === 'KeyQ' && (e.key === ';' || e.key === ':'));
+      const pressed = other ? /^(?:Digit|Key)(.)$/ : /^Digit(\d)$/;
+      const typed = /^\d$/.test(e.key) ? null : pressed.exec(e.code)?.[1];
+      const key = (typed ?? e.key).toLowerCase();
 
       // Behind an open dialog the document stays as it is. In the help, its own
       // key still closes it.
@@ -699,8 +713,9 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
       }
 
       // Heading shortcuts with Ctrl/Cmd + Alt + [1-6]
-      // AltGr can count as Ctrl+Alt, but types a character.
-      if (mod && e.altKey && !e.getModifierState('AltGraph')) {
+      // AltGr can count as Ctrl+Alt, but types a character. A Mac has no AltGr,
+      // and Firefox reports it there for each press of Option.
+      if (mod && e.altKey && (isMac || !e.getModifierState('AltGraph'))) {
         const tag = `h${key}`;
         if (HEADING_FORMATS.includes(tag) && can(tag)) {
           e.preventDefault();
@@ -726,13 +741,18 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
   // Ctrl/Cmd+B, +I and +U are handled by Lexical's RichTextPlugin, not by the
   // listener above, so a disallowed inline format is stopped at the command
   // itself. Critical priority runs this before RichTextPlugin's own handler.
+  // Registered once, so that it stays ahead of the table's handler, which
+  // toggles selected cells one by one (#396).
+  const canRef = useRef(can);
+  canRef.current = can;
   useEffect(() => {
     return editor.registerCommand(
       FORMAT_TEXT_COMMAND,
-      (format) => TEXT_FORMATS.includes(format) && !can(format),
+      (format) =>
+        (TEXT_FORMATS.includes(format) && !canRef.current(format)) || $formatCells(format),
       COMMAND_PRIORITY_CRITICAL,
     );
-  }, [editor, can]);
+  }, [editor]);
 
   // Register Escape key to close link dialog
   useEffect(() => {
@@ -837,17 +857,20 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
 
             setIsLinkBlocked($isLinkImpossible());
 
-            // Reset all format states when there's no valid selection
+            // Reset all format states when there's no valid selection. Selected
+            // cells show the formats that all their text has.
             if (!selection || !$isRangeSelection(selection)) {
+              const has = (format) =>
+                $isGridSelection(selection) && $cellsHaveFormat(selection, format);
               setActiveHeadingTag(null);
               setIsOrderedListActive(false);
               setIsUnorderedListActive(false);
-              setIsBold(false);
-              setIsItalic(false);
-              setIsUnderline(false);
-              setIsStrikethrough(false);
+              setIsBold(has('bold'));
+              setIsItalic(has('italic'));
+              setIsUnderline(has('underline'));
+              setIsStrikethrough(has('strikethrough'));
               setIsLinkActive(false);
-              setIsInlineCode(false);
+              setIsInlineCode(has('code'));
               setIsCodeBlockActive(false);
               setIsQuoteActive(false);
               return;
@@ -1901,6 +1924,7 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
                               rel: 'noreferrer',
                             }).append(text);
                             $readyForInsert();
+                            $addLineAtCaret();
                             $getSelection().insertNodes([node]);
                             return;
                           }

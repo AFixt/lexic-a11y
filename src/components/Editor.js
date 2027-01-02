@@ -40,10 +40,13 @@ import { CaptionedTableNode, CaptionedTablePlugin } from './CaptionedTableNode';
 import { CodeBlockExitPlugin } from './CodeBlockExitPlugin';
 import { FormatControls } from './FormatControls';
 import { HeadingOutlinePlugin } from './HeadingOutlinePlugin';
+import { HistoryStepPlugin } from './HistoryStepPlugin';
 import { ImageNode } from './ImageNode';
 import { InitialContentPlugin } from './InitialContentPlugin';
 import { InlineDecoratorTypingPlugin } from './InlineDecoratorTypingPlugin';
+import { InsertBlockPlugin } from './InsertBlockPlugin';
 import { ListNumbersPlugin } from './ListNumbersPlugin';
+import { ListRulesPlugin } from './ListRulesPlugin';
 import { PastePlugin } from './PastePlugin';
 import { TableKeysPlugin } from './TableKeysPlugin';
 import { ToolbarPlugin } from './ToolbarPlugin';
@@ -150,7 +153,9 @@ function serializeContent(editor, format, keepFormatting) {
       .replace(/<(h[1-6]|blockquote|pre|p|ul|ol|li|code|hr)([^>]*)>/g, (match, tag, attributes) => {
         const language = tag === 'pre' && attributes.match(/ data-highlight-language="[^"<>]*"/);
         if (language) return `<${tag}${language[0]}>`;
-        return keepFormatting ? `<${tag}${keptAttributes(tag, attributes)}>` : `<${tag}>`;
+        // A list's first number is content, so it stays with any setting (#339).
+        const keeps = keepFormatting || tag === 'ol';
+        return keeps ? `<${tag}${keptAttributes(tag, attributes)}>` : `<${tag}>`;
       })
       .replace(/<a([^>]*)(class="[^"]*")([^>]*)>/g, '<a$1$3>') // Clean link tags
       .replace(/<colgroup[^>]*>[\s\S]*?<\/colgroup>/g, '') // Drop Lexical's <colgroup>/<col> sizing markup
@@ -295,8 +300,8 @@ function DocsDialog({ onClose, children }) {
  *   `initialValue` is not filtered.
  * @param {boolean} [props.keepFormatting] Keep formatting that `initialValue`
  *   arrives with and the editor has no control for: text and background colour,
- *   paragraph and heading alignment, paragraph indent, and an ordered list's
- *   first number. HTML output only. Defaults to `false`.
+ *   paragraph and heading alignment, and paragraph indent. HTML output only.
+ *   Defaults to `false`. An ordered list's first number is kept either way.
  */
 export default function Editor({
   onContentChange,
@@ -367,11 +372,15 @@ export default function Editor({
               placeholder={<div className="editor-placeholder">{t('placeholder')}</div>}
               ErrorBoundary={LexicalErrorBoundary}
             />
+            {/* Before the HistoryPlugin, which reads what it marks */}
+            <HistoryStepPlugin />
             <HistoryPlugin />
             <HorizontalRulePlugin />
+            <InsertBlockPlugin />
             <LinkPlugin validateUrl={isSafeUrl} />
             <ListNumbersPlugin />
             <ListPlugin />
+            <ListRulesPlugin />
             <MarkdownShortcutPlugin transformers={shortcutTransformers} />
             <PastePlugin />
             <InlineDecoratorTypingPlugin />

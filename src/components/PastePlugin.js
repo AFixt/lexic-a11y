@@ -1,6 +1,7 @@
 // PastePlugin.js
 import { $generateHtmlFromNodes } from '@lexical/html';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
+import { $isGridSelection } from '@lexical/table';
 import {
   $getSelection,
   $isRangeSelection,
@@ -14,9 +15,12 @@ import {
 } from 'lexical';
 import { useEffect, useRef } from 'react';
 
+import { $addCaretLine } from '../utils/caret-line';
 import { htmlToNodes } from '../utils/html-to-nodes';
 import { $prepareInsert } from '../utils/insert-in-list';
 import { sanitizePastedHtml } from '../utils/sanitize-html';
+
+import { caretInCell } from './TableKeysPlugin';
 
 // Marks a drag that starts in this editor, so moving its own content is left to
 // Lexical. The value is new for each drag, so another page cannot supply it.
@@ -38,11 +42,40 @@ function $inCodeBlock(selection) {
   );
 }
 
+// Selected cells take no text. It goes into the last one the selection reached,
+// as typed text does (#393).
+function $intoCell(editor) {
+  const selection = $getSelection();
+  if ($isGridSelection(selection)) {
+    caretInCell(editor, selection.gridKey, selection.focus.key, true);
+  }
+}
+
+// Whether the copy is of cells, which replace selected cells.
+function isCells(json) {
+  const { nodes } = JSON.parse(json);
+  return nodes.length === 1 && nodes[0].type === 'table';
+}
+
+// Insert plain text at the selection. Must run inside an editor update.
+function $insertPlain(text) {
+  $addCaretLine($getSelection());
+  const selection = $getSelection();
+  if ($isRangeSelection(selection)) selection.insertRawText(text);
+}
+
 // Sanitize HTML and insert it at the selection. Falls back to the plain text, so
 // the content is never lost. Must run inside an editor update.
 function $insertSanitized(editor, html, text) {
   try {
     const nodes = htmlToNodes(editor, sanitizePastedHtml(html));
+    // Nothing left of the HTML, as of a whole form: the plain text has the words.
+    if (nodes.length === 0 || $inCodeBlock($getSelection())) {
+      if (text.trim()) $insertPlain(text);
+      return;
+    }
+    // Only now that there is something to insert: it may remove the selection.
+    $addCaretLine($getSelection());
     const selection = $getSelection();
     if ($isRangeSelection(selection)) {
       $prepareInsert(selection, nodes);
@@ -329,6 +362,7 @@ export function PastePlugin() {
       editor.registerCommand(
         SELECTION_INSERT_CLIPBOARD_NODES_COMMAND,
         ({ nodes, selection }) => {
+          if (nodes.length > 0) $addCaretLine(selection);
           if ($isRangeSelection(selection)) $prepareInsert(selection, nodes);
           return false;
         },
@@ -350,7 +384,11 @@ export function PastePlugin() {
         plainTextNextRef.current = false;
 
         const ownResult = asPlainText ? null : pasteOwnCopy(editor, event, ownCopyRef.current);
-        if (ownResult !== null) return ownResult;
+        if (ownResult !== null) {
+          // Lexical takes it next, in an update that comes after this one.
+          if (!ownResult && !isCells(ownCopyRef.current.json)) $intoCell(editor);
+          return ownResult;
+        }
 
         // Plain-text path: explicit Ctrl/Cmd+Shift+V, a code block, or no HTML
         if (asPlainText || !html) {
@@ -366,17 +404,14 @@ export function PastePlugin() {
             return ignored;
           }
           event.preventDefault();
-          editor.update(() => {
-            const selection = $getSelection();
-            if ($isRangeSelection(selection)) {
-              selection.insertRawText(text);
-            }
-          });
+          $intoCell(editor);
+          editor.update(() => $insertPlain(text));
           return true;
         }
 
         // Rich path: sanitize, then convert to supported Lexical nodes
         event.preventDefault();
+        $intoCell(editor);
         editor.update(() => $insertSanitized(editor, html, text));
         return true;
       },

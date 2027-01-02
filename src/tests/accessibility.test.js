@@ -100,10 +100,13 @@ jest.mock('@lexical/react/LexicalErrorBoundary', () => ({
 }));
 jest.mock('@lexical/react/LexicalLinkPlugin', () => ({ LinkPlugin: () => null }));
 jest.mock('@lexical/react/LexicalListPlugin', () => ({ ListPlugin: () => null }));
+jest.mock('../components/InsertBlockPlugin', () => ({ InsertBlockPlugin: () => null }));
 jest.mock('../components/ListNumbersPlugin', () => ({ ListNumbersPlugin: () => null }));
 jest.mock('@lexical/react/LexicalMarkdownShortcutPlugin', () => ({
   MarkdownShortcutPlugin: () => null,
 }));
+jest.mock('../components/ListRulesPlugin', () => ({ ListRulesPlugin: () => null }));
+jest.mock('../components/HistoryStepPlugin', () => ({ HistoryStepPlugin: () => null }));
 jest.mock('../components/PastePlugin', () => ({ PastePlugin: () => null }));
 jest.mock('../components/CodeBlockExitPlugin', () => ({ CodeBlockExitPlugin: () => null }));
 jest.mock('../components/InlineDecoratorTypingPlugin', () => ({

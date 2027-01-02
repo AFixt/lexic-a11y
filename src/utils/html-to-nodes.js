@@ -1,8 +1,12 @@
 // html-to-nodes.js
 // Convert an HTML string into Lexical nodes for a given editor.
 import { $generateNodesFromDOM } from '@lexical/html';
+import { $isListItemNode, $isListNode } from '@lexical/list';
+import { $isTableCellNode } from '@lexical/table';
+import { $createParagraphNode, $isDecoratorNode, $isElementNode, $isParagraphNode } from 'lexical';
 
 import { keepCodeLanguages } from './code-language';
+import { keepCodeLines } from './code-lines';
 import { markHostStyles } from './mark-host-styles';
 
 // Blocks Lexical has no node for: their text joins what is around it.
@@ -52,15 +56,38 @@ function breakInItem(block) {
   if (joins(after)) block.after(br());
 }
 
+// Does the node show something: text, an image or a rule?
+const shows = (node) =>
+  node.nodeType !== 8 &&
+  Boolean(node.textContent.trim() || node.matches?.('img,hr') || node.querySelector?.('img,hr'));
+
+// A list in a wrapper in an item stays inside the wrapper, and what follows it
+// there moves in front of it. Cut the wrapper in two around the list (#392).
+function liftLists(dom) {
+  const wraps = (element) =>
+    element.matches(`${PLAIN_BLOCK},p,label`) || element.localName.includes('-');
+  for (const list of dom.body.querySelectorAll('li ul, li ol')) {
+    while (
+      wraps(list.parentElement) &&
+      list.parentElement.closest('li,td,th')?.localName === 'li'
+    ) {
+      const wrapper = list.parentElement;
+      const rest = wrapper.cloneNode(false);
+      while (list.nextSibling) rest.append(list.nextSibling);
+      wrapper.after(list, rest);
+      for (const part of [wrapper, rest]) {
+        if (!shows(part)) part.replaceWith(...part.childNodes);
+      }
+    }
+  }
+}
+
 // Lexical moves a nested list behind the whole item it is in, and so before the
 // text that followed it. That text becomes an item of its own (#320).
 function splitAfterLists(dom) {
   for (const list of [...dom.body.querySelectorAll('li > ul, li > ol')].reverse()) {
     const rest = [];
     for (let node = list.nextSibling; node; node = node.nextSibling) rest.push(node);
-    const shows = (node) =>
-      node.nodeType !== 8 &&
-      (node.textContent.trim() || node.matches?.('img,hr') || node.querySelector?.('img,hr'));
     // A list that follows moves too, so nothing changes place.
     const text = rest.filter((node) => !/^(UL|OL)$/.test(node.nodeName));
     if (!text.some(shows)) continue;
@@ -101,7 +128,10 @@ function inlineInBlocks(inline) {
 function toParagraph(block) {
   const holdsText = block.textContent.trim() !== '' || block.querySelector('img');
   if (!holdsText || block.querySelector(`${BLOCK},li,table,pre,hr`)) return;
-  if (!block.parentElement.matches(`body,td,th,blockquote,${PLAIN_BLOCK}`)) return;
+  const parent = block.parentElement;
+  // A custom element that holds blocks is a block, and so is a label around one.
+  const holds = parent.matches(`body,td,th,blockquote,label,${PLAIN_BLOCK}`);
+  if (!holds && !parent.localName.includes('-')) return;
   const paragraph = block.ownerDocument.createElement('p');
   for (const attribute of block.attributes) paragraph.setAttributeNode(attribute.cloneNode());
   paragraph.append(...block.childNodes);
@@ -160,6 +190,7 @@ function keepApart(dom) {
   }
   markInline(dom);
   for (const inline of dom.body.querySelectorAll(WRAPS_TEXT)) inlineInBlocks(inline);
+  liftLists(dom);
   splitAfterLists(dom);
   for (const cell of dom.body.querySelectorAll('td,th')) wrapInline(cell);
   for (const block of dom.body.querySelectorAll(`${BLOCK},pre`)) {
@@ -191,10 +222,50 @@ function keepApart(dom) {
  */
 export function parseHtml(html, keepFormatting = false) {
   const dom = new DOMParser().parseFromString(html, 'text/html');
+  keepCodeLines(dom);
   keepCodeLanguages(dom);
   if (keepFormatting) markHostStyles(dom);
   keepApart(dom);
   return dom;
+}
+
+const $isBlockDecorator = (node) => $isDecoratorNode(node) && !node.isInline();
+
+// Lexical gives a cell without content no paragraph, and puts a rule in a cell
+// into one. The rule gets its place, and the cell a line.
+function $mendCell(cell) {
+  for (const line of cell.getChildren()) {
+    if (!$isParagraphNode(line) || line.isEmpty()) continue;
+    if (!line.getChildren().every($isBlockDecorator)) continue;
+    for (const rule of line.getChildren()) line.insertBefore(rule);
+    line.remove();
+  }
+  if (cell.getChildren().every($isBlockDecorator)) cell.append($createParagraphNode());
+}
+
+// Mends the node and what is in it, and says whether it is left over: a list
+// without items, or an item that held nothing but one. Enter in such a list, in
+// an empty cell or beside a rule in a paragraph adds paragraphs without end
+// (#388, #390).
+function $isLeftOver(node) {
+  if (!$isElementNode(node)) return false;
+  const hadContent = !node.isEmpty();
+  for (const child of node.getChildren()) {
+    if ($isLeftOver(child)) child.remove();
+  }
+  if ($isTableCellNode(node)) $mendCell(node);
+  return node.isEmpty() && ($isListNode(node) || (hadContent && $isListItemNode(node)));
+}
+
+/**
+ * `$generateNodesFromDOM`, for a document from `parseHtml`.
+ *
+ * @param {import('lexical').LexicalEditor} editor active editor
+ * @param {Document} dom the parsed HTML
+ * @returns {import('lexical').LexicalNode[]} generated nodes
+ */
+export function $domToNodes(editor, dom) {
+  return $generateNodesFromDOM(editor, dom).filter((node) => !$isLeftOver(node));
 }
 
 /**
@@ -212,5 +283,5 @@ export function parseHtml(html, keepFormatting = false) {
  * @returns {import('lexical').LexicalNode[]} generated nodes
  */
 export function htmlToNodes(editor, html, keepFormatting = false) {
-  return $generateNodesFromDOM(editor, parseHtml(html, keepFormatting));
+  return $domToNodes(editor, parseHtml(html, keepFormatting));
 }

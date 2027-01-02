@@ -1,6 +1,11 @@
 // TableKeysPlugin.js — Lexical 0.12 leaves no caret behind a table cell
 // selection, so typed text was lost or landed outside the table (#250).
-import { $isListItemNode } from '@lexical/list';
+import {
+  $isListItemNode,
+  $isListNode,
+  INSERT_ORDERED_LIST_COMMAND,
+  INSERT_UNORDERED_LIST_COMMAND,
+} from '@lexical/list';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import {
   $getTableCellNodeFromLexicalNode,
@@ -13,6 +18,9 @@ import {
   $getNodeByKey,
   $getRoot,
   $getSelection,
+  $isDecoratorNode,
+  $isElementNode,
+  $isParagraphNode,
   $isRangeSelection,
   $isTextNode,
   COMMAND_PRIORITY_CRITICAL,
@@ -22,6 +30,7 @@ import {
   DELETE_LINE_COMMAND,
   DELETE_WORD_COMMAND,
   INSERT_LINE_BREAK_COMMAND,
+  INSERT_PARAGRAPH_COMMAND,
   KEY_BACKSPACE_COMMAND,
   KEY_DELETE_COMMAND,
   KEY_DOWN_COMMAND,
@@ -31,12 +40,13 @@ import {
 } from 'lexical';
 import { useEffect } from 'react';
 
+import { $addCaretLine, $addLineAtCaret } from '../utils/caret-line';
 import { $turnForward } from '../utils/turn-forward';
 
-// Put a caret in a cell, and take the table's own highlight away. Lexical's
+// Put a caret in a cell or a line, and take the table's own highlight away. Lexical's
 // clearHighlight() removes the selection in an update of its own, so the caret
 // is set in one that runs after it.
-function caretInCell(editor, tableKey, cellKey, atEnd) {
+export function caretInCell(editor, tableKey, cellKey, atEnd) {
   editor.getElementByKey(tableKey)?.__lexicalTableSelection?.clearHighlight();
   editor.update(() => {
     const cell = $getNodeByKey(cellKey);
@@ -45,13 +55,28 @@ function caretInCell(editor, tableKey, cellKey, atEnd) {
   });
 }
 
-// Empty the selected cells and leave the caret in the first. A selection of the
-// whole table is left to Lexical, which removes the table.
+// Remove a table and leave the caret where it stood: at the start of the text
+// behind it, or on a new line. Lexical puts it at the start of the document (#400).
+function $removeTable(editor, table) {
+  const next = table.getNextSibling();
+  const takesCaret = $isElementNode(next) && !$isTableNode(next) && !$isListNode(next);
+  const line = takesCaret ? next : $createParagraphNode();
+  if (!takesCaret) table.insertBefore(line);
+  caretInCell(editor, table.getKey(), line.getKey(), false);
+  table.remove();
+}
+
+// Empty the selected cells and leave the caret in the first. With every cell
+// selected the table goes.
 function $emptyCells(editor, selection) {
   const cells = selection.getNodes().filter($isTableCellNode);
   const table = $getNodeByKey(selection.gridKey);
   const all = table.getChildren().reduce((count, row) => count + row.getChildrenSize(), 0);
-  if (cells.length === 0 || cells.length === all) return false;
+  if (cells.length === 0) return false;
+  if (cells.length === all) {
+    $removeTable(editor, table);
+    return true;
+  }
   for (const cell of cells) {
     cell.clear().append($createParagraphNode());
   }
@@ -59,21 +84,27 @@ function $emptyCells(editor, selection) {
   return true;
 }
 
-// Deleting backwards at the start of a block with text that follows a table: the
-// block would move into the last cell. It does what it does without the table (a
-// list item, quote or code block becomes a paragraph), and stays where it is.
+// An image or a rule has no text, but is content (#399).
+const $holdsDecorator = (node) =>
+  $isDecoratorNode(node) || ($isElementNode(node) && node.getChildren().some($holdsDecorator));
+
+// Deleting backwards at the start of a block with content that follows a table:
+// the block would move into the last cell. It does what it does without the table
+// (a list item, quote or code block becomes a paragraph), and stays where it is.
 function $stopAtTable(selection) {
   if (!selection.isCollapsed() || selection.anchor.offset !== 0) return false;
   let node = selection.anchor.getNode();
   const block = node.getTopLevelElement();
-  if (!block || block.getTextContentSize() === 0) return false;
+  if (!block || (block.getTextContentSize() === 0 && !$holdsDecorator(block))) return false;
   let item = block;
   for (; !node.is(block); node = node.getParent()) {
     if (node.getPreviousSibling()) return false;
     if ($isListItemNode(node)) item = node;
   }
   if (!$isTableNode(block.getPreviousSibling())) return false;
-  item.collapseAtStart(selection);
+  // A paragraph's collapseAtStart only removes it, with all of its text, when it
+  // starts with white space (#399).
+  if (!$isParagraphNode(item)) item.collapseAtStart(selection);
   return true;
 }
 
@@ -229,6 +260,8 @@ export function TableKeysPlugin() {
 
     const onDeleteCharacter = (isBackward) => {
       const selection = $getSelection();
+      // Ctrl, Option or Cmd with Backspace or Delete, on cells (#400).
+      if ($isGridSelection(selection)) return $emptyCells(editor, selection);
       if (!$isRangeSelection(selection)) return false;
       return isBackward ? $stopAtTable(selection) : $atEndBeforeTable(selection);
     };
@@ -301,18 +334,20 @@ export function TableKeysPlugin() {
       editor.update(() => editor.dispatchCommand(KEY_DELETE_COMMAND, key));
       return true;
     };
-    // Firefox has no browser selection over cells in a row, so it sends copy and
-    // cut to the body, where Lexical does not listen.
+    // Firefox has no browser selection over cells in a row, so it sends copy,
+    // cut and paste to the body, where Lexical does not listen.
     const onBodyClipboard = (event) => {
       const root = editor.getRootElement();
       if (event.target !== document.body || document.activeElement !== root) return;
       editor.update(() => {
         if (!$isGridSelection($getSelection())) return;
-        editor.dispatchCommand(event.type === 'cut' ? CUT_COMMAND : COPY_COMMAND, event);
+        const commands = { copy: COPY_COMMAND, cut: CUT_COMMAND, paste: PASTE_COMMAND };
+        editor.dispatchCommand(commands[event.type], event);
       });
     };
     document.addEventListener('copy', onBodyClipboard, true);
     document.addEventListener('cut', onBodyClipboard, true);
+    document.addEventListener('paste', onBodyClipboard, true);
 
     // Lexical loses an upward selection here too, and inserts nothing (#317).
     const onLineBreak = () => {
@@ -338,7 +373,11 @@ export function TableKeysPlugin() {
 
     const unregister = [
       [KEY_TAB_COMMAND, onTab],
-      [INSERT_LINE_BREAK_COMMAND, onLineBreak],
+      // The new line is the break that was asked for.
+      [INSERT_LINE_BREAK_COMMAND, (arg) => $addCaretLine($getSelection()) || onLineBreak(arg)],
+      [INSERT_PARAGRAPH_COMMAND, () => $addCaretLine($getSelection())],
+      [INSERT_UNORDERED_LIST_COMMAND, $addLineAtCaret],
+      [INSERT_ORDERED_LIST_COMMAND, $addLineAtCaret],
       [SELECTION_CHANGE_COMMAND, onSelectionChange],
       [COPY_COMMAND, onCopy],
       [CUT_COMMAND, onCut],
@@ -355,6 +394,7 @@ export function TableKeysPlugin() {
     return () => {
       document.removeEventListener('copy', onBodyClipboard, true);
       document.removeEventListener('cut', onBodyClipboard, true);
+      document.removeEventListener('paste', onBodyClipboard, true);
       offRoot();
       unregister.forEach((off) => off());
     };

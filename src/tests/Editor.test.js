@@ -128,6 +128,8 @@ jest.mock('../utils/markdown-transformers', () => ({
   MARKDOWN_EXPORT: [],
 }));
 
+jest.mock('../components/ListRulesPlugin', () => ({ ListRulesPlugin: () => null }));
+jest.mock('../components/HistoryStepPlugin', () => ({ HistoryStepPlugin: () => null }));
 jest.mock('../components/PastePlugin', () => ({
   PastePlugin: () => <div data-testid="paste-plugin" />,
 }));
@@ -138,6 +140,10 @@ jest.mock('../components/CodeBlockExitPlugin', () => ({
 
 jest.mock('../components/TableKeysPlugin', () => ({
   TableKeysPlugin: () => <div data-testid="table-keys-plugin" />,
+}));
+
+jest.mock('../components/InsertBlockPlugin', () => ({
+  InsertBlockPlugin: () => <div data-testid="insert-block-plugin" />,
 }));
 
 jest.mock('../components/ListNumbersPlugin', () => ({

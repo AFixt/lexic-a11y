@@ -15,6 +15,15 @@ const blocks = (page) =>
     return list.map(text);
   });
 
+// The editor's selection, which it learns of a moment after the browser.
+const selected = (page) =>
+  page.locator(EDITOR).evaluate((root) => {
+    const selection = root.__lexicalEditor.getEditorState()._selection;
+    if (!selection?.focus) return null;
+    const { anchor, focus } = selection;
+    return { sameNode: anchor.key === focus.key, length: focus.offset - anchor.offset };
+  });
+
 async function select(page, html, word) {
   await page.goto(`/?seed=${encodeURIComponent(html)}`);
   await expect(page.locator(EDITOR)).toContainText(word);
@@ -33,8 +42,13 @@ async function select(page, html, word) {
     throw new Error(`no ${text}`);
   }, word);
   await page.mouse.dblclick(at.x, at.y);
-  // The editor learns of the selection a moment later.
-  await page.waitForTimeout(300);
+  // The word, or more than its text node: it ends behind it in Firefox.
+  await expect
+    .poll(async () => {
+      const now = await selected(page);
+      return Boolean(now) && (!now.sameNode || now.length !== 0);
+    })
+    .toBe(true);
 }
 
 const TEXT = '<p>one two<br>three</p>';
@@ -64,10 +78,11 @@ test('Delete empties the last cell after a selection that ends past the table', 
   await page.goto(`/?seed=${encodeURIComponent(html)}`);
   const cell = page.locator(`${EDITOR} td`).nth(1);
   await cell.click();
-  for (const key of ['Home', 'Shift+End', 'Shift+ArrowRight']) {
-    await page.keyboard.press(key);
-    await page.waitForTimeout(100);
-  }
+  await page.keyboard.press('Home');
+  await expect.poll(() => selected(page)).toEqual({ sameNode: true, length: 0 });
+  await page.keyboard.press('Shift+End');
+  await expect.poll(() => selected(page)).toEqual({ sameNode: true, length: 5 });
+  await page.keyboard.press('Shift+ArrowRight');
 
   await page.keyboard.press('Delete');
 
