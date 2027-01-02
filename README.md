@@ -445,7 +445,15 @@ i18n.addResourceBundle('de', 'translation', {
 i18n.changeLanguage('de');
 ```
 
-The keys are in `src/utils/i18n.js`. Keys without a text stay English.
+`i18n.getResourceBundle('en', 'translation')` gives every key with its English
+text. Keys without a text stay English. In the texts of the help:
+
+- `<kbd>…</kbd>` marks a key, or what to type. Put the pair wherever your
+  sentence needs it.
+- `{{keys}}` in `helpHintHeadings` stands for the `#` signs, and `{{level}}` in
+  `helpHeadingLevel` for the number of a heading. Keep both.
+- `keyCtrl`, `keyShift`, `keyAlt`, `keyEsc`, `keyHome` and `keyEnd` are the
+  names on the keys, for example `Strg` and `Umschalt` in German.
 
 #### 3. Styling
 

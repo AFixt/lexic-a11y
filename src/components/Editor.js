@@ -437,7 +437,7 @@ export default function Editor({
                     {can('bold') ? (
                       <div className="shortcut-row">
                         <dt>
-                          <kbd>Ctrl</kbd> + <kbd>B</kbd>
+                          <kbd>{t('keyCtrl')}</kbd> + <kbd>B</kbd>
                         </dt>
                         <dd>{t('bold')}</dd>
                       </div>
@@ -445,7 +445,7 @@ export default function Editor({
                     {can('italic') ? (
                       <div className="shortcut-row">
                         <dt>
-                          <kbd>Ctrl</kbd> + <kbd>I</kbd>
+                          <kbd>{t('keyCtrl')}</kbd> + <kbd>I</kbd>
                         </dt>
                         <dd>{t('italic')}</dd>
                       </div>
@@ -453,7 +453,7 @@ export default function Editor({
                     {can('underline') ? (
                       <div className="shortcut-row">
                         <dt>
-                          <kbd>Ctrl</kbd> + <kbd>U</kbd>
+                          <kbd>{t('keyCtrl')}</kbd> + <kbd>U</kbd>
                         </dt>
                         <dd>{t('underline')}</dd>
                       </div>
@@ -461,7 +461,7 @@ export default function Editor({
                     {can('strikethrough') ? (
                       <div className="shortcut-row">
                         <dt>
-                          <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>X</kbd>
+                          <kbd>{t('keyCtrl')}</kbd> + <kbd>{t('keyShift')}</kbd> + <kbd>X</kbd>
                         </dt>
                         <dd>{t('strikethrough')}</dd>
                       </div>
@@ -469,14 +469,14 @@ export default function Editor({
                     {can('code') ? (
                       <div className="shortcut-row">
                         <dt>
-                          <kbd>Ctrl</kbd> + <kbd>E</kbd>
+                          <kbd>{t('keyCtrl')}</kbd> + <kbd>E</kbd>
                         </dt>
                         <dd>{t('helpInlineCode')}</dd>
                       </div>
                     ) : null}
                     <div className="shortcut-row">
                       <dt>
-                        <kbd>Ctrl</kbd> + <kbd>\</kbd>
+                        <kbd>{t('keyCtrl')}</kbd> + <kbd>\</kbd>
                       </dt>
                       <dd>{t('helpClearFormatting')}</dd>
                     </div>
@@ -490,7 +490,8 @@ export default function Editor({
                       {headingLevels.length === HEADING_FORMATS.length ? (
                         <div className="shortcut-row">
                           <dt>
-                            <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>1</kbd>–<kbd>6</kbd>
+                            <kbd>{t('keyCtrl')}</kbd> + <kbd>{t('keyAlt')}</kbd> + <kbd>1</kbd>–
+                            <kbd>6</kbd>
                           </dt>
                           <dd>{t('helpHeadingRange')}</dd>
                         </div>
@@ -498,7 +499,8 @@ export default function Editor({
                         headingLevels.map((level) => (
                           <div className="shortcut-row" key={level}>
                             <dt>
-                              <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>{level}</kbd>
+                              <kbd>{t('keyCtrl')}</kbd> + <kbd>{t('keyAlt')}</kbd> +{' '}
+                              <kbd>{level}</kbd>
                             </dt>
                             <dd>{t('helpHeadingLevel', { level })}</dd>
                           </div>
@@ -518,7 +520,7 @@ export default function Editor({
                       {can('bulletList') ? (
                         <div className="shortcut-row">
                           <dt>
-                            <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>8</kbd>
+                            <kbd>{t('keyCtrl')}</kbd> + <kbd>{t('keyShift')}</kbd> + <kbd>8</kbd>
                           </dt>
                           <dd>{t('helpBulletList')}</dd>
                         </div>
@@ -526,7 +528,7 @@ export default function Editor({
                       {can('numberedList') ? (
                         <div className="shortcut-row">
                           <dt>
-                            <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>7</kbd>
+                            <kbd>{t('keyCtrl')}</kbd> + <kbd>{t('keyShift')}</kbd> + <kbd>7</kbd>
                           </dt>
                           <dd>{t('helpNumberedList')}</dd>
                         </div>
@@ -534,7 +536,7 @@ export default function Editor({
                       {can('blockquote') ? (
                         <div className="shortcut-row">
                           <dt>
-                            <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Q</kbd>
+                            <kbd>{t('keyCtrl')}</kbd> + <kbd>{t('keyShift')}</kbd> + <kbd>Q</kbd>
                           </dt>
                           <dd>{t('blockquote')}</dd>
                         </div>
@@ -542,7 +544,7 @@ export default function Editor({
                       {can('codeBlock') ? (
                         <div className="shortcut-row">
                           <dt>
-                            <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>E</kbd>
+                            <kbd>{t('keyCtrl')}</kbd> + <kbd>{t('keyShift')}</kbd> + <kbd>E</kbd>
                           </dt>
                           <dd>{t('helpCodeBlock')}</dd>
                         </div>
@@ -566,7 +568,7 @@ export default function Editor({
                       {can('link') ? (
                         <div className="shortcut-row">
                           <dt>
-                            <kbd>Ctrl</kbd> + <kbd>K</kbd>
+                            <kbd>{t('keyCtrl')}</kbd> + <kbd>K</kbd>
                           </dt>
                           <dd>{t('helpLink')}</dd>
                         </div>
@@ -574,7 +576,7 @@ export default function Editor({
                       {can('image') ? (
                         <div className="shortcut-row">
                           <dt>
-                            <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>M</kbd>
+                            <kbd>{t('keyCtrl')}</kbd> + <kbd>{t('keyShift')}</kbd> + <kbd>M</kbd>
                           </dt>
                           <dd>{t('helpImage')}</dd>
                         </div>
@@ -582,7 +584,7 @@ export default function Editor({
                       {can('table') ? (
                         <div className="shortcut-row">
                           <dt>
-                            <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>L</kbd>
+                            <kbd>{t('keyCtrl')}</kbd> + <kbd>{t('keyShift')}</kbd> + <kbd>L</kbd>
                           </dt>
                           <dd>{t('helpTable')}</dd>
                         </div>
@@ -590,7 +592,7 @@ export default function Editor({
                       {can('horizontalRule') ? (
                         <div className="shortcut-row">
                           <dt>
-                            <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>-</kbd>
+                            <kbd>{t('keyCtrl')}</kbd> + <kbd>{t('keyShift')}</kbd> + <kbd>-</kbd>
                           </dt>
                           <dd>{t('helpRule')}</dd>
                         </div>
@@ -604,20 +606,20 @@ export default function Editor({
                   <dl className="shortcuts-list">
                     <div className="shortcut-row">
                       <dt>
-                        <kbd>Ctrl</kbd> + <kbd>Z</kbd>
+                        <kbd>{t('keyCtrl')}</kbd> + <kbd>Z</kbd>
                       </dt>
                       <dd>{t('undo')}</dd>
                     </div>
                     <div className="shortcut-row">
                       <dt>
-                        <kbd>Ctrl</kbd> + <kbd>Y</kbd> / <kbd>Ctrl</kbd> + <kbd>Shift</kbd> +{' '}
-                        <kbd>Z</kbd>
+                        <kbd>{t('keyCtrl')}</kbd> + <kbd>Y</kbd> / <kbd>{t('keyCtrl')}</kbd> +{' '}
+                        <kbd>{t('keyShift')}</kbd> + <kbd>Z</kbd>
                       </dt>
                       <dd>{t('redo')}</dd>
                     </div>
                     <div className="shortcut-row">
                       <dt>
-                        <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>V</kbd>
+                        <kbd>{t('keyCtrl')}</kbd> + <kbd>{t('keyShift')}</kbd> + <kbd>V</kbd>
                       </dt>
                       <dd>{t('helpPastePlain')}</dd>
                     </div>
@@ -629,13 +631,13 @@ export default function Editor({
                   <dl className="shortcuts-list">
                     <div className="shortcut-row">
                       <dt>
-                        <kbd>Ctrl</kbd> + <kbd>D</kbd>
+                        <kbd>{t('keyCtrl')}</kbd> + <kbd>D</kbd>
                       </dt>
                       <dd>{t('helpToggle')}</dd>
                     </div>
                     <div className="shortcut-row">
                       <dt>
-                        <kbd>Esc</kbd>
+                        <kbd>{t('keyEsc')}</kbd>
                       </dt>
                       <dd>{t('helpEscape')}</dd>
                     </div>
@@ -647,7 +649,7 @@ export default function Editor({
                     </div>
                     <div className="shortcut-row">
                       <dt>
-                        <kbd>Home</kbd> / <kbd>End</kbd>
+                        <kbd>{t('keyHome')}</kbd> / <kbd>{t('keyEnd')}</kbd>
                       </dt>
                       <dd>{t('helpFirstLast')}</dd>
                     </div>

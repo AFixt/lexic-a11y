@@ -105,6 +105,13 @@ i18n.use(initReactI18next).init({
         charCount_other: '{{count}} characters',
         // The help overlay and the placeholder; <kbd>…</kbd> marks a key
         placeholder: 'Start writing...',
+        // The names on the keys
+        keyCtrl: 'Ctrl',
+        keyShift: 'Shift',
+        keyAlt: 'Alt',
+        keyEsc: 'Esc',
+        keyHome: 'Home',
+        keyEnd: 'End',
         helpTitle: 'Editor Shortcuts',
         helpClose: 'Close documentation',
         helpMacNote: 'On macOS, use <kbd>Cmd</kbd> (⌘) wherever <kbd>Ctrl</kbd> is shown.',

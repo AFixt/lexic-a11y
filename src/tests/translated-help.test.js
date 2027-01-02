@@ -46,6 +46,23 @@ describe('another language', () => {
     expect(latin(container)).toBeNull();
   });
 
+  it('reaches the names of the keys', () => {
+    render(
+      <I18nextProvider i18n={i18n}>
+        <Editor onContentChange={() => {}} />
+      </I18nextProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: cyrillic(english.showHelp) }));
+    // The note about macOS holds its keys in its own text.
+    const keys = [...screen.getByRole('dialog').querySelectorAll('.shortcuts-sections dt kbd')].map(
+      (key) => key.textContent,
+    );
+    for (const name of ['Ctrl', 'Shift', 'Alt', 'Esc', 'Home', 'End']) {
+      expect(keys).toContain(cyrillic(name));
+      expect(keys).not.toContain(name);
+    }
+  });
+
   it('keeps the keys inside their sentence', () => {
     render(
       <I18nextProvider i18n={i18n}>
