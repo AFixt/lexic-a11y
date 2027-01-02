@@ -114,7 +114,17 @@ test('the help is a dialog: it takes the focus, keeps it and gives it back', asy
   await page.keyboard.press('Enter');
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
   await close.click();
-  await expect(toggle).toBeFocused();
+  // Seen to fail now and then on GitHub: say what has the focus then (#395).
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const { tagName, className } = document.activeElement;
+        const label = document.activeElement.getAttribute('aria-label');
+        const help = document.querySelector('.editor-docs-overlay') ? 'open' : 'closed';
+        return `${label ?? `${tagName}.${className}`}, help ${help}`;
+      }),
+    )
+    .toBe('Show Help, help closed');
   await expect(toggle).toHaveAttribute('aria-expanded', 'false');
 });
 
