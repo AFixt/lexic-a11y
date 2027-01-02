@@ -1,8 +1,8 @@
 // set-blocks.js
 import { $isQuoteNode } from '@lexical/rich-text';
 import { $setBlocksType } from '@lexical/selection';
-import { $isTableNode } from '@lexical/table';
-import { $isDecoratorNode, $isElementNode, $isTextNode } from 'lexical';
+import { $isGridSelection, $isTableNode } from '@lexical/table';
+import { $getRoot, $isDecoratorNode, $isElementNode, $isTextNode } from 'lexical';
 
 // A rule, which Lexical takes for a block to change.
 const $isRule = (node) => $isDecoratorNode(node) && !node.isInline();
@@ -53,10 +53,13 @@ export function $setBlocks(selection, create) {
     if (!block) return;
     selection.anchor.set(block.getKey(), isBackward ? block.getChildrenSize() : 0, 'element');
   }
-  // The anchor and the nodes are all that it reads of a selection.
-  const nodes = () => selection.getNodes().filter((node) => !$isRule(node));
+  // The anchor and the nodes are all that it reads of a selection. Selected cells
+  // list a merged one twice (#441), and from their anchor it would climb to what
+  // holds the table: from the root there is nothing to climb to.
+  const anchor = $isGridSelection(selection) ? { getNode: $getRoot } : selection.anchor;
+  const nodes = () => [...new Set(selection.getNodes())].filter((node) => !$isRule(node));
   const made = [];
-  $setBlocksType({ anchor: selection.anchor, getNodes: nodes }, () => {
+  $setBlocksType({ anchor, getNodes: nodes }, () => {
     made.push(create());
     return made.at(-1);
   });
