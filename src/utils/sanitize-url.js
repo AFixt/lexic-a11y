@@ -35,6 +35,18 @@ export function isSafeUrl(url) {
 }
 
 /**
+ * Returns true when `url` can be the address of an image: as a link's may, and
+ * also the data of an image, or a blob of this page.
+ * @param {string} url - The candidate address.
+ * @returns {boolean} True when the address is taken.
+ */
+export function isSafeImageUrl(url) {
+  const trimmed = url.trim();
+  if (/^(data:image\/|blob:)/i.test(trimmed)) return true;
+  return isSafeUrl(trimmed) && !/^(mailto|tel|sms):/i.test(trimmed);
+}
+
+/**
  * Returns a safe href for `url`, collapsing anything unsafe to `about:blank`
  * so it can never execute. Use this when a value must always be assignable
  * (e.g. as a Lexical `validateUrl` fallback); prefer {@link isSafeUrl} to gate

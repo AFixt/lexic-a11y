@@ -1,7 +1,9 @@
 // caret-line.js
-import { $isTableCellNode } from '@lexical/table';
+import { $createListItemNode, $isListItemNode } from '@lexical/list';
+import { $isGridSelection, $isTableCellNode, $isTableNode } from '@lexical/table';
 import {
   $createParagraphNode,
+  $createTextNode,
   $getRoot,
   $getSelection,
   $isDecoratorNode,
@@ -25,6 +27,40 @@ function $hasBlock(node) {
     if ($isSplittable(above)) return true;
   }
   return false;
+}
+
+// The block above the caret that Lexical does not take for one only because it
+// starts with a rule or a table.
+function $blockBehind(node) {
+  for (let above = node; above && !$isRootOrShadowRoot(above); above = above.getParent()) {
+    if ($isElementNode(above) && !above.isInline() && above.canBeEmpty()) {
+      const first = above.getFirstChild();
+      if ($isDecoratorNode(first) || $isTableNode(first)) return above;
+    }
+  }
+  return null;
+}
+
+// Empty text in front makes Lexical take it for a block, so that it splits and
+// changes it as any other (#419). Lexical removes the text again by itself.
+const $showBlock = (block) => block.getFirstChild().insertBefore($createTextNode(''));
+
+// The blocks above these nodes that Lexical does not see.
+const $hiddenBlocks = (nodes) =>
+  new Set(
+    nodes
+      .filter((node) => !$hasBlock(node))
+      .map($blockBehind)
+      .filter(Boolean),
+  );
+
+// Is nothing of the block in front of the point?
+function $isAtStart(point, block) {
+  if (point.offset > 0) return false;
+  for (let at = point.getNode(); at !== block; at = at.getParent()) {
+    if (at.getPreviousSibling()) return false;
+  }
+  return true;
 }
 
 // Lexical removes a selection first, and splits where that leaves the caret. Only
@@ -61,9 +97,11 @@ function $addLine(node, offset) {
  * row or a cell, beside a rule, or in an element that starts with one (#390).
  * Put an empty paragraph there for the caret.
  * @param {BaseSelection|null} selection the editor's selection
+ * @param {boolean} [forBlock] whether the line is for a block of another kind,
+ * which goes in front of a list and not into it
  * @returns {boolean} whether a line was added
  */
-export function $addCaretLine(selection) {
+export function $addCaretLine(selection, forBlock = false) {
   if (!$isRangeSelection(selection)) return false;
   if (!selection.isCollapsed()) {
     if (!$mayLoseTheBlock(selection)) return false;
@@ -82,6 +120,18 @@ export function $addCaretLine(selection) {
       selection.focus.set(key, 0, type);
     }
     if ($hasBlock(node)) return false;
+    const block = $blockBehind(node);
+    if (block && !$isAtStart(selection.anchor, block)) {
+      $showBlock(block);
+      return false;
+    }
+    // At its start an item gets the line as an item of its own, in the list.
+    if (!forBlock && $isListItemNode(block)) {
+      const item = $createListItemNode(block.getChecked() === undefined ? undefined : false);
+      block.insertBefore(item);
+      item.select();
+      return true;
+    }
   }
   $addLine(node, offset).select();
   return true;
@@ -91,14 +141,23 @@ export function $addCaretLine(selection) {
  * Before a command that fills or changes the block of the caret: where there is
  * none, it takes the cell for one, or replaces all of the content (#390, #413).
  * On the root itself it would change the block beside the caret, and put a list
- * item into a heading. A selection is left as it is.
+ * item into a heading. A block that starts with a rule or a table is changed as
+ * any other (#419), in selected cells too. A selection is left as it is.
  * @returns {boolean} false, so that the command goes on
  */
 export function $addLineAtCaret() {
   const selection = $getSelection();
-  if (!$isRangeSelection(selection) || !selection.isCollapsed()) return false;
+  // A row and a table end the search, so only blocks inside the cells are found.
+  if ($isGridSelection(selection)) $hiddenBlocks(selection.getNodes()).forEach($showBlock);
+  if (!$isRangeSelection(selection)) return false;
+  const ends = [selection.anchor.getNode(), selection.focus.getNode()];
+  for (const block of $hiddenBlocks([...selection.getNodes(), ...ends])) {
+    // With the caret in front of all of it, the new block goes in front.
+    if (!selection.isCollapsed() || !$isAtStart(selection.anchor, block)) $showBlock(block);
+  }
+  if (!selection.isCollapsed()) return false;
   const { key, offset } = selection.anchor;
   if (key === 'root') $addLine($getRoot(), offset).select();
-  else $addCaretLine(selection);
+  else $addCaretLine(selection, true);
   return false;
 }

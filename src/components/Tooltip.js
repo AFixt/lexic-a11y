@@ -39,6 +39,8 @@ export function useTooltip(delay = TOOLTIP_DELAY_MS) {
   const [active, setActive] = useState(null);
   const timerRef = useRef(null);
   const tooltipRef = useRef(null);
+  // The tooltip of the button that the keyboard focus is on.
+  const focusedRef = useRef(null);
 
   const hide = useCallback(() => {
     if (timerRef.current) {
@@ -60,10 +62,16 @@ export function useTooltip(delay = TOOLTIP_DELAY_MS) {
     [delay],
   );
 
+  const dismiss = useCallback(() => {
+    focusedRef.current = null;
+    hide();
+  }, [hide]);
+
+  // The pointer is gone: what the focus is on keeps its tooltip (#395).
   const leave = useCallback(() => {
     clearTimeout(timerRef.current);
-    timerRef.current = setTimeout(hide, LEAVE_DELAY_MS);
-  }, [hide]);
+    timerRef.current = setTimeout(() => setActive(focusedRef.current), LEAVE_DELAY_MS);
+  }, []);
 
   // While it shows: by its button, inside the window, and closed by Escape
   // wherever the focus is (WCAG 1.4.13).
@@ -79,7 +87,7 @@ export function useTooltip(delay = TOOLTIP_DELAY_MS) {
     };
     const onKeyDown = (event) => {
       if (event.key !== 'Escape') return;
-      hide();
+      dismiss();
       if (event.target !== active.element) return;
       // Only the tooltip closes, not a dialog of the host around the editor.
       event.preventDefault();
@@ -94,7 +102,7 @@ export function useTooltip(delay = TOOLTIP_DELAY_MS) {
       document.removeEventListener('keydown', onKeyDown, true);
       window.removeEventListener('scroll', place, true);
     };
-  }, [active, hide]);
+  }, [active, dismiss]);
 
   // Clear any pending timer if the toolbar unmounts mid-delay
   useEffect(() => () => timerRef.current && clearTimeout(timerRef.current), []);
@@ -104,14 +112,19 @@ export function useTooltip(delay = TOOLTIP_DELAY_MS) {
       'aria-describedby': active && active.key === key ? TOOLTIP_ID : undefined,
       'onMouseEnter': (event) => show(key, text, event.currentTarget),
       'onMouseLeave': leave,
-      'onFocus': (event) => show(key, text, event.currentTarget),
-      'onBlur': hide,
+      'onFocus': (event) => {
+        const element = event.currentTarget;
+        // Not after a click: that focus is not seen, so nor is a tooltip for it.
+        if (element.matches(':focus-visible')) focusedRef.current = { key, text, element };
+        show(key, text, element);
+      },
+      'onBlur': dismiss,
       // Also before it shows.
       'onKeyDown': (event) => {
-        if (event.key === 'Escape') hide();
+        if (event.key === 'Escape') dismiss();
       },
     }),
-    [active, show, hide, leave],
+    [active, show, dismiss, leave],
   );
 
   const tooltip = active

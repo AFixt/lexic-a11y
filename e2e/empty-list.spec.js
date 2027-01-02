@@ -102,9 +102,9 @@ async function leaveRule(page, arrow) {
 }
 
 // The content without the line that was typed, which browsers put above it or
-// below it.
+// below it: in a list, as an item in front (#419).
 const withoutTyped = async (page) =>
-  (await shapeOf(page)).replace(/paragraph\[Q\][ |]|[ |]paragraph\[Q\]/, '');
+  (await shapeOf(page)).replace(/paragraph\[Q\][ |]|[ |]paragraph\[Q\]|listitem\[Q\]\|/, '');
 
 // An arrow key then leaves the caret where Lexical has no block to split: Enter
 // froze the page, or replaced all of the content.

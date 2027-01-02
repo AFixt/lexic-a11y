@@ -28,7 +28,7 @@ import {
   markdownShortcutTransformers,
   useAllowedFormats,
 } from '../utils/allowed-formats';
-import { onDialogKeyDown } from '../utils/dialog-keys';
+import { closeBeside, onDialogKeyDown } from '../utils/dialog-keys';
 import { HostStyleImport, keptAttributes } from '../utils/host-formatting';
 import { keptCellStyle } from '../utils/mark-host-styles';
 import { MARKDOWN_EXPORT } from '../utils/markdown-transformers';
@@ -244,9 +244,7 @@ function DocsDialog({ onClose, children }) {
   return (
     <div
       className="editor-docs-overlay"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
+      {...closeBeside(onClose)}
       onKeyDown={(e) => onDialogKeyDown(e, onClose)}
       role="presentation"
     >

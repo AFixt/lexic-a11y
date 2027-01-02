@@ -86,6 +86,7 @@ jest.mock('lexical', () => {
     })),
     $setSelection: jest.fn(),
     $isRangeSelection: jest.fn(() => true),
+    $isRootOrShadowRoot: jest.fn(() => true),
     $isTextNode: jest.fn(() => true),
     $createParagraphNode: jest.fn(() => ({})),
     KEY_ESCAPE_COMMAND: 'escape',
@@ -1155,6 +1156,7 @@ describe('ToolbarPlugin Component', () => {
     $isLinkNode.mockReturnValue(true);
     mockAnchorNode.select = jest.fn();
     mockAnchorNode.getChildrenSize = jest.fn(() => 1);
+    mockAnchorNode.setURL = jest.fn();
     mockSelection.insertText.mockClear();
     mockEditor.dispatchCommand.mockClear();
 
@@ -1169,13 +1171,11 @@ describe('ToolbarPlugin Component', () => {
       jest.advanceTimersByTime(60);
     });
 
-    // The existing link's contents are selected and its URL updated in place;
-    // the link text is NOT re-inserted (the bug this guards against).
+    // The existing link's contents are selected and its URL updated in place,
+    // which leaves its rel and target (#395); the link text is NOT re-inserted.
     expect(mockAnchorNode.select).toHaveBeenCalled();
-    expect(mockEditor.dispatchCommand).toHaveBeenCalledWith('toggle-link', {
-      url: 'https://example.com',
-      target: '_blank',
-    });
+    expect(mockAnchorNode.setURL).toHaveBeenCalledWith('https://example.com');
+    expect(mockEditor.dispatchCommand).not.toHaveBeenCalledWith('toggle-link', expect.anything());
     expect(mockSelection.insertText).not.toHaveBeenCalled();
 
     $isLinkNode.mockReturnValue(false);

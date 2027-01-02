@@ -1,19 +1,26 @@
 // set-blocks.js
 import { $isQuoteNode } from '@lexical/rich-text';
 import { $setBlocksType } from '@lexical/selection';
-import { $isDecoratorNode, $isElementNode } from 'lexical';
+import { $isGridSelection, $isTableNode } from '@lexical/table';
+import { $getRoot, $isDecoratorNode, $isElementNode, $isTextNode } from 'lexical';
 
 // A rule, which Lexical takes for a block to change.
 const $isRule = (node) => $isDecoratorNode(node) && !node.isInline();
 
+// What a heading, a paragraph or code may not hold.
+const $isBlockOnly = (node) => $isRule(node) || $isTableNode(node);
+
+// Empty text, as put in front of a rule for Lexical (#419).
+export const $isNoText = (node) => $isTextNode(node) && node.getTextContent() === '';
+
 /**
- * A quote may hold a rule, a heading or a paragraph may not: a rule that came
- * with a list item or a quote goes between two of them.
+ * A quote may hold a rule or a table, a heading or a paragraph may not: one that
+ * came with a list item or a quote goes between two of them.
  * @param {object} block the block that may hold rules
  * @param {Function} create makes the block for what follows a rule
  */
 export function $moveRulesOut(block, create) {
-  const rule = block.getChildren().find($isRule);
+  const rule = block.getChildren().find($isBlockOnly);
   if (!rule) return;
   const rest = rule.getNextSiblings();
   block.insertAfter(rule);
@@ -25,7 +32,7 @@ export function $moveRulesOut(block, create) {
     rule.insertAfter(next);
     $moveRulesOut(next, create);
   }
-  if (block.isEmpty()) block.remove();
+  if (block.getChildren().every($isNoText)) block.remove();
 }
 
 /**
@@ -46,10 +53,13 @@ export function $setBlocks(selection, create) {
     if (!block) return;
     selection.anchor.set(block.getKey(), isBackward ? block.getChildrenSize() : 0, 'element');
   }
-  // The anchor and the nodes are all that it reads of a selection.
-  const nodes = () => selection.getNodes().filter((node) => !$isRule(node));
+  // The anchor and the nodes are all that it reads of a selection. Selected cells
+  // list a merged one twice (#441), and from their anchor it would climb to what
+  // holds the table: from the root there is nothing to climb to.
+  const anchor = $isGridSelection(selection) ? { getNode: $getRoot } : selection.anchor;
+  const nodes = () => [...new Set(selection.getNodes())].filter((node) => !$isRule(node));
   const made = [];
-  $setBlocksType({ anchor: selection.anchor, getNodes: nodes }, () => {
+  $setBlocksType({ anchor, getNodes: nodes }, () => {
     made.push(create());
     return made.at(-1);
   });
