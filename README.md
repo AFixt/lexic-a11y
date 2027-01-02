@@ -393,6 +393,10 @@ Coming from 3.0.0, the HTML output keeps an ordered list's first number:
 list that starts at 1 is saved as before. If you compare or filter the saved
 HTML, allow the `start` attribute.
 
+Also from 3.0.0, a nested list is saved inside the item it belongs to
+(`<li>a<ul>…</ul></li>`, where it was `<li>a</li><li><ul>…</ul></li>`), and a
+table's `<caption>` is kept. Allow both if you compare or filter the saved HTML.
+
 Coming from 1.1.x, the Document Outline panel changed in two ways that affect
 existing consumers:
 
