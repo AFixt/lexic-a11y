@@ -77,6 +77,33 @@ const altText = (link) =>
     .trim()
     .replace(/`/g, '\\`');
 
+// Whether each `]` in `text` closes a `[` of it, and none is left open.
+function isPaired(text) {
+  let depth = 0;
+  for (const char of text) {
+    if (char === '[') depth += 1;
+    else if (char === ']') depth -= 1;
+    if (depth < 0) return false;
+  }
+  return depth === 0;
+}
+
+// The visible text of a link (#397). A bracket with no partner would end the
+// link early, and `](` would make one of its own; a `\` would take what follows.
+const escapeText = (text) => {
+  const escaped = text.replace(/\\/g, '\\\\');
+  return isPaired(text) && !text.includes('](') ? escaped : escaped.replace(/[[\]]/g, '\\$&');
+};
+
+// The end of a text right before a link: a `!` would make an image of the link,
+// and a single `\` would take its `[`.
+const escapeBeforeLink = (text) =>
+  text.replace(/(\\*)(!?)$/, (end, slashes, bang) => {
+    const isEven = slashes.length % 2 === 0;
+    if (bang) return isEven ? `${slashes}\\!` : end;
+    return isEven ? end : `${slashes}\\`;
+  });
+
 // A fence that nothing in `text` can close: one backtick more than its longest run.
 const fenceFor = (text, shortest) =>
   '`'.repeat(Math.max(shortest, ...(text.match(/`+/g) ?? []).map((run) => run.length + 1)));
@@ -86,6 +113,20 @@ const codeSpan = (text) => {
   const pad = text.startsWith('`') || text.endsWith('`') ? ' ' : '';
   return `${fence}${pad}${text}${pad}${fence}`;
 };
+
+const $onlyText = (link) => {
+  const child = link.getFirstChild();
+  return link.getChildrenSize() === 1 && $isTextNode(child) ? child : null;
+};
+
+// What stands between a link's brackets.
+function $linkName(link) {
+  const text = link.getTextContent();
+  // A link needs a name: an image's alt text, escaped already, when it has no text.
+  if (!text.trim()) return altText(link);
+  // Code goes inside the brackets: around the link it would be no link.
+  return $onlyText(link)?.hasFormat('code') ? codeSpan(text) : escapeText(text);
+}
 
 /**
  * LINK, but a URL that isSafeUrl refuses is left out of the Markdown and only
@@ -98,17 +139,13 @@ export const SAFE_LINK = {
   export: (node, exportChildren, exportFormat) => {
     if (!$isLinkNode(node) || !isSafeUrl(node.getURL())) return null;
     const title = node.getTitle();
-    // A link needs a name: an image's alt text when it holds no other text.
-    const text = node.getTextContent().trim() ? node.getTextContent() : altText(node);
+    const name = $linkName(node);
     // With no name it is no link, but a space in it still keeps words apart.
-    if (!text) return node.getTextContent();
-    // As LINK does: text styles only when the link holds a single text node.
-    const child = node.getFirstChild();
-    const only = node.getChildrenSize() === 1 && $isTextNode(child);
-    // Code goes inside the brackets: around the link it would be no link.
-    const name = only && child.hasFormat('code') ? codeSpan(text) : text;
+    if (!name) return node.getTextContent();
     const link = `[${name}](${escapeUrl(node.getURL())}${title ? ` "${escapeTitle(title)}"` : ''})`;
-    return only ? exportFormat(child, link) : link;
+    // As LINK does: text styles only when the link holds a single text node.
+    const only = $onlyText(node);
+    return only ? exportFormat(only, link) : link;
   },
 };
 
@@ -230,7 +267,10 @@ function $outside(node, core, { opens, closes, closedBefore }) {
 
 // A text node, or `link` for a link, with the marks that belong at it.
 function $inStyle(node, link) {
-  const content = link ?? node.getTextContent();
+  let content = link ?? node.getTextContent();
+  if (!link && !node.hasFormat('code') && $isLinkNode(node.getNextSibling())) {
+    content = escapeBeforeLink(content);
+  }
   const trimmed = content.trim();
   if (!trimmed) return content;
   const [lead, trail] = [
