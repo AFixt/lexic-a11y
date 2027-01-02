@@ -3,6 +3,33 @@
 Releases up to 3.0.0 are described in the
 [GitHub releases](https://github.com/AFixt/lexic-a11y/releases).
 
+## Unreleased
+
+### Changed
+
+- The tooltip of the button that has the keyboard focus stays while the pointer
+  passes over the toolbar. Escape still dismisses it. (#395)
+- An image address with a `javascript:` or other unsafe scheme is refused, with
+  a message. `http(s)`, relative, `data:image/` and `blob:` addresses are taken.
+  (#395)
+- A wrong table size gets a message at the field, which is also read out. (#395)
+- Two new strings to translate: `tableSizeInvalid` and `imageUrlInvalid`.
+  (#395)
+
+### Fixed
+
+- Copied table cells put each text into the plain text once. (#403)
+- Dialogs: a drag that starts or ends inside no longer closes them, Help gives
+  the focus back after a click beside it, Escape during input method composition
+  leaves them open, and a new address for a link keeps its `rel` and `target`.
+  (#395)
+- The heading, block quote and code block buttons work on selected table cells,
+  and show their state. (#441)
+- After a toolbar button on selected table cells, the focus goes back to the
+  text. (#443)
+- A list item or block quote that starts with a rule or a table can be split,
+  pasted into and changed with the block buttons. (#419)
+
 ## 3.1.0 - 2027-01-01
 
 ### Changed
