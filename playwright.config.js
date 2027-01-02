@@ -36,6 +36,8 @@ const otherEngines = [
   'cell-format-buttons.spec.js',
   'empty-list.spec.js',
   'insert-at-link-edge.spec.js',
+  'dialog-faults.spec.js',
+  'copy-cells-once.spec.js',
   'paste-nothing.spec.js',
   'list-numbers-saved.spec.js',
   'rule-in-selection.spec.js',
