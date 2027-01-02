@@ -83,6 +83,33 @@ test('the cells stay selected for a second button', async ({ page }) => {
   await expect(button(page, 'Bold')).toHaveAttribute('aria-pressed', 'true');
 });
 
+// The press that takes the last step back or forward disables its own button.
+test('the last Undo and Redo give the focus back', async ({ page }) => {
+  const loaded = await dragCells(page);
+  await button(page, 'Bold').click();
+  await expect(page.locator(EDITOR)).toBeFocused();
+
+  await button(page, 'Undo').click();
+  await expect(button(page, 'Undo')).toHaveAttribute('aria-disabled', 'true');
+  await expect(page.locator(EDITOR)).toBeFocused();
+  await expect.poll(() => shapeOf(page)).toBe(loaded);
+
+  await button(page, 'Redo').click();
+  await expect(button(page, 'Redo')).toHaveAttribute('aria-disabled', 'true');
+  await expect(page.locator(EDITOR)).toBeFocused();
+});
+
+test('a button with nothing to do keeps the focus', async ({ page }) => {
+  await dragCells(page);
+
+  await expect(button(page, 'Redo')).toHaveAttribute('aria-disabled', 'true');
+  await button(page, 'Redo').focus();
+  await page.keyboard.press('Enter');
+  await settle(page);
+
+  await expect(button(page, 'Redo')).toBeFocused();
+});
+
 for (const name of ['Insert Image', 'Insert Table', 'Show Help']) {
   test(`the ${name} dialog still gives the focus back to its button`, async ({ page }) => {
     await dragCells(page);
