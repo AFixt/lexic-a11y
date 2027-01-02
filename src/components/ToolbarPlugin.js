@@ -46,8 +46,8 @@ import { HEADING_FORMATS, TEXT_FORMATS, useAllowedFormats } from '../utils/allow
 import { $addLineAtCaret } from '../utils/caret-line';
 import { $cellsAreIn, $kindsInCells } from '../utils/cell-blocks';
 import { $cellsHaveFormat, $formatCells } from '../utils/cell-formats';
-import { onDialogKeyDown } from '../utils/dialog-keys';
-import { completeUrl, isSafeUrl, sanitizeUrl } from '../utils/sanitize-url';
+import { closeBeside, onDialogKeyDown } from '../utils/dialog-keys';
+import { completeUrl, isSafeImageUrl, isSafeUrl, sanitizeUrl } from '../utils/sanitize-url';
 import { $setBlocks } from '../utils/set-blocks';
 
 import { $createImageNode } from './ImageNode';
@@ -187,7 +187,10 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
   const uploadRef = useRef(0);
 
   // Alt text is required unless the image is explicitly marked decorative
-  const canInsertImage = Boolean(imageUrl.trim() && (imageAlt.trim() !== '' || imageDecorative));
+  const isRefusedImageUrl = imageUrl.trim() !== '' && !isSafeImageUrl(imageUrl);
+  const canInsertImage = Boolean(
+    isSafeImageUrl(imageUrl) && (imageAlt.trim() !== '' || imageDecorative),
+  );
 
   const toolbarRef = useRef(null);
   // What had the focus when a dialog opened: a toolbar button or the text area.
@@ -304,6 +307,15 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
     return Number.isInteger(parsed) && parsed >= 1 && parsed <= 20;
   };
   const canInsertTable = isValidTableSize(tableRows) && isValidTableSize(tableColumns);
+  // Why Insert is off, said at the field (WCAG 3.3.1).
+  const sizeErrorProps = (value, id) =>
+    isValidTableSize(value) ? {} : { 'aria-invalid': true, 'aria-describedby': id };
+  const sizeError = (value, id) =>
+    isValidTableSize(value) ? null : (
+      <p id={id} className="link-dialog-error" role="alert">
+        {t('tableSizeInvalid')}
+      </p>
+    );
 
   const insertTable = useCallback(() => {
     if (!canInsertTable) return;
@@ -1818,13 +1830,7 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
       {showLinkDialog ? (
         <div
           className="link-dialog-overlay"
-          onClick={(e) => {
-            // Close only on a genuine backdrop click, not on clicks that
-            // bubble up from the dialog contents (e.g. focusing the URL field).
-            if (e.target === e.currentTarget) {
-              closeLinkDialog();
-            }
-          }}
+          {...closeBeside(closeLinkDialog)}
           onKeyDown={(e) => onDialogKeyDown(e, closeLinkDialog)}
           role="presentation"
         >
@@ -1951,7 +1957,9 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
                             $getSelection().insertNodes([node]);
                             return;
                           }
-                          editor.dispatchCommand(TOGGLE_LINK_COMMAND, link);
+                          // An existing link keeps its rel and target (#395).
+                          if (existingLink) existingLink.setURL(safeUrl);
+                          else editor.dispatchCommand(TOGGLE_LINK_COMMAND, link);
                           // Not left selected: the next letter would replace it.
                           if (existingLink && wasCaret) existingLink.selectEnd();
                         });
@@ -1976,12 +1984,7 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
       {showImageDialog ? (
         <div
           className="link-dialog-overlay"
-          onClick={(e) => {
-            // Only close when the backdrop itself is clicked
-            if (e.target === e.currentTarget) {
-              closeImageDialog();
-            }
-          }}
+          {...closeBeside(closeImageDialog)}
           onKeyDown={(e) => onDialogKeyDown(e, closeImageDialog)}
           // A file dropped beside the drop zone would open in place of the page.
           onDragOver={(e) => {
@@ -2068,7 +2071,14 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
                   }}
                   placeholder="https://example.com/image.png"
                   aria-required="true"
+                  aria-invalid={isRefusedImageUrl}
+                  aria-describedby={isRefusedImageUrl ? 'image-url-error' : undefined}
                 />
+                {isRefusedImageUrl ? (
+                  <p id="image-url-error" className="link-dialog-error" role="alert">
+                    {t('imageUrlInvalid')}
+                  </p>
+                ) : null}
               </div>
 
               <div className="form-group">
@@ -2121,12 +2131,7 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
       {showTableDialog ? (
         <div
           className="link-dialog-overlay"
-          onClick={(e) => {
-            // Only close when the backdrop itself is clicked
-            if (e.target === e.currentTarget) {
-              closeTableDialog();
-            }
-          }}
+          {...closeBeside(closeTableDialog)}
           onKeyDown={(e) => onDialogKeyDown(e, closeTableDialog)}
           role="presentation"
         >
@@ -2150,7 +2155,9 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
                   value={tableRows}
                   onChange={(e) => setTableRows(e.target.value)}
                   aria-required="true"
+                  {...sizeErrorProps(tableRows, 'table-rows-error')}
                 />
+                {sizeError(tableRows, 'table-rows-error')}
               </div>
 
               <div className="form-group">
@@ -2163,7 +2170,9 @@ export function ToolbarPlugin({ showDocs, setShowDocs, onImageUpload, allowedFor
                   value={tableColumns}
                   onChange={(e) => setTableColumns(e.target.value)}
                   aria-required="true"
+                  {...sizeErrorProps(tableColumns, 'table-columns-error')}
                 />
+                {sizeError(tableColumns, 'table-columns-error')}
               </div>
 
               <div className="form-group">
