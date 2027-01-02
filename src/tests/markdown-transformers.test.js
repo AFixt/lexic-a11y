@@ -136,7 +136,7 @@ describe('links in the Markdown output', () => {
     ['<javascript:alert(1)>', '\\<javascript:alert(1)>'],
   ])('keeps the title %s from becoming a link', (title, written) => {
     expect(markdownFor('https://example.com/', { title }, 'a]')).toBe(
-      `a **[a]](https://example.com/ "${written}")**`,
+      `a **[a\\]](https://example.com/ "${written}")**`,
     );
   });
 });
