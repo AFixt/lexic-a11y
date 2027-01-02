@@ -209,8 +209,13 @@ function $preparePaste(event) {
 // Lexical's text of selected cells is the text of the table, its rows and its
 // cells, one after the other. Give each row one line, with tabs between cells.
 function $cellsAsText(selection) {
+  // Lexical lists a merged cell once for each place it covers, and the cells of
+  // a table in a cell beside that cell, which holds their text already (#403).
+  const cells = new Map();
+  for (const node of selection.getNodes().filter($isTableCellNode)) cells.set(node.getKey(), node);
+  const isInner = (cell) => cell.getParents().some((parent) => cells.has(parent.getKey()));
   const rows = new Map();
-  for (const cell of selection.getNodes().filter($isTableCellNode)) {
+  for (const cell of [...cells.values()].filter((each) => !isInner(each))) {
     const row = cell.getParentOrThrow().getKey();
     const text = cell.getTextContent().replace(/\s*\n\s*/g, ' ');
     rows.set(row, [...(rows.get(row) ?? []), text]);
